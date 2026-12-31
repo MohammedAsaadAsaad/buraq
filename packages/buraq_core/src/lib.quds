@@ -194,3 +194,59 @@ public clamp_f64(v: double, lo: double, hi: double) -> double:
   return v
 
 public lerp_f64(a: double, b: double, t: double) -> double = a + (b - a) * t
+
+public color_lerp(a: u32, b: u32, t: double) -> u32:
+  u = clamp_f64(t, 0.0, 1.0)
+  ar = ((a >> (24 to u32)) & (0xFF to u32)) to double
+  ag = ((a >> (16 to u32)) & (0xFF to u32)) to double
+  ab = ((a >> (8 to u32)) & (0xFF to u32)) to double
+  aa = (a & (0xFF to u32)) to double
+  br = ((b >> (24 to u32)) & (0xFF to u32)) to double
+  bg = ((b >> (16 to u32)) & (0xFF to u32)) to double
+  bb = ((b >> (8 to u32)) & (0xFF to u32)) to double
+  ba = (b & (0xFF to u32)) to double
+  rr = (ar + (br - ar) * u + 0.5) to int
+  rg = (ag + (bg - ag) * u + 0.5) to int
+  rb = (ab + (bb - ab) * u + 0.5) to int
+  ra = (aa + (ba - aa) * u + 0.5) to int
+  return rgba(rr, rg, rb, ra)
+
+# =========================================================================
+# Multi-Activity / Multi-Surface Coordination (Main + Transparent Overlay)
+# =========================================================================
+public const SURFACE_MAIN: int    = 0
+public const SURFACE_OVERLAY: int = 1
+
+static var g_cur_surface: int = 0
+static var g_overlay_open: bool = false
+static var g_overlay_cls: [u8; 160] = [0 to u8; 160]
+static var g_overlay_cls_len: int = 0
+
+public active_surface_id() -> int = g_cur_surface
+
+public set_active_surface_id(id: int) -> void:
+  g_cur_surface = id
+
+public overlay_is_open() -> bool = g_overlay_open
+
+public overlay_set_open(open: bool) -> void:
+  g_overlay_open = open
+  mark_all_dirty()
+
+public set_overlay_class_name(cls_name: String) -> void:
+  n = cls_name.byteLength
+  var lim = n
+  if lim > 158:
+    lim = 158
+  unsafe:
+    src = cls_name.asCStr()
+    for i in 0..<lim:
+      g_overlay_cls[i] = src.offset(i).read()
+    g_overlay_cls[lim] = 0 to u8
+  g_overlay_cls_len = lim
+
+public overlay_class_cstr() -> Ptr<u8>:
+  if g_overlay_cls_len <= 0:
+    return null
+  unsafe:
+    return g_overlay_cls.asPtr()

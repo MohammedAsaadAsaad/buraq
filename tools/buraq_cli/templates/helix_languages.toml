@@ -1,0 +1,12 @@
+[language-server.quds-lsp]
+command = "quds"
+args = ["lsp"]
+
+[[language]]
+name = "quds"
+scope = "source.quds"
+file-types = ["quds"]
+roots = ["quds.toml"]
+comment-token = "#"
+indent = { tab-width = 2, unit = "  " }
+language-servers = ["quds-lsp"]

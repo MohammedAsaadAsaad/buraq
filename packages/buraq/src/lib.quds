@@ -1,12 +1,13 @@
 # buraq — Unified 100% Pure Quds Cross-Platform GPU UI Framework
-# One declarative widget tree, one instanced SDF GPU pipeline, four targets (Linux, Windows, Android, WebAssembly).
+# One declarative widget tree, Tajawal multi-script GPU typography, smooth animated theme morphing,
+# and synchronized Multi-Activity / Transparent Overlay surfaces across Linux, Windows, Android & WebAssembly.
 
 use buraq_core as core
 use buraq_paint as paint
 use buraq_layout as layout
 use buraq_platform as plat
 
-# Re-exported style constants
+# Re-exported style & surface constants
 public const BTN_PRIMARY: int   = layout.BTN_PRIMARY
 public const BTN_SECONDARY: int = layout.BTN_SECONDARY
 public const BTN_ACCENT: int    = layout.BTN_ACCENT
@@ -16,11 +17,15 @@ public const DIR_AUTO: int = core.DIR_AUTO
 public const DIR_LTR: int  = core.DIR_LTR
 public const DIR_RTL: int  = core.DIR_RTL
 
-# Colors
+public const SURFACE_MAIN: int    = core.SURFACE_MAIN
+public const SURFACE_OVERLAY: int = core.SURFACE_OVERLAY
+
+# Colors & Smooth Interpolation
 public rgba(r: int, g: int, b: int, a: int) -> u32 = core.rgba(r, g, b, a)
 public rgb(r: int, g: int, b: int) -> u32 = core.rgb(r, g, b)
+public color_lerp(a: u32, b: u32, t: double) -> u32 = core.color_lerp(a, b, t)
 
-# Reactive Signals & Shared Store
+# Reactive Signals & Shared Store (Zero-latency shared across Main & Transparent Overlay Activities!)
 public signal_get_int(slot: int) -> int = core.signal_get_int(slot)
 public signal_set_int(slot: int, val: int) -> void:
   core.signal_set_int(slot, val)
@@ -38,16 +43,30 @@ public router_push(page_id: int) -> void:
   core.router_push(page_id)
 public router_pop() -> bool = core.router_pop()
 
-# Background Services (ticked even with 0 visible surfaces)
-public service_register(tick_fn: CFn<(f32) -> void>) -> int = core.service_register(tick_fn)
+# Multi-Activity & Transparent Overlay Control
+public surface_id() -> int = core.active_surface_id()
 public surface_count() -> int = core.app_surface_count()
+public overlay_is_open() -> bool = core.overlay_is_open()
 
-# Telemetry & Platform Info
+public set_overlay_activity_class(cls_name: String) -> void:
+  core.set_overlay_class_name(cls_name)
+
+public open_overlay_activity() -> void:
+  plat.platform_open_overlay()
+
+public close_overlay_activity() -> void:
+  plat.platform_close_overlay()
+
+# Background Services (ticked continuously across Activities/Surfaces)
+public service_register(tick_fn: CFn<(f32) -> void>) -> int = core.service_register(tick_fn)
+
+# Telemetry, Theme Morph & Platform Info
 public backend_name() -> String = plat.platform_backend_name()
 public env_int(name: String, default_val: int) -> int = plat.platform_get_env_int(name, default_val)
 public frame_draw_calls() -> int = paint.frame_draw_calls()
 public frame_instances() -> int = paint.frame_instances()
 public tree_node_count() -> int = layout.tree_node_count()
+public theme_t() -> double = layout.tree_theme_t()
 
 # Declarative Widget Tree Builders
 public begin_tree(rtl: bool = false, dark: bool = true, transparent_bg: bool = false) -> void:
@@ -62,11 +81,20 @@ public row(parent: int, padding: double = 0.0, gap: double = 12.0, flex: double 
 public card(parent: int, padding: double = 18.0, gap: double = 12.0, radius: double = 16.0, flex: double = 0.0) -> int:
   return layout.card(parent, padding, gap, radius, flex)
 
+public overlay_sheet(parent: int, max_w: double = 540.0, padding: double = 22.0, gap: double = 13.0, radius: double = 22.0, dismiss_action: int = 0) -> int:
+  return layout.overlay_sheet(parent, max_w, padding, gap, radius, dismiss_action)
+
 public text(parent: int, label: String, font_size: double = 16.0, muted: bool = false, color: u32 = 0 to u32) -> int:
   return layout.text(parent, label, font_size, muted, color)
 
 public button(parent: int, label: String, action_id: int, variant: int = BTN_PRIMARY, flex: double = 0.0) -> int:
   return layout.button(parent, label, action_id, variant, flex)
+
+public chip(parent: int, label: String, action_id: int, selected: bool) -> int:
+  return layout.chip(parent, label, action_id, selected)
+
+public checkbox_row(parent: int, label: String, action_id: int, checked: bool) -> int:
+  return layout.checkbox_row(parent, label, action_id, checked)
 
 public badge(parent: int, label: String, bg: u32, fg: u32) -> int:
   return layout.badge(parent, label, bg, fg)

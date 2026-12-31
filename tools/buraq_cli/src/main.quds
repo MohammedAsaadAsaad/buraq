@@ -1,0 +1,248 @@
+# buraq CLI — 100% Pure Quds Cross-Platform Developer Tooling (Linux, Windows, macOS)
+# Commands: doctor, setup, editor <vscode|neovim|helix|zed|all>, create <name>, build <target>, version
+
+use std/env as env
+use std/fs as fs
+use std/process as proc
+
+const BURAQ_VERSION: String = "0.1.0"
+
+const TPL_VSCODE_SETTINGS: String = embed_text("../templates/vscode_settings.json")
+const TPL_VSCODE_TASKS: String    = embed_text("../templates/vscode_tasks.json")
+const TPL_VSCODE_LAUNCH: String   = embed_text("../templates/vscode_launch.json")
+const TPL_NEOVIM_LUA: String      = embed_text("../templates/neovim_lsp.lua")
+const TPL_HELIX_TOML: String      = embed_text("../templates/helix_languages.toml")
+const TPL_ZED_JSON: String        = embed_text("../templates/zed_settings.json")
+const TPL_SETUP_LINUX: String     = embed_text("../templates/setup_linux.sh")
+const TPL_SETUP_MACOS: String     = embed_text("../templates/setup_macos.sh")
+const TPL_SETUP_WINDOWS: String   = embed_text("../templates/setup_windows.ps1")
+const TPL_STARTER_MAIN: String    = embed_text("../templates/starter_main.quds")
+
+has_cmd(name: String, is_win: bool) -> bool:
+  cmd = if is_win: "where {name} >nul 2>&1" else: "command -v {name} >/dev/null 2>&1"
+  res = proc.run(cmd)
+  return res.exit_code == 0
+
+ensure_dir(path: String) -> void:
+  if not fs.is_dir(path):
+    fs.mkdir(path)
+
+print_usage() -> void:
+  print "⚡ Buraq CLI v{BURAQ_VERSION} — Cross-Platform Quds GPU UI Framework"
+  print ""
+  print "Usage:"
+  print "  buraq doctor                                  Check host OS, Quds compiler, Android NDK, Wasm & GPU readiness"
+  print "  buraq setup                                   Generate OS-tailored environment setup scripts (Linux/macOS/Windows)"
+  print "  buraq editor <vscode|neovim|helix|zed|all>    Configure IDE/editor LSP, tasks & debugging for Quds + Buraq"
+  print "  buraq create <app_name>                       Scaffold a multi-platform Buraq project"
+  print "  buraq build <linux|windows|wasm|android|all>  Compile current Buraq project for target platform(s)"
+  print "  buraq version                                 Show CLI and host platform info"
+
+cmd_doctor() -> int:
+  os = env.os_name()
+  arch = env.arch_name()
+  is_win = (os == "windows")
+  is_mac = (os == "macos")
+
+  print "⚡ Buraq Doctor — Host Environment Diagnostics"
+  print "   Host OS   : {os} ({arch})"
+  print "   Workspace : {env.cwd()}"
+  print "------------------------------------------------------------------"
+
+  var issues = 0
+
+  quds_home = env.get_var_or("QUDS_HOME", "")
+  has_quds = has_cmd("quds", is_win) or (quds_home != "" and fs.file_exists("{quds_home}/build/quds"))
+  if has_quds:
+    print "  [OK]      Quds Compiler (quds) ready"
+  else:
+    print "  [MISSING] Quds Compiler (quds) not found on PATH or QUDS_HOME"
+    issues = issues + 1
+
+  has_cc = has_cmd("clang", is_win) or has_cmd("gcc", is_win) or has_cmd("cc", is_win)
+  if has_cc:
+    print "  [OK]      Host native backend toolchain (clang/gcc)"
+  else:
+    print "  [MISSING] Host C compiler (clang or gcc)"
+    issues = issues + 1
+
+  if not is_win:
+    if has_cmd("x86_64-w64-mingw32-gcc", false):
+      print "  [OK]      Windows x86_64 cross-toolchain (mingw-w64)"
+    else:
+      print "  [WARN]    Windows cross-compiler missing (optional for --target windows-x86_64)"
+
+  if has_cmd("wasm-ld", is_win) and has_cmd("clang", is_win):
+    print "  [OK]      WebAssembly toolchain (clang + wasm-ld)"
+  else:
+    print "  [WARN]    WebAssembly linker (lld / wasm-ld) missing (optional for --target wasm32)"
+
+  sdk_root = env.get_var_or("ANDROID_SDK_ROOT", "/opt/android-sdk")
+  has_ndk = fs.is_dir("{sdk_root}/ndk") or env.has_var("ANDROID_NDK_HOME")
+  has_bt = fs.is_dir("{sdk_root}/build-tools")
+  if has_ndk and has_bt:
+    print "  [OK]      Android SDK & NDK ({sdk_root})"
+  else:
+    print "  [WARN]    Android SDK/NDK not found at {sdk_root} (optional for Android APK)"
+
+  if os == "linux":
+    has_x11 = fs.file_exists("/usr/lib/x86_64-linux-gnu/libX11.so") or fs.file_exists("/usr/lib/libX11.so") or has_cmd("xdpyinfo", false)
+    if has_x11:
+      print "  [OK]      Linux Desktop Graphics (X11 + dynamic libGL.so.1)"
+    else:
+      print "  [WARN]    libX11 dev headers/libs not detected (install libx11-dev libgl1-mesa-dev)"
+  else if is_win:
+    print "  [OK]      Windows Desktop Graphics (Win32 + dynamic opengl32.dll)"
+  else if is_mac:
+    print "  [OK]      macOS Desktop Graphics (AppKit + Metal / OpenGL)"
+
+  print "------------------------------------------------------------------"
+  if issues == 0:
+    print "✓ Environment is ready for Buraq cross-platform development!"
+  else:
+    print "! Found {issues} required issue(s). Run `buraq setup` for OS-specific install commands."
+  return if issues == 0: 0 else: 1
+
+cmd_setup() -> int:
+  os = env.os_name()
+  ensure_dir("scripts")
+  if os == "windows":
+    fs_write("scripts/buraq_setup.ps1", TPL_SETUP_WINDOWS)
+    print "✓ Generated Windows PowerShell setup script: scripts/buraq_setup.ps1"
+    print "  Run: powershell -ExecutionPolicy Bypass -File scripts\\buraq_setup.ps1"
+  else if os == "macos":
+    fs_write("scripts/buraq_setup.sh", TPL_SETUP_MACOS)
+    proc.run("chmod +x scripts/buraq_setup.sh")
+    print "✓ Generated macOS setup script: scripts/buraq_setup.sh"
+    print "  Run: source scripts/buraq_setup.sh"
+  else:
+    fs_write("scripts/buraq_setup.sh", TPL_SETUP_LINUX)
+    proc.run("chmod +x scripts/buraq_setup.sh")
+    print "✓ Generated Linux setup script: scripts/buraq_setup.sh"
+    print "  Run: source scripts/buraq_setup.sh"
+  return 0
+
+write_vscode_config() -> void:
+  ensure_dir(".vscode")
+  fs_write(".vscode/settings.json", TPL_VSCODE_SETTINGS)
+  fs_write(".vscode/tasks.json", TPL_VSCODE_TASKS)
+  fs_write(".vscode/launch.json", TPL_VSCODE_LAUNCH)
+  print "  [OK] VS Code configured (.vscode/settings.json, tasks.json, launch.json)"
+
+write_neovim_config() -> void:
+  ensure_dir(".nvim")
+  fs_write(".nvim/buraq_lsp.lua", TPL_NEOVIM_LUA)
+  print "  [OK] Neovim configured (.nvim/buraq_lsp.lua)"
+
+write_helix_config() -> void:
+  ensure_dir(".helix")
+  fs_write(".helix/languages.toml", TPL_HELIX_TOML)
+  print "  [OK] Helix configured (.helix/languages.toml)"
+
+write_zed_config() -> void:
+  ensure_dir(".zed")
+  fs_write(".zed/settings.json", TPL_ZED_JSON)
+  print "  [OK] Zed configured (.zed/settings.json)"
+
+cmd_editor(which: String) -> int:
+  print "⚡ Configuring editor integration for Quds + Buraq ({which})..."
+  if which == "vscode":
+    write_vscode_config()
+  else if which == "neovim":
+    write_neovim_config()
+  else if which == "helix":
+    write_helix_config()
+  else if which == "zed":
+    write_zed_config()
+  else if which == "all":
+    write_vscode_config()
+    write_neovim_config()
+    write_helix_config()
+    write_zed_config()
+  else:
+    print "Unknown editor '{which}'. Supported: vscode, neovim, helix, zed, all"
+    return 1
+  return 0
+
+cmd_create(name: String) -> int:
+  if name == "":
+    print "Usage: buraq create <app_name>"
+    return 1
+  ensure_dir(name)
+  ensure_dir("{name}/src")
+  ensure_dir("{name}/platforms")
+  ensure_dir("{name}/platforms/android")
+  ensure_dir("{name}/platforms/web")
+  ensure_dir("{name}/.vscode")
+
+  buraq_home = env.get_var_or("BURAQ_HOME", "../buraq")
+  lb = chr(123)
+  rb = chr(125)
+  manifest = "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2026\"\n\n[dependencies]\nburaq = {lb} path = \"{buraq_home}/packages/buraq\" {rb}\n"
+  fs_write("{name}/quds.toml", manifest)
+  fs_write("{name}/src/main.quds", TPL_STARTER_MAIN)
+  fs_write("{name}/.vscode/settings.json", TPL_VSCODE_SETTINGS)
+  fs_write("{name}/.vscode/tasks.json", TPL_VSCODE_TASKS)
+  print "✓ Created Buraq cross-platform project in ./{name}/"
+  print "  Next: cd {name} && buraq build linux"
+  return 0
+
+resolve_quds_bin() -> String:
+  qh = env.get_var_or("QUDS_HOME", "")
+  if qh != "" and fs.file_exists("{qh}/build/quds"):
+    return "{qh}/build/quds"
+  return "quds"
+
+cmd_build(target: String) -> int:
+  quds_bin = resolve_quds_bin()
+  ensure_dir("dist")
+  if target == "linux":
+    print "==> Building Linux x86_64..."
+    return proc.exec("{quds_bin} build src/main.quds --release -o dist/app")
+  else if target == "windows":
+    print "==> Building Windows x86_64..."
+    return proc.exec("{quds_bin} build src/main.quds --release --target windows-x86_64 -o dist/app.exe")
+  else if target == "wasm":
+    print "==> Building WebAssembly (wasm32)..."
+    return proc.exec("{quds_bin} build src/main.quds --release --no-main --target wasm32 -o dist/app.wasm")
+  else if target == "android":
+    if fs.file_exists("build_android.sh"):
+      return proc.exec("./build_android.sh")
+    if fs.file_exists("build_all.sh"):
+      return proc.exec("./build_all.sh")
+    print "==> Building Android arm64-v8a shared library..."
+    return proc.exec("{quds_bin} build src/main.quds --release --shared --target android-aarch64 -o dist/libapp.so")
+  else if target == "all":
+    if fs.file_exists("build_all.sh"):
+      return proc.exec("./build_all.sh")
+    rc1 = cmd_build("linux")
+    if rc1 != 0: return rc1
+    rc2 = cmd_build("windows")
+    if rc2 != 0: return rc2
+    return cmd_build("wasm")
+  print "Unknown build target '{target}'. Supported: linux, windows, wasm, android, all"
+  return 1
+
+main():
+  argc = env.arg_count()
+  if argc < 2:
+    print_usage()
+    return
+  sub = env.arg(1)
+  if sub == "doctor":
+    cmd_doctor()
+  else if sub == "setup":
+    cmd_setup()
+  else if sub == "editor":
+    which = if argc >= 3: env.arg(2) else: "all"
+    cmd_editor(which)
+  else if sub == "create":
+    name = if argc >= 3: env.arg(2) else: ""
+    cmd_create(name)
+  else if sub == "build":
+    tgt = if argc >= 3: env.arg(2) else: "linux"
+    cmd_build(tgt)
+  else if sub == "version" or sub == "--version" or sub == "-v":
+    print "buraq {BURAQ_VERSION} ({env.os_name()}/{env.arch_name()})"
+  else:
+    print_usage()

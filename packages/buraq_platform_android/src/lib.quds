@@ -1,5 +1,6 @@
-# buraq_platform_android — 100% Pure Quds Android NativeActivity + EGL 1.4 + OpenGL ES 3.0 Host
-# Zero C files, zero header files, zero DEX bytecode! Verified against Android NDK 27 ABI.
+# buraq_platform_android — 100% Pure Quds Dual-Activity Android Host (MainActivity + Transparent OverlayActivity)
+# Zero C files, zero header files! Byte-verified against Android NDK 27 ABI (arm64-v8a & x86_64).
+# Launches a REAL separate transparent Android Activity via pure-Quds JNI while sharing buraq_core's live Store!
 
 use buraq_core as core
 use buraq_paint as paint
@@ -8,6 +9,7 @@ use buraq_layout as layout
 const LOG_INFO: c_int  = 4 to c_int
 const LOG_ERROR: c_int = 6 to c_int
 
+const WINDOW_FORMAT_RGBA_8888: i32    = 1 to i32
 const EGL_FALSE: u32                  = 0 to u32
 const EGL_ALPHA_SIZE: i32             = 0x3021 to i32
 const EGL_BLUE_SIZE: i32              = 0x3022 to i32
@@ -76,6 +78,9 @@ extern "C":
   usleep(usec: c_uint) -> c_int
   clock_gettime(clk_id: c_int, tp: Ptr<Timespec>) -> c_int
 
+  ANativeActivity_finish(activity: Ptr<ANativeActivity>) -> void
+  ANativeWindow_setBuffersGeometry(window: Ptr<void>, width: i32, height: i32, format: i32) -> i32
+
   ALooper_forThread() -> Ptr<void>
   AInputQueue_attachLooper(queue: Ptr<void>, looper: Ptr<void>, ident: c_int, cb: CFn<(c_int, c_int, Ptr<void>) -> c_int>, data: Ptr<void>) -> void
   AInputQueue_detachLooper(queue: Ptr<void>) -> void
@@ -99,21 +104,29 @@ extern "C":
   eglDestroySurface(dpy: Ptr<void>, surface: Ptr<void>) -> u32
   eglTerminate(dpy: Ptr<void>) -> u32
 
-static var g_mtx_buf: [i64; 8] = [0; 8]
+# =========================================================================
+# Per-Activity Multi-Surface State (Slot 0 = MainActivity, Slot 1 = Transparent OverlayActivity)
+# =========================================================================
+static var g_state_mtx: [i64; 8] = [0; 8]
+static var g_render_mtx: [i64; 8] = [0; 8]
 static var g_mtx_inited: i32 = 0 to i32
-static var g_render_thread: c_long = 0
-static var g_thread_alive: i32 = 0 to i32
-static var g_stop_req: i32 = 0 to i32
-static var g_paused: i32 = 0 to i32
-static var g_resized: i32 = 0 to i32
-static var g_window: Ptr<void> = null
-static var g_pending_activity: Ptr<ANativeActivity> = null
+static var g_entry_called: bool = false
 
-static var g_touch_down: i32 = 0 to i32
-static var g_touch_pressed: i32 = 0 to i32
-static var g_touch_released: i32 = 0 to i32
-static var g_touch_x: f32 = -1000.0 to f32
-static var g_touch_y: f32 = -1000.0 to f32
+static var g_act: [Ptr<ANativeActivity>; 2] = [null; 2]
+static var g_win: [Ptr<void>; 2] = [null; 2]
+static var g_tid: [c_long; 2] = [0; 2]
+static var g_alive: [i32; 2] = [0 to i32; 2]
+static var g_stop: [i32; 2] = [0 to i32; 2]
+static var g_paused: [i32; 2] = [0 to i32; 2]
+static var g_resized: [i32; 2] = [0 to i32; 2]
+static var g_pending_slot: int = 0
+static var g_overlay_launch_req: bool = false
+
+static var g_tdown: [i32; 2] = [0 to i32; 2]
+static var g_tpressed: [i32; 2] = [0 to i32; 2]
+static var g_treleased: [i32; 2] = [0 to i32; 2]
+static var g_tx: [f32; 2] = [-1000.0 to f32; 2]
+static var g_ty: [f32; 2] = [-1000.0 to f32; 2]
 
 static var g_on_build: CFn<(i32, i32) -> i32> = null
 static var g_on_action: CFn<(i32) -> void> = null
@@ -132,22 +145,103 @@ now_sec() -> double:
     clock_gettime(1 to c_int, addr_of(ts))
   return (ts.tv_sec to double) + ((ts.tv_nsec to double) * 0.000000001)
 
-ensure_mutex() -> void:
+ensure_mutexes() -> void:
   if g_mtx_inited == (0 to i32):
     unsafe:
-      pthread_mutex_init(g_mtx_buf.asPtr() to Ptr<void>, null)
+      pthread_mutex_init(g_state_mtx.asPtr() to Ptr<void>, null)
+      pthread_mutex_init(g_render_mtx.asPtr() to Ptr<void>, null)
     g_mtx_inited = 1 to i32
 
 lock_state() -> void:
   unsafe:
-    pthread_mutex_lock(g_mtx_buf.asPtr() to Ptr<void>)
+    pthread_mutex_lock(g_state_mtx.asPtr() to Ptr<void>)
 
 unlock_state() -> void:
   unsafe:
-    pthread_mutex_unlock(g_mtx_buf.asPtr() to Ptr<void>)
+    pthread_mutex_unlock(g_state_mtx.asPtr() to Ptr<void>)
 
-on_looper_input(fd: c_int, events: c_int, data: Ptr<void>) -> c_int:
-  queue = data
+lock_render() -> void:
+  unsafe:
+    pthread_mutex_lock(g_render_mtx.asPtr() to Ptr<void>)
+
+unlock_render() -> void:
+  unsafe:
+    pthread_mutex_unlock(g_render_mtx.asPtr() to Ptr<void>)
+
+activity_slot(activity: Ptr<void>) -> int:
+  if activity == null:
+    return 0
+  unsafe:
+    act = (activity to Ptr<ANativeActivity>).read()
+    s = (act.instance to usize) to int
+    return if s == 1: 1 else: 0
+
+# =========================================================================
+# 100% Pure-Quds JNI Launcher for Separate Transparent OverlayActivity
+# Verified byte-for-byte against Android NDK 27 <jni.h> (arm64-v8a & x86_64)
+# =========================================================================
+jni_launch_overlay_activity(main_act_ptr: Ptr<ANativeActivity>) -> void:
+  cls_cstr = core.overlay_class_cstr()
+  if main_act_ptr == null or cls_cstr == null:
+    return
+  unsafe:
+    act = main_act_ptr.read()
+    vm = act.vm
+    if vm == null or act.clazz == null:
+      return
+    vm_tbl = (vm to Ptr<Ptr<u8>>).read()
+    attach_fn = ((vm_tbl.offset(32)) to Ptr<CFn<(Ptr<void>, Ptr<Ptr<void>>, Ptr<void>) -> i32>>).read()
+    detach_fn = ((vm_tbl.offset(40)) to Ptr<CFn<(Ptr<void>) -> i32>>).read()
+    var env: Ptr<void> = null
+    if attach_fn(vm, addr_of(env), null) != (0 to i32) or env == null:
+      log_err("JNI AttachCurrentThread failed")
+      return
+
+    env_tbl = (env to Ptr<Ptr<u8>>).read()
+    find_cls = ((env_tbl.offset(48)) to Ptr<CFn<(Ptr<void>, Ptr<u8>) -> Ptr<void>>>).read()
+    exc_clear = ((env_tbl.offset(136)) to Ptr<CFn<(Ptr<void>) -> void>>).read()
+    del_ref = ((env_tbl.offset(184)) to Ptr<CFn<(Ptr<void>, Ptr<void>) -> void>>).read()
+    new_obj_a = ((env_tbl.offset(240)) to Ptr<CFn<(Ptr<void>, Ptr<void>, Ptr<void>, Ptr<u64>) -> Ptr<void>>>).read()
+    get_obj_cls = ((env_tbl.offset(248)) to Ptr<CFn<(Ptr<void>, Ptr<void>) -> Ptr<void>>>).read()
+    get_mid = ((env_tbl.offset(264)) to Ptr<CFn<(Ptr<void>, Ptr<void>, Ptr<u8>, Ptr<u8>) -> Ptr<void>>>).read()
+    call_obj_a = ((env_tbl.offset(288)) to Ptr<CFn<(Ptr<void>, Ptr<void>, Ptr<void>, Ptr<u64>) -> Ptr<void>>>).read()
+    call_void_a = ((env_tbl.offset(504)) to Ptr<CFn<(Ptr<void>, Ptr<void>, Ptr<void>, Ptr<u64>) -> void>>).read()
+    new_str = ((env_tbl.offset(1336)) to Ptr<CFn<(Ptr<void>, Ptr<u8>) -> Ptr<void>>>).read()
+    exc_chk = ((env_tbl.offset(1824)) to Ptr<CFn<(Ptr<void>) -> u8>>).read()
+
+    intent_cls = find_cls(env, "android/content/Intent".asCStr())
+    if intent_cls != null:
+      init_mid = get_mid(env, intent_cls, "<init>".asCStr(), "()V".asCStr())
+      set_cls_mid = get_mid(env, intent_cls, "setClassName".asCStr(), "(Landroid/content/Context;Ljava/lang/String;)Landroid/content/Intent;".asCStr())
+      intent = new_obj_a(env, intent_cls, init_mid, null)
+      jname = new_str(env, cls_cstr)
+      if intent != null and jname != null and set_cls_mid != null:
+        var set_args: [u64; 2] = [(act.clazz to usize) to u64, (jname to usize) to u64]
+        ret_intent = call_obj_a(env, intent, set_cls_mid, set_args.asPtr())
+        if ret_intent != null:
+          del_ref(env, ret_intent)
+        act_cls = get_obj_cls(env, act.clazz)
+        if act_cls != null:
+          start_mid = get_mid(env, act_cls, "startActivity".asCStr(), "(Landroid/content/Intent;)V".asCStr())
+          if start_mid != null:
+            var sargs: [u64; 1] = [(intent to usize) to u64]
+            call_void_a(env, act.clazz, start_mid, sargs.asPtr())
+            log_info("Launched separate transparent OverlayActivity via pure-Quds JNI")
+          del_ref(env, act_cls)
+      if jname != null:
+        del_ref(env, jname)
+      if intent != null:
+        del_ref(env, intent)
+      del_ref(env, intent_cls)
+
+    if exc_chk(env) != (0 to u8):
+      exc_clear(env)
+    detach_fn(vm)
+
+# =========================================================================
+# Per-Slot Input Looper Callback
+# =========================================================================
+handle_looper_input(slot: int, queue: Ptr<void>) -> c_int:
   if queue == null:
     return 1 to c_int
   unsafe:
@@ -161,27 +255,41 @@ on_looper_input(fd: c_int, events: c_int, data: Ptr<void>) -> c_int:
         mx = AMotionEvent_getX(ev, 0 to usize)
         my = AMotionEvent_getY(ev, 0 to usize)
         lock_state()
-        g_touch_x = mx
-        g_touch_y = my
+        g_tx[slot] = mx
+        g_ty[slot] = my
         if act == AMOTION_EVENT_ACTION_DOWN:
-          g_touch_down = 1 to i32
-          g_touch_pressed = 1 to i32
+          g_tdown[slot] = 1 to i32
+          g_tpressed[slot] = 1 to i32
         else if act == AMOTION_EVENT_ACTION_UP or act == AMOTION_EVENT_ACTION_CANCEL:
-          g_touch_down = 0 to i32
-          g_touch_released = 1 to i32
+          g_tdown[slot] = 0 to i32
+          g_treleased[slot] = 1 to i32
         unlock_state()
         handled = 1 to c_int
       AInputQueue_finishEvent(queue, ev, handled)
   return 1 to c_int
 
+on_looper_input_0(fd: c_int, events: c_int, data: Ptr<void>) -> c_int = handle_looper_input(0, data)
+on_looper_input_1(fd: c_int, events: c_int, data: Ptr<void>) -> c_int = handle_looper_input(1, data)
+
+# =========================================================================
+# Per-Activity Dedicated EGL 1.4 + OpenGL ES 3.0 Render Thread
+# =========================================================================
 render_thread_main(arg: Ptr<void>) -> Ptr<void>:
+  var slot = 0
+  unsafe:
+    if ((arg to usize) to int) == 1:
+      slot = 1
   lock_state()
-  win = g_window
+  win = g_win[slot]
   unlock_state()
   if win == null:
     return null
 
   unsafe:
+    # Enable true RGBA_8888 alpha compositing on Transparent OverlayActivity!
+    if slot == 1:
+      ANativeWindow_setBuffersGeometry(win, 0 to i32, 0 to i32, WINDOW_FORMAT_RGBA_8888)
+
     dpy = eglGetDisplay(null)
     if dpy == null:
       log_err("eglGetDisplay failed")
@@ -210,59 +318,60 @@ render_thread_main(arg: Ptr<void>) -> Ptr<void>:
       eglChooseConfig(dpy, cfg_attribs.asPtr(), addr_of(cfg), 1 to i32, addr_of(num_cfg))
     if num_cfg == (0 to i32) or cfg == null:
       log_err("eglChooseConfig failed")
-      eglTerminate(dpy)
       return null
 
     surf = eglCreateWindowSurface(dpy, cfg, win, null)
     if surf == null:
-      eglTerminate(dpy)
       return null
 
     var ctx_attribs: [i32; 3] = [EGL_CONTEXT_CLIENT_VERSION, 3 to i32, EGL_NONE]
     ctx = eglCreateContext(dpy, cfg, null, ctx_attribs.asPtr())
     if ctx == null:
       eglDestroySurface(dpy, surf)
-      eglTerminate(dpy)
       return null
 
     if eglMakeCurrent(dpy, surf, surf, ctx) == EGL_FALSE:
       eglDestroyContext(dpy, ctx)
       eglDestroySurface(dpy, surf)
-      eglTerminate(dpy)
       return null
 
-    if not paint.init_painter(null):
+    lock_render()
+    paint.set_surface_slot(slot)
+    ok_init = paint.init_painter(null)
+    core.app_register_surface(slot)
+    if slot == 1:
+      core.overlay_set_open(true)
+    unlock_render()
+
+    if not ok_init:
       log_err("Buraq OpenGL ES 3.0 painter init failed")
       eglMakeCurrent(dpy, null, null, null)
       eglDestroyContext(dpy, ctx)
       eglDestroySurface(dpy, surf)
-      eglTerminate(dpy)
       return null
 
     var w: i32 = 1080 to i32
     var h: i32 = 1920 to i32
     eglQuerySurface(dpy, surf, EGL_WIDTH, addr_of(w))
     eglQuerySurface(dpy, surf, EGL_HEIGHT, addr_of(h))
-    core.app_register_surface(0)
-    log_info("Buraq Android EGL + OpenGL ES 3.0 surface active")
 
     var t_prev = now_sec()
     var inp = core.InputState()
 
     while true:
       lock_state()
-      should_stop = g_stop_req != (0 to i32)
-      is_paused = g_paused != (0 to i32)
-      was_resized = g_resized != (0 to i32)
+      should_stop = g_stop[slot] != (0 to i32)
+      is_paused = g_paused[slot] != (0 to i32)
+      was_resized = g_resized[slot] != (0 to i32)
       if was_resized:
-        g_resized = 0 to i32
-      inp.mx = g_touch_x to double
-      inp.my = g_touch_y to double
-      inp.down = g_touch_down != (0 to i32)
-      inp.just_pressed = g_touch_pressed != (0 to i32)
-      inp.just_released = g_touch_released != (0 to i32)
-      g_touch_pressed = 0 to i32
-      g_touch_released = 0 to i32
+        g_resized[slot] = 0 to i32
+      inp.mx = g_tx[slot] to double
+      inp.my = g_ty[slot] to double
+      inp.down = g_tdown[slot] != (0 to i32)
+      inp.just_pressed = g_tpressed[slot] != (0 to i32)
+      inp.just_released = g_treleased[slot] != (0 to i32)
+      g_tpressed[slot] = 0 to i32
+      g_treleased[slot] = 0 to i32
       unlock_state()
 
       if should_stop:
@@ -284,112 +393,123 @@ render_thread_main(arg: Ptr<void>) -> Ptr<void>:
         dt = 0.05
       t_prev = t_now
 
-      core.services_tick(dt)
+      lock_render()
+      paint.set_surface_slot(slot)
+      core.set_active_surface_id(slot)
+      if slot == 0 or g_paused[0] != (0 to i32):
+        core.services_tick(dt)
       var root_id = -1
       if g_on_build != null:
         root_id = g_on_build(w, h) to int
       clicked = layout.tree_run_frame(root_id, w to int, h to int, inp, dt)
       if clicked > 0 and g_on_action != null:
         g_on_action(clicked to i32)
+      unlock_render()
 
       eglSwapBuffers(dpy, surf)
 
-    core.app_unregister_surface(0)
+    lock_render()
+    core.app_unregister_surface(slot)
+    if slot == 1:
+      core.overlay_set_open(false)
+    unlock_render()
+
     eglMakeCurrent(dpy, null, null, null)
     eglDestroyContext(dpy, ctx)
     eglDestroySurface(dpy, surf)
-    eglTerminate(dpy)
   return null
 
-stop_render_thread() -> void:
+stop_render_thread(slot: int) -> void:
   lock_state()
-  alive = g_thread_alive != (0 to i32)
-  g_stop_req = 1 to i32
+  alive = g_alive[slot] != (0 to i32)
+  g_stop[slot] = 1 to i32
   unlock_state()
   if alive:
     unsafe:
-      pthread_join(g_render_thread, null)
+      pthread_join(g_tid[slot], null)
     lock_state()
-    g_thread_alive = 0 to i32
-    g_stop_req = 0 to i32
+    g_alive[slot] = 0 to i32
+    g_stop[slot] = 0 to i32
     unlock_state()
 
 cb_on_start(activity: Ptr<void>) -> void:
-  log_info("onStart")
+  log_info("Activity onStart")
 
 cb_on_resume(activity: Ptr<void>) -> void:
+  slot = activity_slot(activity)
   lock_state()
-  g_paused = 0 to i32
+  g_paused[slot] = 0 to i32
   unlock_state()
 
 cb_on_pause(activity: Ptr<void>) -> void:
+  slot = activity_slot(activity)
   lock_state()
-  g_paused = 1 to i32
+  g_paused[slot] = 1 to i32
   unlock_state()
 
 cb_on_stop(activity: Ptr<void>) -> void:
-  log_info("onStop")
+  log_info("Activity onStop")
 
 cb_on_destroy(activity: Ptr<void>) -> void:
-  stop_render_thread()
+  slot = activity_slot(activity)
+  stop_render_thread(slot)
+  lock_state()
+  g_act[slot] = null
+  if slot == 1:
+    core.overlay_set_open(false)
+  unlock_state()
 
 cb_on_window_created(activity: Ptr<void>, window: Ptr<void>) -> void:
-  stop_render_thread()
+  slot = activity_slot(activity)
+  stop_render_thread(slot)
   lock_state()
-  g_window = window
-  g_stop_req = 0 to i32
-  g_paused = 0 to i32
-  g_resized = 1 to i32
+  g_win[slot] = window
+  g_stop[slot] = 0 to i32
+  g_paused[slot] = 0 to i32
+  g_resized[slot] = 1 to i32
   unlock_state()
   unsafe:
     var tid: c_long = 0
-    if pthread_create(addr_of(tid), null, fn_ptr(render_thread_main), null) == (0 to c_int):
+    arg = (slot to usize) to Ptr<void>
+    if pthread_create(addr_of(tid), null, fn_ptr(render_thread_main), arg) == (0 to c_int):
       lock_state()
-      g_render_thread = tid
-      g_thread_alive = 1 to i32
+      g_tid[slot] = tid
+      g_alive[slot] = 1 to i32
       unlock_state()
 
 cb_on_window_resized(activity: Ptr<void>, window: Ptr<void>) -> void:
+  slot = activity_slot(activity)
   lock_state()
-  g_resized = 1 to i32
+  g_resized[slot] = 1 to i32
   unlock_state()
 
 cb_on_window_destroyed(activity: Ptr<void>, window: Ptr<void>) -> void:
-  stop_render_thread()
+  slot = activity_slot(activity)
+  stop_render_thread(slot)
   lock_state()
-  g_window = null
+  g_win[slot] = null
   unlock_state()
 
 cb_on_input_created(activity: Ptr<void>, queue: Ptr<void>) -> void:
+  slot = activity_slot(activity)
   unsafe:
     looper = ALooper_forThread()
     if looper != null and queue != null:
-      AInputQueue_attachLooper(queue, looper, 1 to c_int, fn_ptr(on_looper_input), queue)
+      cb = if slot == 1: fn_ptr(on_looper_input_1) else: fn_ptr(on_looper_input_0)
+      AInputQueue_attachLooper(queue, looper, (1 + slot) to c_int, cb, queue)
 
 cb_on_input_destroyed(activity: Ptr<void>, queue: Ptr<void>) -> void:
   unsafe:
     if queue != null:
       AInputQueue_detachLooper(queue)
 
-public platform_backend_name() -> String = "Android • GLES 3.0"
-
-public platform_get_env_int(name: String, default_val: int) -> int = default_val
-
-public platform_run(
-  title: String,
-  width: int,
-  height: int,
-  on_build: CFn<(i32, i32) -> i32>,
-  on_action: CFn<(i32) -> void>
-) -> void:
-  ensure_mutex()
-  g_on_build = on_build
-  g_on_action = on_action
-  act_ptr = g_pending_activity
+attach_slot_callbacks(act_ptr: Ptr<ANativeActivity>, slot: int) -> void:
   if act_ptr == null:
     return
   unsafe:
-    act = act_ptr.read()
+    var act = act_ptr.read()
+    act.instance = (slot to usize) to Ptr<void>
+    act_ptr.write(act)
     if act.callbacks == null:
       return
     var cbs = act.callbacks.read()
@@ -404,10 +524,57 @@ public platform_run(
     cbs.onInputQueueCreated = fn_ptr(cb_on_input_created)
     cbs.onInputQueueDestroyed = fn_ptr(cb_on_input_destroyed)
     act.callbacks.write(cbs)
-  log_info("Buraq Android NativeActivity attached")
+
+public platform_backend_name() -> String = "Android • GLES 3.0"
+
+public platform_get_env_int(name: String, default_val: int) -> int = default_val
+
+public platform_open_overlay() -> void:
+  lock_state()
+  main_act = g_act[0]
+  g_overlay_launch_req = true
+  unlock_state()
+  core.overlay_set_open(true)
+  jni_launch_overlay_activity(main_act)
+
+public platform_close_overlay() -> void:
+  lock_state()
+  ov_act = g_act[1]
+  unlock_state()
+  core.overlay_set_open(false)
+  if ov_act != null:
+    unsafe:
+      ANativeActivity_finish(ov_act)
+
+public platform_run(
+  title: String,
+  width: int,
+  height: int,
+  on_build: CFn<(i32, i32) -> i32>,
+  on_action: CFn<(i32) -> void>
+) -> void:
+  ensure_mutexes()
+  g_on_build = on_build
+  g_on_action = on_action
+  attach_slot_callbacks(g_act[g_pending_slot], g_pending_slot)
+  log_info("Buraq Android NativeActivity slot attached")
 
 @export("ANativeActivity_onCreate")
 public ANativeActivity_onCreate(activity: Ptr<ANativeActivity>, savedState: Ptr<void>, savedStateSize: usize) -> void:
-  g_pending_activity = activity
-  unsafe:
-    buraq_entry()
+  ensure_mutexes()
+  lock_state()
+  var slot = 0
+  if g_act[0] != null or g_overlay_launch_req:
+    slot = 1
+    g_overlay_launch_req = false
+  g_act[slot] = activity
+  g_pending_slot = slot
+  unlock_state()
+
+  if not g_entry_called:
+    g_entry_called = true
+    unsafe:
+      buraq_entry()
+  else:
+    attach_slot_callbacks(activity, slot)
+    log_info("Buraq OverlayActivity attached to shared Store")

@@ -1,0 +1,26 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Buraq: Build Linux",
+      "type": "shell",
+      "command": "buraq build linux",
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "Buraq: Build Windows (.exe)",
+      "type": "shell",
+      "command": "buraq build windows"
+    },
+    {
+      "label": "Buraq: Build WebAssembly (.wasm)",
+      "type": "shell",
+      "command": "buraq build wasm"
+    },
+    {
+      "label": "Buraq: Build Android (.apk)",
+      "type": "shell",
+      "command": "buraq build android"
+    }
+  ]
+}

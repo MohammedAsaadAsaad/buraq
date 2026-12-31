@@ -17,6 +17,14 @@ public platform_backend_name() -> String = "Web • Wasm + WebGL2"
 
 public platform_get_env_int(name: String, default_val: int) -> int = default_val
 
+public platform_open_overlay() -> void:
+  core.overlay_set_open(true)
+  core.app_register_surface(core.SURFACE_OVERLAY)
+
+public platform_close_overlay() -> void:
+  core.overlay_set_open(false)
+  core.app_unregister_surface(core.SURFACE_OVERLAY)
+
 public platform_run(
   title: String,
   width: int,
@@ -27,7 +35,7 @@ public platform_run(
   g_on_build = on_build
   g_on_action = on_action
   if paint.init_painter(null):
-    core.app_register_surface(0)
+    core.app_register_surface(core.SURFACE_MAIN)
     g_ready = true
 
 @export("buraq_wasm_start")
@@ -58,14 +66,29 @@ public buraq_wasm_frame(w: i32, h: i32, dt: f32) -> void:
     step_dt = 0.05
 
   core.services_tick(step_dt)
-  var root_id = -1
+  ov_open = core.overlay_is_open()
+  empty_inp = core.InputState()
+
+  core.set_active_surface_id(core.SURFACE_MAIN)
+  var root_main = -1
   if g_on_build != null:
     unsafe:
-      root_id = g_on_build(w, h) to int
-  clicked = layout.tree_run_frame(root_id, w to int, h to int, g_inp, step_dt)
-  if clicked > 0 and g_on_action != null:
+      root_main = g_on_build(w, h) to int
+  clicked_main = layout.tree_run_frame(root_main, w to int, h to int, if ov_open: empty_inp else: g_inp, step_dt)
+  if not ov_open and clicked_main > 0 and g_on_action != null:
     unsafe:
-      g_on_action(clicked to i32)
+      g_on_action(clicked_main to i32)
+
+  if core.overlay_is_open():
+    core.set_active_surface_id(core.SURFACE_OVERLAY)
+    var root_ov = -1
+    if g_on_build != null:
+      unsafe:
+        root_ov = g_on_build(w, h) to int
+    clicked_ov = layout.tree_run_overlay_frame(root_ov, w to int, h to int, g_inp, step_dt)
+    if clicked_ov > 0 and g_on_action != null:
+      unsafe:
+        g_on_action(clicked_ov to i32)
 
   g_inp.just_pressed = false
   g_inp.just_released = false
@@ -78,4 +101,6 @@ public buraq_wasm_stats(which: i32) -> i32:
     return paint.frame_draw_calls() to i32
   if which == (2 to i32):
     return paint.frame_instances() to i32
+  if which == (3 to i32):
+    return if core.overlay_is_open(): (1 to i32) else: (0 to i32)
   return core.router_current() to i32

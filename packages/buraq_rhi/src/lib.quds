@@ -16,5 +16,11 @@ public clear_scissor() -> void:
 public draw_instances(data: Ptr<f32>, count: i32, fb_w: i32, fb_h: i32) -> void:
   impl.draw_instances(data, count, fb_w, fb_h)
 
+public set_surface_slot(slot: int) -> void:
+  impl.set_surface_slot(slot)
+
+public begin_overlay_pass(w: i32, h: i32) -> void:
+  impl.begin_overlay_pass(w, h)
+
 public read_rgba(w: i32, h: i32, dst: Ptr<u8>) -> void:
   impl.read_rgba(w, h, dst)

@@ -15,6 +15,9 @@ static var g_fb_h: int = 720
 static var g_draw_calls: int = 0
 static var g_total_instances: int = 0
 
+public set_surface_slot(slot: int) -> void:
+  rhi.set_surface_slot(slot)
+
 public init_painter(loader: CFn<(Ptr<u8>) -> Ptr<void>>) -> bool:
   atlas_ptr = txt.ensure_atlas_decoded()
   return rhi.init_gpu(loader, atlas_ptr, txt.ATLAS_W to i32, txt.ATLAS_H to i32)
@@ -32,6 +35,12 @@ public begin_frame(w: int, h: int, bg_rgba: u32) -> void:
     core.color_b(bg_rgba) to f32,
     core.color_a(bg_rgba) to f32
   )
+
+public begin_overlay_frame(w: int, h: int) -> void:
+  g_fb_w = if w > 0: w else: 1
+  g_fb_h = if h > 0: h else: 1
+  g_inst_count = 0
+  rhi.begin_overlay_pass(g_fb_w to i32, g_fb_h to i32)
 
 public flush() -> void:
   if g_inst_count > 0:

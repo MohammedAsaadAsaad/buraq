@@ -267,6 +267,14 @@ public platform_get_env_int(name: String, default_val: int) -> int:
       return c - 48
   return default_val
 
+public platform_open_overlay() -> void:
+  core.overlay_set_open(true)
+  core.app_register_surface(core.SURFACE_OVERLAY)
+
+public platform_close_overlay() -> void:
+  core.overlay_set_open(false)
+  core.app_unregister_surface(core.SURFACE_OVERLAY)
+
 public platform_run(
   title: String,
   width: int,
@@ -285,13 +293,20 @@ public platform_run(
     shutdown_window()
     return
 
-  core.app_register_surface(0)
+  core.app_register_surface(core.SURFACE_MAIN)
+  if platform_get_env_int("BURAQ_OVERLAY", 0) == 1:
+    platform_open_overlay()
+  morph_pct = platform_get_env_int("BURAQ_MORPH", -1)
+  if morph_pct >= 0:
+    layout.tree_set_theme_override((morph_pct to double) / 10.0)
+
   var shot_path: Ptr<u8> = null
   var t_prev: u64 = 0 to u64
   unsafe:
     shot_path = getenv("BURAQ_SHOT".asCStr())
     t_prev = GetTickCount64()
   var frame_num = 0
+  empty_inp = core.InputState()
 
   while poll_events():
     var t_now: u64 = 0 to u64
@@ -305,26 +320,41 @@ public platform_run(
     t_prev = t_now
 
     core.services_tick(dt)
-    var root_id = -1
+    ov_open = core.overlay_is_open()
+
+    core.set_active_surface_id(core.SURFACE_MAIN)
+    var root_main = -1
     if on_build != null:
       unsafe:
-        root_id = on_build(g_w to i32, g_h to i32) to int
-    clicked = layout.tree_run_frame(root_id, g_w, g_h, g_inp, dt)
-    if clicked > 0 and on_action != null:
+        root_main = on_build(g_w to i32, g_h to i32) to int
+    clicked_main = layout.tree_run_frame(root_main, g_w, g_h, if ov_open: empty_inp else: g_inp, dt)
+    if not ov_open and clicked_main > 0 and on_action != null:
       unsafe:
-        on_action(clicked to i32)
+        on_action(clicked_main to i32)
+
+    if core.overlay_is_open():
+      core.set_active_surface_id(core.SURFACE_OVERLAY)
+      var root_ov = -1
+      if on_build != null:
+        unsafe:
+          root_ov = on_build(g_w to i32, g_h to i32) to int
+      clicked_ov = layout.tree_run_overlay_frame(root_ov, g_w, g_h, g_inp, dt)
+      if clicked_ov > 0 and on_action != null:
+        unsafe:
+          on_action(clicked_ov to i32)
 
     unsafe:
       if g_hdc != null:
         SwapBuffers(g_hdc)
 
     frame_num = frame_num + 1
-    if shot_path != null and frame_num >= 8:
+    if shot_path != null and frame_num >= 24:
       save_rgba_shot(shot_path, g_w, g_h)
       break
 
     unsafe:
       Sleep(12 to u32)
 
-  core.app_unregister_surface(0)
+  core.app_unregister_surface(core.SURFACE_OVERLAY)
+  core.app_unregister_surface(core.SURFACE_MAIN)
   shutdown_window()

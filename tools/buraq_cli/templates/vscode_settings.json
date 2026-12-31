@@ -1,0 +1,10 @@
+{
+  "files.associations": {
+    "*.quds": "quds"
+  },
+  "quds.lsp.path": "quds",
+  "quds.lsp.args": ["lsp"],
+  "editor.tabSize": 2,
+  "editor.insertSpaces": true,
+  "editor.formatOnSave": true
+}
