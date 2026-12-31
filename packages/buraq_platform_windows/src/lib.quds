@@ -293,6 +293,14 @@ public platform_close_overlay() -> void:
   core.overlay_set_open(false)
   core.app_unregister_surface(core.SURFACE_OVERLAY)
 
+public platform_open_mini() -> void:
+  core.mini_set_open(true)
+  core.app_register_surface(core.SURFACE_MINI)
+
+public platform_close_mini() -> void:
+  core.mini_set_open(false)
+  core.app_unregister_surface(core.SURFACE_MINI)
+
 public platform_run(
   title: String,
   width: int,
@@ -314,6 +322,8 @@ public platform_run(
   core.app_register_surface(core.SURFACE_MAIN)
   if platform_get_env_int("BURAQ_OVERLAY", 0) == 1:
     platform_open_overlay()
+  if platform_get_env_int("BURAQ_MINI", 0) == 1:
+    platform_open_mini()
   morph_pct = platform_get_env_int("BURAQ_MORPH", -1)
   if morph_pct >= 0:
     layout.tree_set_theme_override((morph_pct to double) / 10.0)
@@ -340,14 +350,16 @@ public platform_run(
     core.set_viewport_metrics(g_w, g_h, 1.0, 0.0, 0.0)
     core.services_tick(dt)
     ov_open = core.overlay_is_open()
+    mini_open = core.mini_is_open()
+    any_float = ov_open or mini_open
 
     core.set_active_surface_id(core.SURFACE_MAIN)
     var root_main = -1
     if on_build != null:
       unsafe:
         root_main = on_build(g_w to i32, g_h to i32) to int
-    clicked_main = layout.tree_run_frame(root_main, g_w, g_h, if ov_open: empty_inp else: g_inp, dt)
-    if not ov_open and clicked_main > 0:
+    clicked_main = layout.tree_run_frame(root_main, g_w, g_h, if any_float: empty_inp else: g_inp, dt)
+    if not any_float and clicked_main > 0:
       if on_action != null:
         unsafe:
           on_action(clicked_main to i32)
@@ -362,8 +374,8 @@ public platform_run(
       if on_build != null:
         unsafe:
           root_ov = on_build(g_w to i32, g_h to i32) to int
-      clicked_ov = layout.tree_run_overlay_frame(root_ov, g_w, g_h, g_inp, dt)
-      if clicked_ov > 0:
+      clicked_ov = layout.tree_run_overlay_frame(root_ov, g_w, g_h, if mini_open: empty_inp else: g_inp, dt)
+      if not mini_open and clicked_ov > 0:
         if on_action != null:
           unsafe:
             on_action(clicked_ov to i32)
@@ -371,6 +383,22 @@ public platform_run(
           unsafe:
             root_ov = on_build(g_w to i32, g_h to i32) to int
           layout.tree_run_overlay_frame(root_ov, g_w, g_h, empty_inp, 0.0)
+
+    if core.mini_is_open():
+      core.set_active_surface_id(core.SURFACE_MINI)
+      var root_mini = -1
+      if on_build != null:
+        unsafe:
+          root_mini = on_build(g_w to i32, g_h to i32) to int
+      clicked_mini = layout.tree_run_overlay_frame(root_mini, g_w, g_h, g_inp, dt)
+      if clicked_mini > 0:
+        if on_action != null:
+          unsafe:
+            on_action(clicked_mini to i32)
+        else if on_build != null:
+          unsafe:
+            root_mini = on_build(g_w to i32, g_h to i32) to int
+          layout.tree_run_overlay_frame(root_mini, g_w, g_h, empty_inp, 0.0)
 
     unsafe:
       if g_hdc != null:
@@ -384,6 +412,7 @@ public platform_run(
     unsafe:
       Sleep(12 to u32)
 
+  core.app_unregister_surface(core.SURFACE_MINI)
   core.app_unregister_surface(core.SURFACE_OVERLAY)
   core.app_unregister_surface(core.SURFACE_MAIN)
   shutdown_window()

@@ -182,8 +182,10 @@ public lookup_glyph(cp: int) -> GlyphMetric:
 static var g_cps_raw: [int; 1024]     = [0; 1024]
 static var g_cps_shaped: [int; 1024]  = [0; 1024]
 static var g_cps_visual: [int; 1024]  = [0; 1024]
-static var g_bidi_cls: [int; 1024]    = [0; 1024]
-static var g_bidi_lvl: [int; 1024]    = [0; 1024]
+static var g_bidi_cls: [int; 1024]     = [0; 1024]
+static var g_bidi_lvl: [int; 1024]     = [0; 1024]
+static var g_raw_byte_off: [int; 1025] = [0; 1025]
+static var g_raw_len: int              = 0
 
 # Paragraph Line-Break Buffers (Zero heap allocation!)
 const MAX_LINES: int = 32
@@ -207,22 +209,27 @@ decode_utf8_ptr_to_raw(p: Ptr<u8>, n: int) -> int:
   var count = 0
   var i = 0
   if p == null or n <= 0:
+    g_raw_byte_off[0] = 0
+    g_raw_len = 0
     return 0
   unsafe:
     while i < n and count < 1020:
       b0 = p.offset(i).read() to int
       if (b0 & 0x80) == 0:
+        g_raw_byte_off[count] = i
         g_cps_raw[count] = b0
         count = count + 1
         i = i + 1
       else if (b0 & 0xE0) == 0xC0 and i + 1 < n:
         b1 = p.offset(i + 1).read() to int
+        g_raw_byte_off[count] = i
         g_cps_raw[count] = ((b0 & 0x1F) << 6) | (b1 & 0x3F)
         count = count + 1
         i = i + 2
       else if (b0 & 0xF0) == 0xE0 and i + 2 < n:
         b1 = p.offset(i + 1).read() to int
         b2 = p.offset(i + 2).read() to int
+        g_raw_byte_off[count] = i
         g_cps_raw[count] = ((b0 & 0x0F) << 12) | ((b1 & 0x3F) << 6) | (b2 & 0x3F)
         count = count + 1
         i = i + 3
@@ -230,11 +237,14 @@ decode_utf8_ptr_to_raw(p: Ptr<u8>, n: int) -> int:
         b1 = p.offset(i + 1).read() to int
         b2 = p.offset(i + 2).read() to int
         b3 = p.offset(i + 3).read() to int
+        g_raw_byte_off[count] = i
         g_cps_raw[count] = ((b0 & 0x07) << 18) | ((b1 & 0x3F) << 12) | ((b2 & 0x3F) << 6) | (b3 & 0x3F)
         count = count + 1
         i = i + 4
       else:
         i = i + 1
+  g_raw_byte_off[count] = i
+  g_raw_len = count
   return count
 
 decode_utf8_to_raw(s: String) -> int:
@@ -693,6 +703,15 @@ public layout_paragraph_ptr(p: Ptr<u8>, byte_len: int, font_size: double, max_w:
     if best_w > max_seen_w: max_seen_w = best_w
     pos = next_pos
 
+  # Preserve a trailing blank line when text ends with '\n' (critical for multi-line editor Enter!)
+  if raw_len > 0 and g_cps_raw[raw_len - 1] == 0x0A and g_para_lines < limit:
+    idx = g_para_lines
+    g_line_start[idx] = raw_len
+    g_line_len[idx] = 0
+    g_line_w[idx] = 0.0
+    g_line_ellip[idx] = false
+    g_para_lines = g_para_lines + 1
+
   if g_para_lines == 0:
     g_para_lines = 1
     g_line_start[0] = 0
@@ -719,3 +738,103 @@ public shape_para_line(idx: int) -> int:
     g_cps_shaped[sl] = 0x2026
     sl = sl + 1
   return run_bidi_on_shaped(sl, g_para_rtl)
+
+# =========================================================================
+# Multi-Line Text Editor Geometry: Touch-to-Caret & Multi-Line Selection
+# =========================================================================
+public value class CaretPos:
+  x: double = 0.0
+  y: double = 0.0
+  line_idx: int = 0
+  line_h: double = 20.0
+
+public value class SelectionSpan:
+  valid: bool = false
+  x: double = 0.0
+  y: double = 0.0
+  w: double = 0.0
+  h: double = 0.0
+
+byte_off_to_raw_idx(byte_off: int) -> int:
+  if byte_off <= 0 or g_raw_len <= 0:
+    return 0
+  var k = 0
+  while k < g_raw_len:
+    if g_raw_byte_off[k] >= byte_off:
+      return k
+    k = k + 1
+  return g_raw_len
+
+public caret_pos_in_paragraph_ptr(p: Ptr<u8>, byte_len: int, font_size: double, max_w: double, line_height: double, dir: int, byte_off: int) -> CaretPos:
+  pm = layout_paragraph_ptr(p, byte_len, font_size, max_w, 0, line_height, dir)
+  lh = font_size * (if line_height > 0.5: line_height else: 1.42)
+  raw_i = byte_off_to_raw_idx(byte_off)
+  var li = g_para_lines - 1
+  if li < 0: li = 0
+  for k in 0..<g_para_lines:
+    st = g_line_start[k]
+    en = st + g_line_len[k]
+    if raw_i >= st and raw_i <= en:
+      li = k
+      break
+    if k + 1 < g_para_lines and raw_i < g_line_start[k + 1]:
+      li = k
+      break
+  st = g_line_start[li]
+  var rel = raw_i - st
+  if rel < 0: rel = 0
+  if rel > g_line_len[li]: rel = g_line_len[li]
+  adv = measure_raw_slice_width(st, rel, font_size, pm.base_rtl)
+  cx = if pm.base_rtl: (max_w - adv) else: adv
+  cy = (li to double) * lh
+  return CaretPos(x: cx, y: cy, line_idx: li, line_h: lh)
+
+public hit_test_paragraph_ptr(p: Ptr<u8>, byte_len: int, font_size: double, max_w: double, line_height: double, dir: int, local_x: double, local_y: double) -> int:
+  pm = layout_paragraph_ptr(p, byte_len, font_size, max_w, 0, line_height, dir)
+  lh = font_size * (if line_height > 0.5: line_height else: 1.42)
+  if g_para_lines <= 0 or g_raw_len <= 0:
+    return 0
+  var li = (local_y / lh) to int
+  if li < 0: li = 0
+  if li >= g_para_lines: li = g_para_lines - 1
+  st = g_line_start[li]
+  ln = g_line_len[li]
+  target = if pm.base_rtl: (max_w - local_x) else: local_x
+  if target <= 0.0:
+    return g_raw_byte_off[st]
+  var best_k = 0
+  var best_dist = target
+  var k = 1
+  while k <= ln:
+    w = measure_raw_slice_width(st, k, font_size, pm.base_rtl)
+    d = if target > w: (target - w) else: (w - target)
+    if d <= best_dist:
+      best_dist = d
+      best_k = k
+    k = k + 1
+  return g_raw_byte_off[st + best_k]
+
+public selection_span_for_line(li: int, font_size: double, max_w: double, line_height: double, sel_a_byte: int, sel_b_byte: int) -> SelectionSpan:
+  if li < 0 or li >= g_para_lines or sel_a_byte == sel_b_byte:
+    return SelectionSpan()
+  lo_b = if sel_a_byte < sel_b_byte: sel_a_byte else: sel_b_byte
+  hi_b = if sel_a_byte < sel_b_byte: sel_b_byte else: sel_a_byte
+  lo_r = byte_off_to_raw_idx(lo_b)
+  hi_r = byte_off_to_raw_idx(hi_b)
+  st = g_line_start[li]
+  en = st + g_line_len[li]
+  if hi_r <= st or lo_r >= en:
+    if g_line_len[li] == 0 and lo_r <= st and hi_r > st:
+      lh = font_size * (if line_height > 0.5: line_height else: 1.42)
+      sx = if g_para_rtl: (max_w - 8.0) else: 0.0
+      return SelectionSpan(valid: true, x: sx, y: (li to double) * lh, w: 8.0, h: lh)
+    return SelectionSpan()
+  c0 = if lo_r > st: lo_r else: st
+  c1 = if hi_r < en: hi_r else: en
+  w0 = measure_raw_slice_width(st, c0 - st, font_size, g_para_rtl)
+  w1 = measure_raw_slice_width(st, c1 - st, font_size, g_para_rtl)
+  var span_w = w1 - w0
+  if span_w < 4.0: span_w = 4.0
+  lh = font_size * (if line_height > 0.5: line_height else: 1.42)
+  sx = if g_para_rtl: (max_w - w1) else: w0
+  return SelectionSpan(valid: true, x: sx, y: (li to double) * lh, w: span_w, h: lh)

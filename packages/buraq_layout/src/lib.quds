@@ -41,6 +41,7 @@ public const NK_SNACKBAR: int     = 27
 public const NK_IMAGE: int        = 28
 public const NK_TEXT_FIELD: int   = 29
 public const NK_CONTEXT_MENU: int = 30
+public const NK_VIRTUAL_LIST: int = 31
 
 # Button Variants (Classic + Extended)
 public const BTN_PRIMARY: int    = 0
@@ -273,14 +274,14 @@ static var g_stack_top: int = 0
 static var g_scoped_root: int = -1
 static var g_auto_id: int = 1000
 static var g_prev_clicked_action: int = 0
-static var g_surf_clicked: [int; 2] = [0; 2]
+static var g_surf_clicked: [int; 3] = [0; 3]
 
 # Interactive Continuous Slider Drag State (up to 16 sliders)
 static var g_active_slider: int = 0
 static var g_slider_vals: [double; 16] = [0.0; 16]
 static var g_slider_dirty: [bool; 16] = [false; 16]
 
-# Smooth Spring Banks + Inertial Elastic ScrollView State
+# Smooth Spring Banks + Inertial Elastic ScrollView & Virtualized ListView.builder State
 static var g_springs: [core.Spring; 32] = [core.Spring(); 32]
 static var g_spring_inited: [bool; 32] = [false; 32]
 static var g_theme_spring: core.Spring = core.Spring(pos: 1.0, vel: 0.0, target: 1.0, stiffness: 145.0, damping: 21.0)
@@ -291,6 +292,14 @@ static var g_sheet_drag_y: double = 0.0
 static var g_sheet_dragging: bool = false
 static var g_scroll_offsets: [double; 8] = [0.0; 8]
 static var g_scroll_vel: [double; 8] = [0.0; 8]
+static var g_vlist_count: [int; 8] = [0; 8]
+static var g_vlist_stride: [double; 8] = [80.0; 8]
+static var g_vlist_view_h: [double; 8] = [480.0; 8]
+static var g_vlist_first: [int; 8] = [0; 8]
+static var g_vlist_end: [int; 8] = [0; 8]
+static var g_vlist_pending_jump: [int; 8] = [-1; 8]
+static var g_vlist_drag_thumb: int = -1
+static var g_last_frame_nodes: int = 0
 static var g_spin_phase: double = 0.0
 
 # Built-in Auto-Managed Material 3 SnackBar Controller
@@ -301,12 +310,17 @@ static var g_sb_act_len: int = 0
 static var g_sb_ttl: double = 0.0
 static var g_sb_action_clicked: bool = false
 
-# Built-in UTF-8 TextField Pool (8 independent fields x 512 bytes) + Floating Context Menu
+# Built-in Multi-Line UTF-8 TextEditor Pool (8 fields x 2048 bytes = 16 KB zero-heap .bss)
+# Supports Touch-to-Caret, Double-Tap / Long-Press Word Selection, Draggable Teardrop Handles & Context Menu
 const TF_SLOTS: int = 8
-const TF_CAP: int   = 512
-static var g_tf_buf: [u8; 4096] = [0 to u8; 4096]
+const TF_CAP: int   = 2048
+static var g_tf_buf: [u8; 16384] = [0 to u8; 16384]
 static var g_tf_len: [int; 8] = [0; 8]
-static var g_tf_sel_all: [bool; 8] = [false; 8]
+static var g_tf_cursor: [int; 8] = [0; 8]
+static var g_tf_sel_start: [int; 8] = [0; 8]
+static var g_tf_sel_end: [int; 8] = [0; 8]
+static var g_tf_multiline: [bool; 8] = [false; 8]
+static var g_tf_scroll_y: [double; 8] = [0.0; 8]
 static var g_tf_focused: int = -1
 static var g_tf_submitted: int = -1
 static var g_tf_blink: double = 0.0
@@ -314,6 +328,10 @@ static var g_tf_menu_slot: int = -1
 static var g_tf_menu_x: double = 0.0
 static var g_tf_menu_y: double = 0.0
 static var g_tf_menu_hover: int = -1
+static var g_tf_last_tap_t: double = 10.0
+static var g_tf_last_tap_slot: int = -1
+static var g_tf_drag_mode: int = 0
+static var g_tf_drag_slot: int = -1
 static var g_press_hold_t: double = 0.0
 static var g_long_press_fired: bool = false
 
@@ -350,8 +368,8 @@ public tree_begin(rtl: bool, dark: bool, transparent_bg: bool) -> void:
   g_str_used = 0
   g_stack_top = 0
   g_scoped_root = -1
-  surf = if core.active_surface_id() == 1: 1 else: 0
-  g_auto_id = if surf == 1: 2000 else: 1000
+  surf = core.active_surface_id() % 3
+  g_auto_id = 1000 + surf * 1000
   g_prev_clicked_action = g_surf_clicked[surf]
   g_surf_clicked[surf] = 0
   g_rtl = rtl
@@ -374,7 +392,7 @@ public current_theme() -> Theme = theme_lerp(active_light_theme(), active_dark_t
 public tree_is_rtl() -> bool = g_rtl
 public tree_is_dark() -> bool = g_dark
 public tree_clicked_action() -> int = g_clicked_action
-public tree_node_count() -> int = g_node_count
+public tree_node_count() -> int = if g_last_frame_nodes > 0: g_last_frame_nodes else: g_node_count
 public scoped_root_id() -> int = g_scoped_root
 
 cur_parent() -> int:
@@ -676,6 +694,18 @@ public s_begin_sheet(rtl: bool = true, dark: bool = true, max_w: double = 580.0,
   push_parent(id)
   return was_auto_clicked(act)
 
+public s_begin_mini_sheet(rtl: bool = true, dark: bool = true, max_w: double = 340.0, padding: double = 14.0, gap: double = 8.0, radius: double = 22.0, style: BoxStyle = BoxStyle()) -> bool:
+  tree_begin(rtl, dark, true)
+  act = next_auto_id()
+  id = overlay_sheet(-1, max_w: max_w, padding: padding, gap: gap, radius: radius, dismiss_action: act)
+  if id >= 0:
+    var n = g_nodes[id]
+    n.variant = 1
+    g_nodes[id] = n
+  apply_style(id, style)
+  push_parent(id)
+  return was_auto_clicked(act)
+
 public s_begin_modal_sheet(max_w: double = 580.0, padding: double = 20.0, gap: double = 12.0, radius: double = 28.0, style: BoxStyle = BoxStyle()) -> bool:
   act = next_auto_id()
   id = overlay_sheet(cur_parent(), max_w: max_w, padding: padding, gap: gap, radius: radius, dismiss_action: act)
@@ -749,6 +779,70 @@ public s_begin_grid(columns: int = 2, spacing: double = 12.0, run_spacing: doubl
 
 public s_begin_scroll(padding: double = 2.0, gap: double = 14.0, flex: double = 1.0, slot: int = 0) -> void:
   push_parent(scroll_col(cur_parent(), padding: padding, gap: gap, flex: flex, slot: slot))
+
+public s_begin_virtual_list(item_count: int, item_height: double = 72.0, gap: double = 8.0, padding: double = 4.0, flex: double = 1.0, slot: int = 5) -> void:
+  s = slot % 8
+  cnt = if item_count < 0: 0 else: item_count
+  ih = if item_height < 24.0: 24.0 else: item_height
+  stride = ih + gap
+  g_vlist_count[s] = cnt
+  g_vlist_stride[s] = stride
+  if g_vlist_pending_jump[s] >= 0:
+    var j = g_vlist_pending_jump[s]
+    if cnt > 0 and j >= cnt: j = cnt - 1
+    g_scroll_offsets[s] = (j to double) * stride
+    g_scroll_vel[s] = 0.0
+    g_vlist_pending_jump[s] = -1
+  vh = if g_vlist_view_h[s] > 60.0: g_vlist_view_h[s] else: 520.0
+  total_h = padding * 2.0 + (cnt to double) * stride - gap
+  var max_s = total_h - vh
+  if max_s < 0.0: max_s = 0.0
+  var sy = g_scroll_offsets[s]
+  if sy < 0.0: sy = 0.0
+  if sy > max_s: sy = max_s
+  var first = (((sy - padding) / stride) to int) - 1
+  if first < 0: first = 0
+  if first > cnt: first = cnt
+  vis_n = ((vh / stride) to int) + 4
+  var last_ex = first + vis_n
+  if last_ex > cnt: last_ex = cnt
+  if last_ex - first > 28: last_ex = first + 28
+  g_vlist_first[s] = first
+  g_vlist_end[s] = last_ex
+  id = alloc_node(NK_VIRTUAL_LIST, cur_parent())
+  if id >= 0:
+    var n = g_nodes[id]
+    n.variant = s
+    n.action_id = cnt
+    n.min_f = ih
+    n.max_f = first to double
+    n.gap = gap
+    n.padding = padding
+    n.flex = flex
+    g_nodes[id] = n
+  push_parent(id)
+
+public virtual_list_first(slot: int = 5) -> int = g_vlist_first[slot % 8]
+public virtual_list_end(slot: int = 5) -> int = g_vlist_end[slot % 8]
+
+public virtual_list_top_index(slot: int = 5) -> int:
+  s = slot % 8
+  st = g_vlist_stride[s]
+  if st < 1.0 or g_vlist_count[s] <= 0:
+    return 0
+  var idx = ((g_scroll_offsets[s] + 0.5) / st) to int
+  if idx < 0: idx = 0
+  if idx >= g_vlist_count[s]: idx = g_vlist_count[s] - 1
+  return idx
+
+public virtual_list_jump(slot: int = 5, index: int = 0) -> void:
+  s = slot % 8
+  var idx = index
+  if idx < 0: idx = 0
+  g_vlist_pending_jump[s] = idx
+  st = if g_vlist_stride[s] > 1.0: g_vlist_stride[s] else: 76.0
+  g_scroll_offsets[s] = (idx to double) * st
+  g_scroll_vel[s] = 0.0
 
 public s_begin_card(padding: double = 16.0, gap: double = 11.0, radius: double = 20.0, flex: double = 0.0, style: BoxStyle = BoxStyle()) -> void:
   id = card(cur_parent(), padding: padding, gap: gap, radius: radius, flex: flex)
@@ -1041,12 +1135,35 @@ mount_managed_snackbar() -> void:
       g_sb_action_clicked = true
 
 # =========================================================================
-# Built-in UTF-8 TextField Buffer Pool & Floating Context Menu
+# Built-in Multi-Line UTF-8 TextEditor Pool & Floating Context Menu
 # =========================================================================
 tf_buf_ptr(slot: int) -> Ptr<u8>:
   idx = slot % TF_SLOTS
   unsafe:
     return g_tf_buf.asPtr().offset(idx * TF_CAP)
+
+tf_clamp_utf8_boundary(slot: int, off: int) -> int:
+  idx = slot % TF_SLOTS
+  len = g_tf_len[idx]
+  var o = off
+  if o < 0: o = 0
+  if o > len: o = len
+  base = idx * TF_CAP
+  while o > 0 and o < len and ((g_tf_buf[base + o] to int) & 0xC0) == 0x80:
+    o = o - 1
+  return o
+
+tf_has_selection(slot: int) -> bool:
+  idx = slot % TF_SLOTS
+  return g_tf_sel_start[idx] != g_tf_sel_end[idx]
+
+tf_sel_min(slot: int) -> int:
+  idx = slot % TF_SLOTS
+  return if g_tf_sel_start[idx] < g_tf_sel_end[idx]: g_tf_sel_start[idx] else: g_tf_sel_end[idx]
+
+tf_sel_max(slot: int) -> int:
+  idx = slot % TF_SLOTS
+  return if g_tf_sel_start[idx] > g_tf_sel_end[idx]: g_tf_sel_start[idx] else: g_tf_sel_end[idx]
 
 public text_field_set(slot: int, s: String) -> void:
   idx = slot % TF_SLOTS
@@ -1059,7 +1176,10 @@ public text_field_set(slot: int, s: String) -> void:
       g_tf_buf[base + i] = p.offset(i).read()
     g_tf_buf[base + n] = 0 to u8
   g_tf_len[idx] = n
-  g_tf_sel_all[idx] = false
+  g_tf_cursor[idx] = n
+  g_tf_sel_start[idx] = n
+  g_tf_sel_end[idx] = n
+  g_tf_scroll_y[idx] = 0.0
 
 public text_field_get(slot: int) -> String:
   idx = slot % TF_SLOTS
@@ -1072,76 +1192,177 @@ public text_field_clear(slot: int) -> void:
   idx = slot % TF_SLOTS
   g_tf_len[idx] = 0
   g_tf_buf[idx * TF_CAP] = 0 to u8
-  g_tf_sel_all[idx] = false
+  g_tf_cursor[idx] = 0
+  g_tf_sel_start[idx] = 0
+  g_tf_sel_end[idx] = 0
+  g_tf_scroll_y[idx] = 0.0
 
 public text_field_is_empty(slot: int) -> bool = (g_tf_len[slot % TF_SLOTS] <= 0)
+public text_field_cursor(slot: int) -> int = g_tf_cursor[slot % TF_SLOTS]
+
+public text_field_sel_len(slot: int) -> int:
+  idx = slot % TF_SLOTS
+  a = tf_sel_min(idx)
+  b = tf_sel_max(idx)
+  return b - a
+
+public text_field_select_range(slot: int, a: int, b: int) -> void:
+  idx = slot % TF_SLOTS
+  ca = tf_clamp_utf8_boundary(idx, a)
+  cb = tf_clamp_utf8_boundary(idx, b)
+  g_tf_sel_start[idx] = ca
+  g_tf_sel_end[idx] = cb
+  g_tf_cursor[idx] = cb
+  g_tf_focused = idx
 
 public text_field_open_menu(slot: int) -> void:
-  g_tf_focused = slot % TF_SLOTS
-  g_tf_menu_slot = slot % TF_SLOTS
+  idx = slot % TF_SLOTS
+  g_tf_focused = idx
+  g_tf_menu_slot = idx
 
-tf_append_utf8(slot: int, p: Ptr<u8>, byte_len: int) -> void:
+tf_delete_range(slot: int, a: int, b: int) -> void:
+  idx = slot % TF_SLOTS
+  len = g_tf_len[idx]
+  s0 = tf_clamp_utf8_boundary(idx, if a < b: a else: b)
+  s1 = tf_clamp_utf8_boundary(idx, if a < b: b else: a)
+  if s1 <= s0 or s0 >= len:
+    return
+  base = idx * TF_CAP
+  del_n = s1 - s0
+  var i = s0
+  while i + del_n < len:
+    g_tf_buf[base + i] = g_tf_buf[base + i + del_n]
+    i = i + 1
+  new_len = len - del_n
+  g_tf_buf[base + new_len] = 0 to u8
+  g_tf_len[idx] = new_len
+  g_tf_cursor[idx] = s0
+  g_tf_sel_start[idx] = s0
+  g_tf_sel_end[idx] = s0
+
+tf_insert_utf8_at_cursor(slot: int, p: Ptr<u8>, byte_len: int) -> void:
   idx = slot % TF_SLOTS
   if p == null or byte_len <= 0:
     return
-  if g_tf_sel_all[idx]:
-    text_field_clear(idx)
+  if tf_has_selection(idx):
+    tf_delete_range(idx, tf_sel_min(idx), tf_sel_max(idx))
   base = idx * TF_CAP
-  var cur = g_tf_len[idx]
-  var i = 0
+  len = g_tf_len[idx]
+  pos = tf_clamp_utf8_boundary(idx, g_tf_cursor[idx])
+  var ins = byte_len
+  if len + ins >= TF_CAP - 2:
+    ins = (TF_CAP - 2) - len
+  if ins <= 0:
+    return
+  # Shift tail [pos..len) right by ins bytes
+  var i = len - 1
+  while i >= pos:
+    g_tf_buf[base + i + ins] = g_tf_buf[base + i]
+    i = i - 1
   unsafe:
-    while i < byte_len and cur < TF_CAP - 2:
-      b = p.offset(i).read()
-      if b != (0 to u8):
-        g_tf_buf[base + cur] = b
-        cur = cur + 1
-      i = i + 1
-    g_tf_buf[base + cur] = 0 to u8
-  g_tf_len[idx] = cur
-  g_tf_sel_all[idx] = false
+    for k in 0..<ins:
+      b = p.offset(k).read()
+      g_tf_buf[base + pos + k] = if b == (0 to u8): (32 to u8) else: b
+  new_len = len + ins
+  g_tf_buf[base + new_len] = 0 to u8
+  g_tf_len[idx] = new_len
+  g_tf_cursor[idx] = pos + ins
+  g_tf_sel_start[idx] = pos + ins
+  g_tf_sel_end[idx] = pos + ins
+
+tf_insert_newline(slot: int) -> void:
+  var nl: [u8; 2] = [10 to u8, 0 to u8]
+  unsafe:
+    tf_insert_utf8_at_cursor(slot, nl.asPtr(), 1)
 
 tf_backspace(slot: int) -> void:
   idx = slot % TF_SLOTS
-  if g_tf_sel_all[idx]:
-    text_field_clear(idx)
+  if tf_has_selection(idx):
+    tf_delete_range(idx, tf_sel_min(idx), tf_sel_max(idx))
     return
-  var cur = g_tf_len[idx]
-  if cur <= 0:
+  pos = tf_clamp_utf8_boundary(idx, g_tf_cursor[idx])
+  if pos <= 0:
     return
   base = idx * TF_CAP
-  # Delete one full UTF-8 codepoint (skip continuation bytes 0x80..0xBF)
-  cur = cur - 1
-  while cur > 0 and ((g_tf_buf[base + cur] to int) & 0xC0) == 0x80:
-    cur = cur - 1
-  g_tf_buf[base + cur] = 0 to u8
-  g_tf_len[idx] = cur
+  var prev = pos - 1
+  while prev > 0 and ((g_tf_buf[base + prev] to int) & 0xC0) == 0x80:
+    prev = prev - 1
+  tf_delete_range(idx, prev, pos)
+
+tf_is_word_delim(b: int) -> bool:
+  return b == 32 or b == 10 or b == 13 or b == 9 or b == 44 or b == 46 or b == 58 or b == 59 or b == 33 or b == 63 or b == 40 or b == 41 or b == 47
+
+tf_select_word_at(slot: int, byte_off: int) -> void:
+  idx = slot % TF_SLOTS
+  len = g_tf_len[idx]
+  if len <= 0:
+    return
+  base = idx * TF_CAP
+  var pos = tf_clamp_utf8_boundary(idx, byte_off)
+  if pos >= len: pos = len - 1
+  while pos > 0 and ((g_tf_buf[base + pos] to int) & 0xC0) == 0x80:
+    pos = pos - 1
+  if tf_is_word_delim(g_tf_buf[base + pos] to int) and pos > 0:
+    pos = pos - 1
+    while pos > 0 and ((g_tf_buf[base + pos] to int) & 0xC0) == 0x80:
+      pos = pos - 1
+  var s0 = pos
+  while s0 > 0:
+    var p = s0 - 1
+    while p > 0 and ((g_tf_buf[base + p] to int) & 0xC0) == 0x80:
+      p = p - 1
+    if tf_is_word_delim(g_tf_buf[base + p] to int):
+      break
+    s0 = p
+  var s1 = pos
+  while s1 < len:
+    b = g_tf_buf[base + s1] to int
+    if tf_is_word_delim(b):
+      break
+    s1 = s1 + 1
+    while s1 < len and ((g_tf_buf[base + s1] to int) & 0xC0) == 0x80:
+      s1 = s1 + 1
+  if s1 <= s0:
+    s0 = 0
+    s1 = len
+  g_tf_sel_start[idx] = s0
+  g_tf_sel_end[idx] = s1
+  g_tf_cursor[idx] = s1
 
 tf_exec_menu_action(slot: int, item_idx: int) -> void:
   idx = slot % TF_SLOTS
+  has_sel = tf_has_selection(idx)
+  s0 = if has_sel: tf_sel_min(idx) else: 0
+  s1 = if has_sel: tf_sel_max(idx) else: g_tf_len[idx]
+  slen = s1 - s0
   if item_idx == 0:
-    # Cut (قص)
-    if g_tf_len[idx] > 0:
-      core.clipboard_set_utf8(tf_buf_ptr(idx), g_tf_len[idx], false)
-      text_field_clear(idx)
-      snackbar_show(if g_rtl: "تم قص النص إلى الحافظة" else: "Text cut to clipboard", if g_rtl: "إغلاق" else: "OK", 2.4)
+    # Cut (قص الجزء المحدد أو كامل النص)
+    if slen > 0:
+      unsafe:
+        core.clipboard_set_utf8(tf_buf_ptr(idx).offset(s0), slen, false)
+      tf_delete_range(idx, s0, s1)
+      snackbar_show(if g_rtl: "تم قص النص المحدد إلى الحافظة" else: "Selection cut to clipboard", if g_rtl: "إغلاق" else: "OK", 2.4)
   else if item_idx == 1:
-    # Copy (نسخ)
-    if g_tf_len[idx] > 0:
-      core.clipboard_set_utf8(tf_buf_ptr(idx), g_tf_len[idx], false)
-      snackbar_show(if g_rtl: "تم نسخ النص إلى الحافظة" else: "Copied to clipboard", if g_rtl: "إغلاق" else: "OK", 2.4)
+    # Copy (نسخ الجزء المحدد أو كامل النص)
+    if slen > 0:
+      unsafe:
+        core.clipboard_set_utf8(tf_buf_ptr(idx).offset(s0), slen, false)
+      snackbar_show(if g_rtl: "تم نسخ النص المحدد إلى الحافظة" else: "Selection copied to clipboard", if g_rtl: "إغلاق" else: "OK", 2.4)
   else if item_idx == 2:
-    # Paste (لصق)
+    # Paste (لصق عند المؤشر أو استبدال التحديد)
     cl = core.clipboard_len()
     if cl > 0:
-      tf_append_utf8(idx, core.clipboard_ptr(), cl)
+      tf_insert_utf8_at_cursor(idx, core.clipboard_ptr(), cl)
       snackbar_show(if g_rtl: "تم اللصق من الحافظة" else: "Pasted from clipboard", "", 2.0)
     else:
       snackbar_show(if g_rtl: "الحافظة فارغة حالياً" else: "Clipboard is empty", "", 2.0)
   else if item_idx == 3:
     # Select All (تحديد الكل)
-    g_tf_sel_all[idx] = (g_tf_len[idx] > 0)
+    g_tf_sel_start[idx] = 0
+    g_tf_sel_end[idx] = g_tf_len[idx]
+    g_tf_cursor[idx] = g_tf_len[idx]
   else if item_idx == 4:
-    # Clear (مسح)
+    # Clear (مسح الكل)
     text_field_clear(idx)
   g_tf_menu_slot = -1
 
@@ -1159,12 +1380,14 @@ mount_context_menu() -> void:
 
 public s_text_field(slot: int, label: String = "", placeholder: String = "", outlined: bool = true, icon_cp: int = 0, style: BoxStyle = BoxStyle()) -> bool:
   idx = slot % TF_SLOTS
+  g_tf_multiline[idx] = false
   act = next_auto_id()
   id = alloc_node(NK_TEXT_FIELD, cur_parent())
   if id >= 0:
     var n = g_nodes[id]
     n.variant = idx
     n.checked = outlined
+    n.max_lines = 1
     n.text_off = arena_push(label)
     n.text_len = label.byteLength
     n.text2_off = arena_push(placeholder)
@@ -1174,6 +1397,34 @@ public s_text_field(slot: int, label: String = "", placeholder: String = "", out
     n.font_size = 15.0
     n.radius = if outlined: 12.0 else: 10.0
     n.fixed_h = if label.byteLength > 0: 76.0 else: 56.0
+    g_nodes[id] = n
+  apply_style(id, style)
+  submitted = (g_tf_submitted == idx)
+  if submitted:
+    g_tf_submitted = -1
+  return submitted
+
+public s_multiline_text_field(slot: int, label: String = "", placeholder: String = "", height: double = 156.0, outlined: bool = true, icon_cp: int = 0, style: BoxStyle = BoxStyle()) -> bool:
+  idx = slot % TF_SLOTS
+  g_tf_multiline[idx] = true
+  act = next_auto_id()
+  id = alloc_node(NK_TEXT_FIELD, cur_parent())
+  if id >= 0:
+    var n = g_nodes[id]
+    n.variant = idx
+    n.checked = outlined
+    n.max_lines = 0
+    n.line_height = 1.48
+    n.text_off = arena_push(label)
+    n.text_len = label.byteLength
+    n.text2_off = arena_push(placeholder)
+    n.text2_len = placeholder.byteLength
+    n.icon_cp = icon_cp
+    n.action_id = act
+    n.font_size = 15.0
+    n.radius = if outlined: 14.0 else: 10.0
+    eff_h = if height < 96.0: 96.0 else: height
+    n.fixed_h = eff_h + (if label.byteLength > 0: 22.0 else: 0.0)
     g_nodes[id] = n
   apply_style(id, style)
   submitted = (g_tf_submitted == idx)
@@ -1403,6 +1654,14 @@ measure_node(id: int, avail_w: double) -> void:
       ch = cn.next_sibling
     n.meas_w = avail_w
     n.meas_h = max_h
+  else if n.kind == NK_VIRTUAL_LIST:
+    inner_w = avail_w - n.padding * 2.0 - 16.0
+    var ch = n.first_child
+    while ch >= 0:
+      measure_node(ch, if inner_w > 40.0: inner_w else: 40.0)
+      ch = g_nodes[ch].next_sibling
+    n.meas_w = avail_w
+    n.meas_h = if n.fixed_h > 0.0: n.fixed_h else: 320.0
   else if n.kind == NK_COLUMN or n.kind == NK_CARD or n.kind == NK_SHEET or n.kind == NK_DIALOG or n.kind == NK_SCROLL or n.kind == NK_SAFE:
     var box_w = avail_w
     if n.kind == NK_SHEET or n.kind == NK_DIALOG:
@@ -1456,7 +1715,7 @@ measure_node(id: int, avail_w: double) -> void:
   g_nodes[id] = n
 
 # =========================================================================
-# Pass 2: Layout + Inertial Elastic ScrollView + Stack / Grid / Alignment
+# Pass 2: Layout + Inertial Elastic ScrollView + VirtualList + Stack / Grid
 # =========================================================================
 layout_node(id: int, x: double, y: double, w: double, h: double, inp: core.InputState, dt: double) -> void:
   if id < 0 or id >= g_node_count:
@@ -1473,29 +1732,33 @@ layout_node(id: int, x: double, y: double, w: double, h: double, inp: core.Input
     var sy = y + (h - sh) * 0.5
     if n.kind == NK_SHEET:
       slide_t = core.clamp_f64(g_overlay_spring.pos, 0.0, 1.0)
-      slide_off = (1.0 - slide_t) * 64.0
-      base_sy = y + h - sh - core.safe_bottom() - 16.0 + slide_off
-      if dt > 0.0:
-        in_sheet_now = inp.mx >= sx and inp.mx <= (sx + sw) and inp.my >= (base_sy + g_sheet_drag_y) and inp.my <= (base_sy + g_sheet_drag_y + sh)
-        if inp.just_pressed and in_sheet_now:
-          g_sheet_dragging = true
-        if g_sheet_dragging and inp.down:
-          if inp.drag_dy != 0.0:
-            g_sheet_drag_y = g_sheet_drag_y + inp.drag_dy
-            if g_sheet_drag_y < 0.0:
-              g_sheet_drag_y = g_sheet_drag_y * 0.25
-        else if g_sheet_dragging and not inp.down:
-          g_sheet_dragging = false
-          if g_sheet_drag_y > (sh * 0.22) or inp.drag_dy > 14.0:
-            g_sheet_drag_y = 0.0
-            if n.action_id > 0:
-              g_clicked_action = n.action_id
-        else:
-          # Smooth spring return back to 0 when released early
-          g_sheet_drag_y = g_sheet_drag_y * (1.0 - core.clamp_f64(14.0 * dt, 0.0, 0.85))
-          if g_sheet_drag_y > -0.5 and g_sheet_drag_y < 0.5:
-            g_sheet_drag_y = 0.0
-      sy = base_sy + g_sheet_drag_y
+      if n.variant == 1:
+        # Compact floating mini window anchored cleanly near top (zero overlap with bottom sheet!)
+        slide_off = (1.0 - slide_t) * 44.0
+        sy = y + core.safe_top() + 18.0 - slide_off
+      else:
+        slide_off = (1.0 - slide_t) * 64.0
+        base_sy = y + h - sh - core.safe_bottom() - 16.0 + slide_off
+        if dt > 0.0:
+          in_sheet_now = inp.mx >= sx and inp.mx <= (sx + sw) and inp.my >= (base_sy + g_sheet_drag_y) and inp.my <= (base_sy + g_sheet_drag_y + sh)
+          if inp.just_pressed and in_sheet_now:
+            g_sheet_dragging = true
+          if g_sheet_dragging and inp.down:
+            if inp.drag_dy != 0.0:
+              g_sheet_drag_y = g_sheet_drag_y + inp.drag_dy
+              if g_sheet_drag_y < 0.0:
+                g_sheet_drag_y = g_sheet_drag_y * 0.25
+          else if g_sheet_dragging and not inp.down:
+            g_sheet_dragging = false
+            if g_sheet_drag_y > (sh * 0.22) or inp.drag_dy > 14.0:
+              g_sheet_drag_y = 0.0
+              if n.action_id > 0:
+                g_clicked_action = n.action_id
+          else:
+            g_sheet_drag_y = g_sheet_drag_y * (1.0 - core.clamp_f64(14.0 * dt, 0.0, 0.85))
+            if g_sheet_drag_y > -0.5 and g_sheet_drag_y < 0.5:
+              g_sheet_drag_y = 0.0
+        sy = base_sy + g_sheet_drag_y
     n.x = sx
     n.y = sy
     n.w = sw
@@ -1563,7 +1826,6 @@ layout_node(id: int, x: double, y: double, w: double, h: double, inp: core.Input
       if cn.stack_pos == POS_BOTTOM_END:
         cw = cn.meas_w
         ch_h = cn.meas_h
-        # Respect RTL: END is left in RTL, right in LTR!
         cx = if g_rtl: (x + 18.0) else: (x + w - cw - 18.0)
         cy = y + h - ch_h - core.safe_bottom() - 86.0
         layout_node(ch, cx, cy, cw, ch_h, ch_inp, dt)
@@ -1612,6 +1874,80 @@ layout_node(id: int, x: double, y: double, w: double, h: double, inp: core.Input
       cur_y = cur_y + row_h + n.padding
       row_start = ch
 
+  else if n.kind == NK_VIRTUAL_LIST:
+    slot = n.variant % 8
+    g_vlist_view_h[slot] = if h > 60.0: h else: 60.0
+    item_cnt = n.action_id
+    item_h = if n.min_f > 20.0: n.min_f else: 72.0
+    stride = item_h + n.gap
+    g_vlist_stride[slot] = stride
+    total_h = n.padding * 2.0 + (item_cnt to double) * stride - n.gap
+    var max_scroll = total_h - h
+    if max_scroll < 0.0: max_scroll = 0.0
+
+    var sy_off = g_scroll_offsets[slot]
+    var vel = g_scroll_vel[slot]
+    in_box = inp.mx >= x and inp.mx <= (x + w) and inp.my >= y and inp.my <= (y + h)
+    thumb_x0 = if g_rtl: x else: (x + w - 22.0)
+    thumb_x1 = if g_rtl: (x + 22.0) else: (x + w)
+    in_thumb = in_box and inp.mx >= thumb_x0 and inp.mx <= thumb_x1
+    safe_dt = if dt < 0.004: 0.004 else: (if dt > 0.05: 0.05 else: dt)
+
+    if dt > 0.0 and g_active_slider == 0 and g_tf_drag_mode == 0:
+      if inp.just_pressed and in_thumb and max_scroll > 1.0:
+        g_vlist_drag_thumb = slot
+      if g_vlist_drag_thumb == slot:
+        if inp.down:
+          track_h = if h > 56.0: (h - 48.0) else: 8.0
+          frac = core.clamp_f64((inp.my - (y + 24.0)) / track_h, 0.0, 1.0)
+          sy_off = frac * max_scroll
+          vel = 0.0
+        else:
+          g_vlist_drag_thumb = -1
+      else:
+        if in_box and inp.scroll_y != 0.0:
+          vel = vel - inp.scroll_y * 620.0
+        if in_box and inp.down:
+          if inp.drag_dy != 0.0:
+            over = (sy_off < 0.0) or (sy_off > max_scroll)
+            resist = if over: 0.30 else: 1.0
+            sy_off = sy_off - inp.drag_dy * resist
+            inst_v = (-inp.drag_dy) / safe_dt
+            vel = core.lerp_f64(vel, inst_v, 0.48)
+          else:
+            vel = vel * 0.65
+        else:
+          sy_off = sy_off + vel * safe_dt
+          damp = 1.0 - core.clamp_f64(4.6 * safe_dt, 0.0, 0.85)
+          vel = vel * damp
+          if vel > -4.0 and vel < 4.0: vel = 0.0
+          if sy_off < 0.0:
+            sy_off = sy_off + (0.0 - sy_off) * core.clamp_f64(14.0 * safe_dt, 0.0, 0.8)
+            vel = vel * 0.4
+            if sy_off > -0.5: sy_off = 0.0
+          else if sy_off > max_scroll:
+            sy_off = sy_off + (max_scroll - sy_off) * core.clamp_f64(14.0 * safe_dt, 0.0, 0.8)
+            vel = vel * 0.4
+            if sy_off < max_scroll + 0.5: sy_off = max_scroll
+      g_scroll_offsets[slot] = sy_off
+      g_scroll_vel[slot] = vel
+
+    n.value_f = sy_off
+    g_nodes[id] = n
+
+    inner_x = if g_rtl: (x + n.padding + 16.0) else: (x + n.padding)
+    var inner_w = w - n.padding * 2.0 - 16.0
+    if inner_w < 40.0: inner_w = 40.0
+    first_idx = n.max_f to int
+    var k = 0
+    var ch = n.first_child
+    while ch >= 0:
+      cn = g_nodes[ch]
+      cy = y + n.padding + ((first_idx + k) to double) * stride - sy_off
+      layout_node(ch, inner_x, cy, inner_w, item_h, inp, dt)
+      k = k + 1
+      ch = cn.next_sibling
+
   else if n.kind == NK_SCROLL:
     slot = n.variant % 8
     inner_x = x + n.padding
@@ -1625,7 +1961,7 @@ layout_node(id: int, x: double, y: double, w: double, h: double, inp: core.Input
     in_box = inp.mx >= x and inp.mx <= (x + w) and inp.my >= y and inp.my <= (y + h)
     safe_dt = if dt < 0.004: 0.004 else: (if dt > 0.05: 0.05 else: dt)
 
-    if dt > 0.0 and g_active_slider == 0:
+    if dt > 0.0 and g_active_slider == 0 and g_tf_drag_mode == 0 and g_vlist_drag_thumb < 0:
       if in_box and inp.scroll_y != 0.0:
         vel = vel - inp.scroll_y * 380.0
       if in_box and inp.down:
@@ -1864,18 +2200,86 @@ hit_test_node(id: int, inp: core.InputState, clip_x: double, clip_y: double, cli
 
   if n.kind == NK_TEXT_FIELD:
     slot = n.variant % TF_SLOTS
+    is_multi = (n.max_lines == 0)
+    dir = if g_rtl: core.DIR_RTL else: core.DIR_LTR
+    lh_fac = if is_multi: 1.48 else: 1.30
     box_y = if n.text_len > 0: (n.y + 20.0) else: n.y
     box_h = n.h - (if n.text_len > 0: 20.0 else: 0.0)
+    lead_pad = if n.icon_cp > 0 and not is_multi: 44.0 else: 14.0
+    trail_pad = if is_multi: 42.0 else: (if g_tf_len[slot] > 0: 74.0 else: 44.0)
+    tx0 = if g_rtl: (n.x + trail_pad) else: (n.x + lead_pad)
+    var tw_avail = n.w - lead_pad - trail_pad
+    if tw_avail < 40.0: tw_avail = 40.0
+    ty0 = if is_multi: (box_y + 12.0 - g_tf_scroll_y[slot]) else: (box_y + (box_h - n.font_size * 1.25) * 0.5)
+    bp = tf_buf_ptr(slot)
+    blen = g_tf_len[slot]
+
+    # Draggable Material 3 Teardrop Selection Handles (works even slightly outside box_y + box_h!)
+    if blen > 0 and tf_has_selection(slot):
+      s0 = tf_sel_min(slot)
+      s1 = tf_sel_max(slot)
+      cp0 = paint.caret_pos_ptr(bp, blen, n.font_size, tw_avail, lh_fac, dir, s0)
+      cp1 = paint.caret_pos_ptr(bp, blen, n.font_size, tw_avail, lh_fac, dir, s1)
+      h0x = tx0 + cp0.x
+      h0y = ty0 + cp0.y + cp0.line_h + 9.0
+      h1x = tx0 + cp1.x
+      h1y = ty0 + cp1.y + cp1.line_h + 9.0
+      if inp.just_pressed:
+        d0x = inp.mx - h0x
+        d0y = inp.my - h0y
+        d1x = inp.mx - h1x
+        d1y = inp.my - h1y
+        if (d0x * d0x + d0y * d0y) <= 440.0:
+          g_tf_drag_mode = 1
+          g_tf_drag_slot = slot
+          g_tf_focused = slot
+          return
+        if (d1x * d1x + d1y * d1y) <= 440.0:
+          g_tf_drag_mode = 2
+          g_tf_drag_slot = slot
+          g_tf_focused = slot
+          return
+
+    if g_tf_drag_slot == slot and g_tf_drag_mode != 0:
+      if inp.down:
+        nhit = paint.hit_test_text_ptr(bp, blen, n.font_size, tw_avail, lh_fac, dir, inp.mx - tx0, inp.my - ty0 - 10.0)
+        if g_tf_drag_mode == 1:
+          g_tf_sel_start[slot] = nhit
+          g_tf_cursor[slot] = nhit
+        else:
+          g_tf_sel_end[slot] = nhit
+          g_tf_cursor[slot] = nhit
+        g_tf_menu_slot = slot
+        g_tf_menu_x = n.x + n.w * 0.5
+        g_tf_menu_y = box_y
+      else:
+        g_tf_drag_mode = 0
+        g_tf_drag_slot = -1
+      return
+
     in_tf = inp.mx >= n.x and inp.mx <= (n.x + n.w) and inp.my >= box_y and inp.my <= (box_y + box_h)
     if in_tf:
       g_hovered_action = n.action_id
-      # Trailing Context Menu button (36dp wide) & Clear button (32dp wide)
+      # Trailing Context Menu button (top corner in multiline, centered in single-line)
       menu_x = if g_rtl: (n.x + 6.0) else: (n.x + n.w - 38.0)
-      in_menu_btn = inp.mx >= menu_x and inp.mx <= (menu_x + 34.0)
+      menu_y0 = if is_multi: (box_y + 6.0) else: box_y
+      menu_y1 = if is_multi: (box_y + 42.0) else: (box_y + box_h)
+      in_menu_btn = inp.mx >= menu_x and inp.mx <= (menu_x + 34.0) and inp.my >= menu_y0 and inp.my <= menu_y1
       clr_x = if g_rtl: (n.x + 40.0) else: (n.x + n.w - 72.0)
-      in_clr_btn = (g_tf_len[slot] > 0) and inp.mx >= clr_x and inp.mx <= (clr_x + 30.0)
+      in_clr_btn = (not is_multi) and (blen > 0) and inp.mx >= clr_x and inp.mx <= (clr_x + 30.0)
+
+      # Internal vertical scrolling when multiline text overflows box height
+      if is_multi and inp.scroll_y != 0.0:
+        pm_chk = paint.measure_paragraph_ptr(bp, blen, n.font_size, tw_avail, 0, lh_fac, dir)
+        var max_sc = pm_chk.height - (box_h - 24.0)
+        if max_sc < 0.0: max_sc = 0.0
+        g_tf_scroll_y[slot] = core.clamp_f64(g_tf_scroll_y[slot] - inp.scroll_y * 28.0, 0.0, max_sc)
+
       if inp.right_click or (g_long_press_fired and inp.down):
         g_tf_focused = slot
+        if blen > 0 and not tf_has_selection(slot):
+          boff = paint.hit_test_text_ptr(bp, blen, n.font_size, tw_avail, lh_fac, dir, inp.mx - tx0, inp.my - ty0)
+          tf_select_word_at(slot, boff)
         g_tf_menu_slot = slot
         g_tf_menu_x = n.x + n.w * 0.5
         g_tf_menu_y = box_y
@@ -1883,6 +2287,7 @@ hit_test_node(id: int, inp: core.InputState, clip_x: double, clip_y: double, cli
         return
       if inp.just_released and not inp.dragged:
         g_tf_focused = slot
+        g_tf_blink = 0.0
         g_tf_menu_x = n.x + n.w * 0.5
         g_tf_menu_y = box_y
         if in_menu_btn:
@@ -1890,7 +2295,19 @@ hit_test_node(id: int, inp: core.InputState, clip_x: double, clip_y: double, cli
         else if in_clr_btn:
           text_field_clear(slot)
         else:
-          g_tf_sel_all[slot] = false
+          boff = if blen > 0: paint.hit_test_text_ptr(bp, blen, n.font_size, tw_avail, lh_fac, dir, inp.mx - tx0, inp.my - ty0) else: 0
+          if g_tf_last_tap_t < 0.36 and g_tf_last_tap_slot == slot and blen > 0:
+            # Double-tap selects tapped Arabic or English word + pops Context Menu!
+            tf_select_word_at(slot, boff)
+            g_tf_menu_slot = slot
+            g_tf_last_tap_t = 10.0
+          else:
+            g_tf_cursor[slot] = boff
+            g_tf_sel_start[slot] = boff
+            g_tf_sel_end[slot] = boff
+            g_tf_menu_slot = -1
+            g_tf_last_tap_t = 0.0
+            g_tf_last_tap_slot = slot
           core.ime_request_show()
     return
 
@@ -1914,7 +2331,9 @@ hit_test_node(id: int, inp: core.InputState, clip_x: double, clip_y: double, cli
   var ny0 = clip_y
   var nx1 = clip_r
   var ny1 = clip_b
-  if n.kind == NK_SCROLL:
+  if n.kind == NK_SCROLL or n.kind == NK_VIRTUAL_LIST:
+    if n.kind == NK_VIRTUAL_LIST and g_vlist_drag_thumb == (n.variant % 8):
+      return
     if n.x > nx0: nx0 = n.x
     if n.y > ny0: ny0 = n.y
     if (n.x + n.w) < nx1: nx1 = n.x + n.w
@@ -1975,12 +2394,38 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
     paint.draw_gradient_rect(n.x, n.y, n.w, n.h, n.radius, top_c, bot_c, 0.0)
     if b_w > 0.05:
       paint.draw_border(n.x, n.y, n.w, n.h, n.radius, b_w, b_col)
-    if n.kind == NK_SHEET:
+    if n.kind == NK_SHEET and n.variant == 0:
       paint.draw_rect(n.x + (n.w - 42.0) * 0.5, n.y + 7.0, 42.0, 4.0, 2.0, th.text_muted)
     var ch = n.first_child
     while ch >= 0:
       paint_node(ch, th, log_w, log_h, dt)
       ch = g_nodes[ch].next_sibling
+
+  else if n.kind == NK_VIRTUAL_LIST:
+    slot = n.variant % 8
+    paint.push_clip(n.x, n.y, n.w, n.h)
+    var ch = n.first_child
+    while ch >= 0:
+      paint_node(ch, th, log_w, log_h, dt)
+      ch = g_nodes[ch].next_sibling
+    # Interactive Material 3 Fast-Scroll Track & Draggable Pill Thumb
+    item_cnt = n.action_id
+    item_h = if n.min_f > 20.0: n.min_f else: 72.0
+    stride = item_h + n.gap
+    total_h = n.padding * 2.0 + (item_cnt to double) * stride - n.gap
+    max_s = total_h - n.h
+    if max_s > 4.0:
+      is_drag = (g_vlist_drag_thumb == slot)
+      track_x = if g_rtl: (n.x + 5.0) else: (n.x + n.w - 11.0)
+      paint.draw_rect(track_x, n.y + 6.0, 6.0, n.h - 12.0, 3.0, core.color_lerp(th.surface, th.secondary, 0.55))
+      frac = core.clamp_f64(n.value_f / max_s, 0.0, 1.0)
+      thumb_h = if is_drag: 46.0 else: 38.0
+      thumb_w = if is_drag: 10.0 else: 7.0
+      thumb_x = if g_rtl: (n.x + 3.0) else: (n.x + n.w - thumb_w - 3.0)
+      thumb_y = n.y + 6.0 + frac * (n.h - thumb_h - 12.0)
+      thumb_col = if is_drag: th.primary else: core.color_lerp(th.accent, th.primary, 0.35)
+      paint.draw_rect(thumb_x, thumb_y, thumb_w, thumb_h, thumb_w * 0.5, thumb_col)
+    paint.pop_clip()
 
   else if n.kind == NK_SCROLL:
     paint.push_clip(n.x, n.y, n.w, n.h)
@@ -2417,6 +2862,8 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
 
   else if n.kind == NK_TEXT_FIELD:
     slot = n.variant % TF_SLOTS
+    is_multi = (n.max_lines == 0)
+    lh_fac = if is_multi: 1.48 else: 1.30
     focused = (g_tf_focused == slot)
     outlined = n.checked
     box_y = if n.text_len > 0: (n.y + 20.0) else: n.y
@@ -2432,50 +2879,81 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
       bw = if focused: 2.0 else: 1.1
       paint.draw_border(n.x, box_y, n.w, box_h, n.radius, bw, bc)
     else:
-      # Material 3 FilledTextField active bottom indicator
       ind_h = if focused: 2.4 else: 1.0
       paint.draw_rect(n.x + 2.0, box_y + box_h - ind_h, n.w - 4.0, ind_h, 1.0, if focused: th.primary else: th.text_muted)
-    # Leading icon
+
+    # Leading icon (single-line only; multiline uses full width for clean editing)
     var lead_pad = 14.0
-    if n.icon_cp > 0:
+    if n.icon_cp > 0 and not is_multi:
       ix = if g_rtl: (n.x + n.w - 34.0) else: (n.x + 14.0)
       paint.draw_icon(ix, box_y + (box_h - 20.0) * 0.5, 20.0, n.icon_cp, if focused: th.primary else: th.text_muted, paint.WEIGHT_MEDIUM)
       lead_pad = 44.0
-    # Trailing Context Menu button (3-dot/menu icon) + optional Clear (X) button
+
+    # Trailing Context Menu button (top corner in multiline, centered in single-line)
     menu_x = if g_rtl: (n.x + 8.0) else: (n.x + n.w - 36.0)
+    menu_y = if is_multi: (box_y + 8.0) else: (box_y + (box_h - 30.0) * 0.5)
     menu_open = (g_tf_menu_slot == slot)
     if menu_open:
-      paint.draw_rect(menu_x, box_y + (box_h - 30.0) * 0.5, 30.0, 30.0, 15.0, th.secondary)
-    paint.draw_icon(menu_x + 6.0, box_y + (box_h - 18.0) * 0.5, 18.0, paint.IC_MENU, if menu_open: th.primary else: th.text_muted, paint.WEIGHT_MEDIUM)
-    var trail_pad = 44.0
-    if g_tf_len[slot] > 0:
+      paint.draw_rect(menu_x, menu_y, 30.0, 30.0, 15.0, th.secondary)
+    paint.draw_icon(menu_x + 6.0, menu_y + 6.0, 18.0, paint.IC_MENU, if menu_open: th.primary else: th.text_muted, paint.WEIGHT_MEDIUM)
+    var trail_pad = if is_multi: 42.0 else: 44.0
+    if not is_multi and g_tf_len[slot] > 0:
       clr_x = if g_rtl: (n.x + 40.0) else: (n.x + n.w - 68.0)
       paint.draw_icon(clr_x + 5.0, box_y + (box_h - 16.0) * 0.5, 16.0, paint.IC_CLOSE, th.text_muted, paint.WEIGHT_MEDIUM)
       trail_pad = 74.0
-    # Field text or placeholder + Select-All highlight + blinking caret
+
     tx0 = if g_rtl: (n.x + trail_pad) else: (n.x + lead_pad)
     var tw_avail = n.w - lead_pad - trail_pad
     if tw_avail < 40.0: tw_avail = 40.0
-    ty = box_y + (box_h - n.font_size * 1.25) * 0.5
-    if g_tf_len[slot] > 0:
-      bp = tf_buf_ptr(slot)
-      blen = g_tf_len[slot]
-      var tw = paint.measure_text_ptr(bp, blen, n.font_size, dir)
-      if tw > tw_avail: tw = tw_avail
-      if g_tf_sel_all[slot]:
-        hx = if g_rtl: (tx0 + tw_avail - tw - 2.0) else: (tx0 - 2.0)
-        paint.draw_rect(hx, box_y + 10.0, tw + 4.0, box_h - 20.0, 5.0, th.secondary)
-      paint.draw_paragraph_ptr(tx0, ty, tw_avail, bp, blen, n.font_size, th.text, 1, 1.3, paint.ALIGN_START, dir, paint.WEIGHT_REGULAR)
-      if focused and (g_tf_blink < 0.55):
-        cx = if g_rtl: (tx0 + tw_avail - tw - 2.0) else: (tx0 + tw + 2.0)
-        paint.draw_rect(cx, box_y + 12.0, 2.0, box_h - 24.0, 1.0, th.primary)
+    ty = if is_multi: (box_y + 12.0 - g_tf_scroll_y[slot]) else: (box_y + (box_h - n.font_size * 1.25) * 0.5)
+    bp = tf_buf_ptr(slot)
+    blen = g_tf_len[slot]
+    has_sel = blen > 0 and tf_has_selection(slot)
+
+    # Clipped inner text viewport: multi-line selection highlight + wrapped text + blinking caret
+    paint.push_clip(n.x + 4.0, box_y + 4.0, n.w - 8.0, box_h - 8.0)
+    if blen > 0:
+      if has_sel:
+        s0 = tf_sel_min(slot)
+        s1 = tf_sel_max(slot)
+        hl_c = if th.dark: core.rgba(208, 188, 255, 86) else: core.rgba(103, 80, 164, 58)
+        paint.draw_text_selection_ptr(tx0, ty, tw_avail, bp, blen, n.font_size, lh_fac, dir, s0, s1, hl_c)
+      paint.draw_paragraph_ptr(tx0, ty, tw_avail, bp, blen, n.font_size, th.text, if is_multi: 0 else: 1, lh_fac, paint.ALIGN_START, dir, paint.WEIGHT_REGULAR)
+      if focused and not has_sel and (g_tf_blink < 0.55):
+        cp = paint.caret_pos_ptr(bp, blen, n.font_size, tw_avail, lh_fac, dir, g_tf_cursor[slot])
+        paint.draw_rect(tx0 + cp.x - 1.0, ty + cp.y + 1.0, 2.2, cp.line_h - 2.0, 1.0, th.primary)
     else:
       if n.text2_len > 0:
         pp = node_text2_ptr(n)
-        paint.draw_paragraph_ptr(tx0, ty, tw_avail, pp, n.text2_len, n.font_size, th.text_muted, 1, 1.3, paint.ALIGN_START, dir, paint.WEIGHT_REGULAR)
+        paint.draw_paragraph_ptr(tx0, ty, tw_avail, pp, n.text2_len, n.font_size, th.text_muted, if is_multi: 3 else: 1, lh_fac, paint.ALIGN_START, dir, paint.WEIGHT_REGULAR)
       if focused and (g_tf_blink < 0.55):
         cx = if g_rtl: (tx0 + tw_avail - 2.0) else: tx0
-        paint.draw_rect(cx, box_y + 12.0, 2.0, box_h - 24.0, 1.0, th.primary)
+        ch_h = n.font_size * 1.32
+        paint.draw_rect(cx, ty + 1.0, 2.2, ch_h, 1.0, th.primary)
+    paint.pop_clip()
+
+    # Authentic Material 3 Teardrop Selection Handles (drawn unclipped so bottom-line handles stay crisp!)
+    if has_sel:
+      s0 = tf_sel_min(slot)
+      s1 = tf_sel_max(slot)
+      cp0 = paint.caret_pos_ptr(bp, blen, n.font_size, tw_avail, lh_fac, dir, s0)
+      cp1 = paint.caret_pos_ptr(bp, blen, n.font_size, tw_avail, lh_fac, dir, s1)
+      # Start handle stem + circular droplet
+      sx0 = tx0 + cp0.x
+      sy0 = ty + cp0.y
+      if sy0 >= box_y - 4.0 and sy0 <= (box_y + box_h + 6.0):
+        paint.draw_rect(sx0 - 1.1, sy0 + 1.0, 2.2, cp0.line_h, 1.0, th.primary)
+        paint.draw_shadow(sx0 - 7.5, sy0 + cp0.line_h + 1.5, 15.0, 15.0, 7.5, 4.0, core.rgba(0, 0, 0, 72))
+        paint.draw_circle(sx0, sy0 + cp0.line_h + 7.5, 7.5, th.primary)
+        paint.draw_circle(sx0, sy0 + cp0.line_h + 7.5, 2.5, th.primary_text)
+      # End handle stem + circular droplet
+      sx1 = tx0 + cp1.x
+      sy1 = ty + cp1.y
+      if sy1 >= box_y - 4.0 and sy1 <= (box_y + box_h + 6.0):
+        paint.draw_rect(sx1 - 1.1, sy1 + 1.0, 2.2, cp1.line_h, 1.0, th.primary)
+        paint.draw_shadow(sx1 - 7.5, sy1 + cp1.line_h + 1.5, 15.0, 15.0, 7.5, 4.0, core.rgba(0, 0, 0, 72))
+        paint.draw_circle(sx1, sy1 + cp1.line_h + 7.5, 7.5, th.primary)
+        paint.draw_circle(sx1, sy1 + cp1.line_h + 7.5, 2.5, th.primary_text)
 
   else if n.kind == NK_CONTEXT_MENU:
     # Authentic Material 3 Floating Text Selection Context Menu Toolbar
@@ -2513,7 +2991,9 @@ process_text_input(inp: core.InputState, dt: double) -> void:
   if dt > 0.0:
     g_tf_blink = g_tf_blink + dt
     if g_tf_blink >= 1.0: g_tf_blink = g_tf_blink - 1.0
-    if inp.down and not inp.dragged:
+    if g_tf_last_tap_t < 10.0:
+      g_tf_last_tap_t = g_tf_last_tap_t + dt
+    if inp.down and not inp.dragged and g_tf_drag_mode == 0:
       g_press_hold_t = g_press_hold_t + dt
       if g_press_hold_t >= 0.45 and not g_long_press_fired:
         g_long_press_fired = true
@@ -2530,7 +3010,7 @@ process_text_input(inp: core.InputState, dt: double) -> void:
 
     qlen = core.text_input_len()
     if qlen > 0:
-      tf_append_utf8(g_tf_focused, core.text_input_ptr(), qlen)
+      tf_insert_utf8_at_cursor(g_tf_focused, core.text_input_ptr(), qlen)
       core.text_input_clear()
       g_tf_blink = 0.0
 
@@ -2542,8 +3022,12 @@ process_text_input(inp: core.InputState, dt: double) -> void:
       k = k + 1
 
     if core.text_input_take_enter():
-      g_tf_submitted = g_tf_focused
-      core.ime_request_hide()
+      if g_tf_multiline[g_tf_focused]:
+        tf_insert_newline(g_tf_focused)
+        g_tf_blink = 0.0
+      else:
+        g_tf_submitted = g_tf_focused
+        core.ime_request_hide()
   else:
     if core.text_input_len() > 0: core.text_input_clear()
     core.text_input_take_backspace()
@@ -2554,7 +3038,7 @@ step_theme_and_overlay(dt: double) -> Theme:
   if dt > 0.0:
     g_theme_spring.target = if g_dark: 1.0 else: 0.0
     g_theme_spring = core.spring_step(g_theme_spring, dt)
-    g_overlay_spring.target = if core.overlay_is_open() or g_transparent_bg: 1.0 else: 0.0
+    g_overlay_spring.target = if core.overlay_is_open() or core.mini_is_open() or g_transparent_bg: 1.0 else: 0.0
     g_overlay_spring = core.spring_step(g_overlay_spring, dt)
     g_spin_phase = g_spin_phase + dt * 4.5
     if g_spin_phase > 6.2831853: g_spin_phase = g_spin_phase - 6.2831853
@@ -2580,7 +3064,8 @@ public tree_run_frame(root_id: int, fb_w: int, fb_h: int, inp: core.InputState, 
     hit_test_node(eff_root, inp, 0.0, 0.0, log_w, log_h)
     paint_node(eff_root, th, log_w, log_h, dt)
   paint.flush()
-  surf = if core.active_surface_id() == 1: 1 else: 0
+  g_last_frame_nodes = g_node_count
+  surf = core.active_surface_id() % 3
   g_surf_clicked[surf] = g_clicked_action
   return g_clicked_action
 
@@ -2600,5 +3085,6 @@ public tree_run_overlay_frame(root_id: int, fb_w: int, fb_h: int, inp: core.Inpu
     hit_test_node(eff_root, inp, 0.0, 0.0, log_w, log_h)
     paint_node(eff_root, th, log_w, log_h, dt)
   paint.flush()
-  g_surf_clicked[1] = g_clicked_action
+  surf = core.active_surface_id() % 3
+  g_surf_clicked[surf] = g_clicked_action
   return g_clicked_action

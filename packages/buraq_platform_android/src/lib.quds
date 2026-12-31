@@ -109,30 +109,31 @@ extern "C":
   eglTerminate(dpy: Ptr<void>) -> u32
 
 # =========================================================================
-# Per-Activity Multi-Surface State (Slot 0 = MainActivity, Slot 1 = Transparent OverlayActivity)
+# Per-Activity Multi-Surface State (0 = MainActivity, 1 = OverlayActivity, 2 = MiniOverlayActivity)
 # =========================================================================
 static var g_state_mtx: [i64; 8] = [0; 8]
 static var g_render_mtx: [i64; 8] = [0; 8]
 static var g_mtx_inited: i32 = 0 to i32
 static var g_entry_called: bool = false
 
-static var g_act: [Ptr<ANativeActivity>; 2] = [null; 2]
-static var g_win: [Ptr<void>; 2] = [null; 2]
-static var g_tid: [c_long; 2] = [0; 2]
-static var g_alive: [i32; 2] = [0 to i32; 2]
-static var g_stop: [i32; 2] = [0 to i32; 2]
-static var g_paused: [i32; 2] = [0 to i32; 2]
-static var g_resized: [i32; 2] = [0 to i32; 2]
+static var g_act: [Ptr<ANativeActivity>; 3] = [null; 3]
+static var g_win: [Ptr<void>; 3] = [null; 3]
+static var g_tid: [c_long; 3] = [0; 3]
+static var g_alive: [i32; 3] = [0 to i32; 3]
+static var g_stop: [i32; 3] = [0 to i32; 3]
+static var g_paused: [i32; 3] = [0 to i32; 3]
+static var g_resized: [i32; 3] = [0 to i32; 3]
 static var g_pending_slot: int = 0
 static var g_overlay_launch_req: bool = false
+static var g_mini_launch_req: bool = false
 
-static var g_tdown: [i32; 2] = [0 to i32; 2]
-static var g_tpressed: [i32; 2] = [0 to i32; 2]
-static var g_treleased: [i32; 2] = [0 to i32; 2]
-static var g_tx: [f32; 2] = [-1000.0 to f32; 2]
-static var g_ty: [f32; 2] = [-1000.0 to f32; 2]
-static var g_tdrag_dy: [f32; 2] = [0.0 to f32; 2]
-static var g_tdrag_dist: [f32; 2] = [0.0 to f32; 2]
+static var g_tdown: [i32; 3] = [0 to i32; 3]
+static var g_tpressed: [i32; 3] = [0 to i32; 3]
+static var g_treleased: [i32; 3] = [0 to i32; 3]
+static var g_tx: [f32; 3] = [-1000.0 to f32; 3]
+static var g_ty: [f32; 3] = [-1000.0 to f32; 3]
+static var g_tdrag_dy: [f32; 3] = [0.0 to f32; 3]
+static var g_tdrag_dist: [f32; 3] = [0.0 to f32; 3]
 static var g_dpr: double = 2.625
 
 static var g_on_build: CFn<(i32, i32) -> i32> = null
@@ -199,18 +200,19 @@ activity_slot(activity: Ptr<void>) -> int:
   unsafe:
     act = (activity to Ptr<ANativeActivity>).read()
     s = (act.instance to usize) to int
-    return if s == 1: 1 else: 0
+    if s == 2: return 2
+    if s == 1: return 1
+    return 0
 
 # =========================================================================
-# 100% Pure-Quds JNI Launcher for Separate Transparent OverlayActivity
+# 100% Pure-Quds JNI Launcher for Separate Transparent Activities (Overlay + MiniOverlay)
 # Verified byte-for-byte against Android NDK 27 <jni.h> (arm64-v8a & x86_64)
 # =========================================================================
-jni_launch_overlay_activity(main_act_ptr: Ptr<ANativeActivity>) -> void:
-  cls_cstr = core.overlay_class_cstr()
-  if main_act_ptr == null or cls_cstr == null:
+jni_launch_activity(host_act_ptr: Ptr<ANativeActivity>, cls_cstr: Ptr<u8>) -> void:
+  if host_act_ptr == null or cls_cstr == null:
     return
   unsafe:
-    act = main_act_ptr.read()
+    act = host_act_ptr.read()
     vm = act.vm
     if vm == null or act.clazz == null:
       return
@@ -251,7 +253,7 @@ jni_launch_overlay_activity(main_act_ptr: Ptr<ANativeActivity>) -> void:
           if start_mid != null:
             var sargs: [u64; 1] = [(intent to usize) to u64]
             call_void_a(env, act.clazz, start_mid, sargs.asPtr())
-            log_info("Launched separate transparent OverlayActivity via pure-Quds JNI")
+            log_info("Launched separate transparent Activity via pure-Quds JNI")
           del_ref(env, act_cls)
       if jname != null:
         del_ref(env, jname)
@@ -308,6 +310,7 @@ handle_looper_input(slot: int, queue: Ptr<void>) -> c_int:
 
 on_looper_input_0(fd: c_int, events: c_int, data: Ptr<void>) -> c_int = handle_looper_input(0, data)
 on_looper_input_1(fd: c_int, events: c_int, data: Ptr<void>) -> c_int = handle_looper_input(1, data)
+on_looper_input_2(fd: c_int, events: c_int, data: Ptr<void>) -> c_int = handle_looper_input(2, data)
 
 # =========================================================================
 # Per-Activity Dedicated EGL 1.4 + OpenGL ES 3.0 Render Thread
@@ -315,8 +318,9 @@ on_looper_input_1(fd: c_int, events: c_int, data: Ptr<void>) -> c_int = handle_l
 render_thread_main(arg: Ptr<void>) -> Ptr<void>:
   var slot = 0
   unsafe:
-    if ((arg to usize) to int) == 1:
-      slot = 1
+    s = (arg to usize) to int
+    if s == 1: slot = 1
+    else if s == 2: slot = 2
   lock_state()
   win = g_win[slot]
   act_ptr = g_act[slot]
@@ -325,7 +329,7 @@ render_thread_main(arg: Ptr<void>) -> Ptr<void>:
     return null
 
   unsafe:
-    if slot == 1:
+    if slot == 1 or slot == 2:
       ANativeWindow_setBuffersGeometry(win, 0 to i32, 0 to i32, WINDOW_FORMAT_RGBA_8888)
 
     dpy = eglGetDisplay(null)
@@ -386,6 +390,8 @@ render_thread_main(arg: Ptr<void>) -> Ptr<void>:
     core.app_register_surface(slot)
     if slot == 1:
       core.overlay_set_open(true)
+    else if slot == 2:
+      core.mini_set_open(true)
     unlock_render()
 
     if not ok_init:
@@ -475,6 +481,8 @@ render_thread_main(arg: Ptr<void>) -> Ptr<void>:
     core.app_unregister_surface(slot)
     if slot == 1:
       core.overlay_set_open(false)
+    else if slot == 2:
+      core.mini_set_open(false)
     unlock_render()
 
     eglMakeCurrent(dpy, null, null, null)
@@ -527,6 +535,8 @@ cb_on_destroy(activity: Ptr<void>) -> void:
   g_act[slot] = null
   if slot == 1:
     core.overlay_set_open(false)
+  else if slot == 2:
+    core.mini_set_open(false)
   unlock_state()
 
 cb_on_window_created(activity: Ptr<void>, window: Ptr<void>) -> void:
@@ -565,7 +575,7 @@ cb_on_input_created(activity: Ptr<void>, queue: Ptr<void>) -> void:
   unsafe:
     looper = ALooper_forThread()
     if looper != null and queue != null:
-      cb = if slot == 1: fn_ptr(on_looper_input_1) else: fn_ptr(on_looper_input_0)
+      cb = if slot == 2: fn_ptr(on_looper_input_2) else: (if slot == 1: fn_ptr(on_looper_input_1) else: fn_ptr(on_looper_input_0))
       AInputQueue_attachLooper(queue, looper, (1 + slot) to c_int, cb, queue)
 
 cb_on_input_destroyed(activity: Ptr<void>, queue: Ptr<void>) -> void:
@@ -599,13 +609,18 @@ public platform_backend_name() -> String = "Android • GLES 3.0"
 
 public platform_get_env_int(name: String, default_val: int) -> int = default_val
 
+find_any_host_activity() -> Ptr<ANativeActivity>:
+  if g_act[0] != null: return g_act[0]
+  if g_act[1] != null: return g_act[1]
+  return g_act[2]
+
 public platform_open_overlay() -> void:
   lock_state()
-  main_act = g_act[0]
+  host_act = find_any_host_activity()
   g_overlay_launch_req = true
   unlock_state()
   core.overlay_set_open(true)
-  jni_launch_overlay_activity(main_act)
+  jni_launch_activity(host_act, core.overlay_class_cstr())
 
 public platform_close_overlay() -> void:
   lock_state()
@@ -615,6 +630,23 @@ public platform_close_overlay() -> void:
   if ov_act != null:
     unsafe:
       ANativeActivity_finish(ov_act)
+
+public platform_open_mini() -> void:
+  lock_state()
+  host_act = find_any_host_activity()
+  g_mini_launch_req = true
+  unlock_state()
+  core.mini_set_open(true)
+  jni_launch_activity(host_act, core.mini_class_cstr())
+
+public platform_close_mini() -> void:
+  lock_state()
+  mini_act = g_act[2]
+  unlock_state()
+  core.mini_set_open(false)
+  if mini_act != null:
+    unsafe:
+      ANativeActivity_finish(mini_act)
 
 public platform_run(
   title: String,
@@ -629,16 +661,16 @@ public platform_run(
   attach_slot_callbacks(g_act[g_pending_slot], g_pending_slot)
   log_info("Buraq Android NativeActivity slot attached")
 
-# Detect if ANativeActivity belongs to a translucent Overlay Activity by inspecting its Java class name
-jni_is_overlay_activity(act_ptr: Ptr<ANativeActivity>) -> bool:
+# Detect Activity surface slot (0=Main, 1=OverlayActivity, 2=MiniOverlayActivity) by inspecting Java class name
+jni_detect_activity_slot(act_ptr: Ptr<ANativeActivity>) -> int:
   if act_ptr == null:
-    return false
-  var is_ov = false
+    return 0
+  var detected = 0
   unsafe:
     act = act_ptr.read()
     env = act.env
     if env == null or act.clazz == null:
-      return false
+      return 0
     env_tbl = (env to Ptr<Ptr<u8>>).read()
     exc_clear = ((env_tbl.offset(136)) to Ptr<CFn<(Ptr<void>) -> void>>).read()
     del_ref = ((env_tbl.offset(184)) to Ptr<CFn<(Ptr<void>, Ptr<void>) -> void>>).read()
@@ -659,14 +691,16 @@ jni_is_overlay_activity(act_ptr: Ptr<ANativeActivity>) -> bool:
           if jname != null:
             utf = get_utf(env, jname, null)
             if utf != null:
-              # Check if class name contains "Overlay" (O=79, v=118, e=101, r=114, l=108, a=97, y=121)
+              # Check for "Mini" (M=77, i=105, n=110, i=105) -> slot 2, or "Overlay" (O=79, v=118, e=101, r=114) -> slot 1
               var i = 0
               while i < 120:
                 c0 = utf.offset(i).read() to int
                 if c0 == 0: break
-                if c0 == 79 and (utf.offset(i + 1).read() to int) == 118 and (utf.offset(i + 2).read() to int) == 101 and (utf.offset(i + 3).read() to int) == 114:
-                  is_ov = true
+                if c0 == 77 and (utf.offset(i + 1).read() to int) == 105 and (utf.offset(i + 2).read() to int) == 110 and (utf.offset(i + 3).read() to int) == 105:
+                  detected = 2
                   break
+                if c0 == 79 and (utf.offset(i + 1).read() to int) == 118 and (utf.offset(i + 2).read() to int) == 101 and (utf.offset(i + 3).read() to int) == 114:
+                  detected = 1
                 i = i + 1
               rel_utf(env, jname, utf)
             del_ref(env, jname)
@@ -674,7 +708,7 @@ jni_is_overlay_activity(act_ptr: Ptr<ANativeActivity>) -> bool:
       del_ref(env, act_cls)
     if exc_chk(env) != (0 to u8):
       exc_clear(env)
-  return is_ov
+  return detected
 
 # =========================================================================
 # 100% Pure-Quds JNI Soft Keyboard (IME) & Android ClipboardManager Bridge
@@ -824,12 +858,17 @@ jni_set_android_clipboard(act_ptr: Ptr<ANativeActivity>) -> void:
 public ANativeActivity_onCreate(activity: Ptr<ANativeActivity>, savedState: Ptr<void>, savedStateSize: usize) -> void:
   ensure_mutexes()
   jni_register_ime_natives(activity)
-  ov_by_cls = jni_is_overlay_activity(activity)
+  detected = jni_detect_activity_slot(activity)
   lock_state()
   var slot = 0
-  if ov_by_cls or g_act[0] != null or g_overlay_launch_req:
+  if detected == 2 or g_mini_launch_req:
+    slot = 2
+    g_mini_launch_req = false
+  else if detected == 1 or g_overlay_launch_req:
     slot = 1
     g_overlay_launch_req = false
+  else if g_act[0] != null:
+    slot = if g_act[1] == null: 1 else: 2
   g_act[slot] = activity
   g_pending_slot = slot
   unlock_state()
@@ -840,4 +879,4 @@ public ANativeActivity_onCreate(activity: Ptr<ANativeActivity>, savedState: Ptr<
       buraq_entry()
   else:
     attach_slot_callbacks(activity, slot)
-    log_info("Buraq OverlayActivity attached to shared Store")
+    log_info("Buraq Transparent Activity attached to shared Store")

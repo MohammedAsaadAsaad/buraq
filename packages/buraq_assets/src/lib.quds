@@ -19,10 +19,10 @@ const MAX_RGBA_BYTES: int = 1048576
 # Zero-binary-cost .bss decode scratch buffer (supports images up to 262,144 pixels, e.g. 512x512 or 640x400)
 static var g_rgba_buf: [u8; 1048576] = [0 to u8; 1048576]
 
-# Per-surface (Main=0, Overlay=1) x 8 GPU image slot cache
-static var g_loaded: [bool; 16] = [false; 16]
-static var g_slot_w: [int; 16] = [0; 16]
-static var g_slot_h: [int; 16] = [0; 16]
+# Per-surface (Main=0, Overlay=1, Mini=2) x 8 GPU image slot cache
+static var g_loaded: [bool; 24] = [false; 24]
+static var g_slot_w: [int; 24] = [0; 24]
+static var g_slot_h: [int; 24] = [0; 24]
 
 public value class ImageAsset:
   ready: bool = false
@@ -241,7 +241,8 @@ decode_tga(p: Ptr<u8>, byte_len: int) -> ImageAsset:
 # Safe to call every frame inside build_ui() — decodes & uploads ONCE per GPU context!
 # =========================================================================
 public ensure_image(slot: int, data: Ptr<u8>, byte_len: int) -> ImageAsset:
-  s = if core.active_surface_id() == 1: 1 else: 0
+  sid = core.active_surface_id()
+  s = if sid >= 0 and sid < 3: sid else: 0
   idx = s * 8 + (slot % 8)
   if g_loaded[idx]:
     return ImageAsset(ready: true, slot: slot % 8, width: g_slot_w[idx], height: g_slot_h[idx])
@@ -274,10 +275,11 @@ public ensure_image(slot: int, data: Ptr<u8>, byte_len: int) -> ImageAsset:
   return ImageAsset()
 
 public reload_image(slot: int, data: Ptr<u8>, byte_len: int) -> ImageAsset:
-  s = if core.active_surface_id() == 1: 1 else: 0
+  sid = core.active_surface_id()
+  s = if sid >= 0 and sid < 3: sid else: 0
   g_loaded[s * 8 + (slot % 8)] = false
   return ensure_image(slot, data, byte_len)
 
 public invalidate_all() -> void:
-  for i in 0..<16:
+  for i in 0..<24:
     g_loaded[i] = false

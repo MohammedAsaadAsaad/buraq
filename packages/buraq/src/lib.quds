@@ -49,6 +49,7 @@ public const DECOR_OVERLINE: int     = paint.DECOR_OVERLINE
 
 public const SURFACE_MAIN: int       = core.SURFACE_MAIN
 public const SURFACE_OVERLAY: int    = core.SURFACE_OVERLAY
+public const SURFACE_MINI: int       = core.SURFACE_MINI
 
 # 32 Crisp True-SDF Geometric Vector UI Icons
 public const IC_HOME: int          = paint.IC_HOME
@@ -131,16 +132,20 @@ public is_medium() -> bool = core.is_medium()
 public is_expanded() -> bool = core.is_expanded()
 public is_portrait() -> bool = core.is_portrait()
 
-# Multi-Activity & Transparent Overlay Control
+# Multi-Activity & Multi-Transparent Window Control (Main + Overlay + MiniOverlay)
 public is_overlay() -> bool = (core.active_surface_id() == core.SURFACE_OVERLAY)
+public is_mini() -> bool = (core.active_surface_id() == core.SURFACE_MINI)
 public surface_id() -> int = core.active_surface_id()
 public surface_count() -> int = core.app_surface_count()
 public overlay_is_open() -> bool = core.overlay_is_open()
+public mini_is_open() -> bool = core.mini_is_open()
 
 public set_overlay_activity(cls_name: String) -> void:
   core.set_overlay_class_name(cls_name)
 public set_overlay_activity_class(cls_name: String) -> void:
   core.set_overlay_class_name(cls_name)
+public set_mini_activity(cls_name: String) -> void:
+  core.set_mini_class_name(cls_name)
 public open_overlay() -> void:
   plat.platform_open_overlay()
 public open_overlay_activity() -> void:
@@ -149,6 +154,10 @@ public close_overlay() -> void:
   plat.platform_close_overlay()
 public close_overlay_activity() -> void:
   plat.platform_close_overlay()
+public open_mini() -> void:
+  plat.platform_open_mini()
+public close_mini() -> void:
+  plat.platform_close_mini()
 
 # =========================================================================
 # Declarative Scoped Layout & Structural Widgets
@@ -164,6 +173,9 @@ public end_scaffold_body() -> void:
 
 public begin_sheet(rtl: bool = true, dark: bool = true, max_w: double = 580.0, padding: double = 18.0, gap: double = 11.0, radius: double = 24.0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
   return layout.s_begin_sheet(rtl, dark, max_w, padding, gap, radius, box)
+
+public begin_mini_sheet(rtl: bool = true, dark: bool = true, max_w: double = 340.0, padding: double = 14.0, gap: double = 8.0, radius: double = 22.0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_begin_mini_sheet(rtl, dark, max_w, padding, gap, radius, box)
 
 public begin_modal_sheet(max_w: double = 580.0, padding: double = 20.0, gap: double = 12.0, radius: double = 28.0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
   return layout.s_begin_modal_sheet(max_w, padding, gap, radius, box)
@@ -188,6 +200,15 @@ public begin_grid(columns: int = 2, spacing: double = 12.0, run_spacing: double 
 
 public begin_scroll(padding: double = 2.0, gap: double = 14.0, flex: double = 1.0, slot: int = 0) -> void:
   layout.s_begin_scroll(padding, gap, flex, slot)
+
+public begin_list_view(count: int, item_height: double = 72.0, gap: double = 8.0, padding: double = 4.0, flex: double = 1.0, slot: int = 5) -> void:
+  layout.s_begin_virtual_list(count, item_height, gap, padding, flex, slot)
+
+public visible_start(slot: int = 5) -> int = layout.virtual_list_first(slot)
+public visible_end(slot: int = 5) -> int = layout.virtual_list_end(slot)
+public list_top_index(slot: int = 5) -> int = layout.virtual_list_top_index(slot)
+public list_jump(slot: int = 5, index: int = 0) -> void:
+  layout.virtual_list_jump(slot, index)
 
 public begin_card(padding: double = 16.0, gap: double = 11.0, radius: double = 20.0, flex: double = 0.0, box: layout.BoxStyle = layout.BoxStyle()) -> void:
   layout.s_begin_card(padding, gap, radius, flex, box)
@@ -235,10 +256,13 @@ public expand() -> void:
   layout.s_expand()
 
 # =========================================================================
-# TextField (UTF-8 Arabic/English + Native Context Menu) & Managed SnackBar
+# Multi-Line TextEditor (Touch Caret + Selection Handles + Context Menu)
 # =========================================================================
 public text_field(slot: int, label: String = "", placeholder: String = "", outlined: bool = true, icon_cp: int = 0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
   return layout.s_text_field(slot, label, placeholder, outlined, icon_cp, box)
+
+public multiline_text_field(slot: int, label: String = "", placeholder: String = "", height: double = 156.0, outlined: bool = true, icon_cp: int = 0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_multiline_text_field(slot, label, placeholder, height, outlined, icon_cp, box)
 
 public text_field_value(slot: int) -> String = layout.text_field_get(slot)
 public text_field_set(slot: int, s: String) -> void:
@@ -246,6 +270,10 @@ public text_field_set(slot: int, s: String) -> void:
 public text_field_clear(slot: int) -> void:
   layout.text_field_clear(slot)
 public text_field_is_empty(slot: int) -> bool = layout.text_field_is_empty(slot)
+public text_field_select(slot: int, a: int, b: int) -> void:
+  layout.text_field_select_range(slot, a, b)
+public text_field_cursor(slot: int) -> int = layout.text_field_cursor(slot)
+public text_field_sel_len(slot: int) -> int = layout.text_field_sel_len(slot)
 public text_field_open_menu(slot: int) -> void:
   layout.text_field_open_menu(slot)
 

@@ -219,11 +219,15 @@ public color_lerp(a: u32, b: u32, t: double) -> u32:
 # =========================================================================
 public const SURFACE_MAIN: int    = 0
 public const SURFACE_OVERLAY: int = 1
+public const SURFACE_MINI: int    = 2
 
 static var g_cur_surface: int = 0
 static var g_overlay_open: bool = false
 static var g_overlay_cls: [u8; 160] = [0 to u8; 160]
 static var g_overlay_cls_len: int = 0
+static var g_mini_open: bool = false
+static var g_mini_cls: [u8; 160] = [0 to u8; 160]
+static var g_mini_cls_len: int = 0
 
 public active_surface_id() -> int = g_cur_surface
 
@@ -234,6 +238,12 @@ public overlay_is_open() -> bool = g_overlay_open
 
 public overlay_set_open(open: bool) -> void:
   g_overlay_open = open
+  mark_all_dirty()
+
+public mini_is_open() -> bool = g_mini_open
+
+public mini_set_open(open: bool) -> void:
+  g_mini_open = open
   mark_all_dirty()
 
 public set_overlay_class_name(cls_name: String) -> void:
@@ -253,6 +263,24 @@ public overlay_class_cstr() -> Ptr<u8>:
     return null
   unsafe:
     return g_overlay_cls.asPtr()
+
+public set_mini_class_name(cls_name: String) -> void:
+  n = cls_name.byteLength
+  var lim = n
+  if lim > 158:
+    lim = 158
+  unsafe:
+    src = cls_name.asCStr()
+    for i in 0..<lim:
+      g_mini_cls[i] = src.offset(i).read()
+    g_mini_cls[lim] = 0 to u8
+  g_mini_cls_len = lim
+
+public mini_class_cstr() -> Ptr<u8>:
+  if g_mini_cls_len <= 0:
+    return null
+  unsafe:
+    return g_mini_cls.asPtr()
 
 # =========================================================================
 # Responsive MediaQuery: Logical dp Viewport, Device Pixel Ratio & SafeArea

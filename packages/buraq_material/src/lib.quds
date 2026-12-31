@@ -123,12 +123,22 @@ public run(title: String, on_build: CFn<() -> void>, on_tick: CFn<(f32) -> void>
 
 public set_overlay_activity(cls_name: String) -> void:
   ui.set_overlay_activity(cls_name)
+public set_mini_activity(cls_name: String) -> void:
+  ui.set_mini_activity(cls_name)
 public open_overlay() -> void:
   ui.open_overlay()
 public close_overlay() -> void:
   ui.close_overlay()
+public open_mini() -> void:
+  ui.open_mini()
+public close_mini() -> void:
+  ui.close_mini()
 public is_overlay() -> bool = ui.is_overlay()
+public is_mini() -> bool = ui.is_mini()
 public overlay_is_open() -> bool = ui.overlay_is_open()
+public mini_is_open() -> bool = ui.mini_is_open()
+public surface_count() -> int = ui.surface_count()
+public tree_node_count() -> int = ui.tree_node_count()
 public is_compact() -> bool = ui.is_compact()
 public is_expanded() -> bool = ui.is_expanded()
 public env_int(name: String, default_val: int) -> int = ui.env_int(name, default_val)
@@ -136,7 +146,7 @@ public tr(rtl: bool, ar: String, en: String) -> String = ui.tr(rtl, ar, en)
 public format_mmss(sec: int) -> String = ui.format_mmss(sec)
 
 # =========================================================================
-# Scaffold, TopAppBar, Scroll, Layout Containers & NavigationBar
+# Scaffold, TopAppBar, Scroll, Virtualized ListView & Layout Containers
 # =========================================================================
 public begin_scaffold(rtl: bool = true, dark: bool = false) -> void:
   apply_theme()
@@ -160,6 +170,15 @@ public end_app_bar() -> void:
 
 public begin_scroll(slot: int = 0) -> void:
   ui.begin_scroll(padding: 2.0, gap: 12.0, flex: 1.0, slot: slot)
+
+public begin_list_view(count: int, item_height: double = 72.0, gap: double = 8.0, slot: int = 5) -> void:
+  ui.begin_list_view(count, item_height: item_height, gap: gap, padding: 4.0, flex: 1.0, slot: slot)
+
+public visible_start(slot: int = 5) -> int = ui.visible_start(slot)
+public visible_end(slot: int = 5) -> int = ui.visible_end(slot)
+public list_top_index(slot: int = 5) -> int = ui.list_top_index(slot)
+public list_jump(slot: int = 5, index: int = 0) -> void:
+  ui.list_jump(slot, index)
 
 public begin_row(gap: double = 10.0, flex: double = 0.0, main_align: int = MAIN_START, cross_align: int = CROSS_CENTER) -> void:
   ui.begin_row(gap: gap, flex: flex, main_align: main_align, cross_align: cross_align)
@@ -250,7 +269,7 @@ public end_segmented_bar() -> void:
   ui.end()
 
 # =========================================================================
-# Material 3 TextFields (Outlined & Filled) + Context Menu Accessors
+# Material 3 TextFields (Single & Multi-Line Editor) + Context Menu Accessors
 # =========================================================================
 public outlined_text_field(slot: int, label: String = "", placeholder: String = "", icon_cp: int = 0) -> bool:
   return ui.text_field(slot, label: label, placeholder: placeholder, outlined: true, icon_cp: icon_cp)
@@ -258,12 +277,19 @@ public outlined_text_field(slot: int, label: String = "", placeholder: String = 
 public filled_text_field(slot: int, label: String = "", placeholder: String = "", icon_cp: int = 0) -> bool:
   return ui.text_field(slot, label: label, placeholder: placeholder, outlined: false, icon_cp: icon_cp)
 
+public multiline_text_field(slot: int, label: String = "", placeholder: String = "", height: double = 156.0, outlined: bool = true, icon_cp: int = 0) -> bool:
+  return ui.multiline_text_field(slot, label: label, placeholder: placeholder, height: height, outlined: outlined, icon_cp: icon_cp)
+
 public text_value(slot: int) -> String = ui.text_field_value(slot)
 public set_text(slot: int, s: String) -> void:
   ui.text_field_set(slot, s)
 public clear_text(slot: int) -> void:
   ui.text_field_clear(slot)
 public text_is_empty(slot: int) -> bool = ui.text_field_is_empty(slot)
+public select_text(slot: int, a: int, b: int) -> void:
+  ui.text_field_select(slot, a, b)
+public text_cursor(slot: int) -> int = ui.text_field_cursor(slot)
+public text_sel_len(slot: int) -> int = ui.text_field_sel_len(slot)
 public open_text_menu(slot: int) -> void:
   ui.text_field_open_menu(slot)
 
@@ -343,7 +369,7 @@ public label(txt: String, size: double = 15.0, muted: bool = false, weight: int 
   ui.label(txt, size: size, muted: muted, weight: weight, line_height: line_height, letter_spacing: letter_spacing, word_spacing: word_spacing, decoration: decoration)
 
 # =========================================================================
-# Material 3 NavigationBar, AlertDialog, ModalBottomSheet & SnackBar
+# Material 3 NavigationBar, AlertDialog, ModalBottomSheet & Floating Windows
 # =========================================================================
 public begin_nav_bar() -> void:
   th = ui.theme()
@@ -353,7 +379,6 @@ public begin_nav_bar() -> void:
 
 public nav_destination(label: String, selected: bool, icon_cp: int, badge_dot: bool = false) -> bool:
   th = ui.theme()
-  # border_width: 0.0 activates the authentic M3 64x32dp icon-only pill indicator!
   st = ui.style(bg: th.secondary, fg: if selected: th.primary else: th.text_muted, border_width: 0.0, radius: 16.0)
   return ui.nav_tab(label, selected, icon_cp: icon_cp, badge_dot: badge_dot, box: st)
 
@@ -363,7 +388,6 @@ public end_nav_bar() -> void:
 
 public begin_alert_dialog(max_w: double = 360.0) -> bool:
   th = ui.theme()
-  # Authentic M3 Dialog: SurfaceContainerHigh, 28dp corners, subtle elevation, zero neon border!
   dlg_bg = if th.dark: ui.rgb(43, 41, 48) else: ui.rgb(236, 230, 240)
   st = ui.style(bg: dlg_bg, bg2: dlg_bg, border_width: 0.0, radius: 28.0, shadow_blur: 14.0)
   return ui.begin_dialog(max_w: max_w, padding: 24.0, gap: 14.0, radius: 28.0, box: st)
@@ -376,10 +400,16 @@ public begin_modal_bottom_sheet(max_w: double = 560.0) -> bool:
 
 public begin_overlay_sheet(rtl: bool = true, dark: bool = false, max_w: double = 560.0) -> bool:
   apply_theme()
-  th = ui.theme()
   sh_bg = if dark: ui.rgb(33, 31, 38) else: ui.rgb(247, 242, 250)
   st = ui.style(bg: sh_bg, bg2: sh_bg, border_width: 0.0, radius: 28.0, shadow_blur: 16.0)
   return ui.begin_sheet(rtl: rtl, dark: dark, max_w: max_w, padding: 20.0, gap: 12.0, radius: 28.0, box: st)
+
+public begin_mini_window(rtl: bool = true, dark: bool = false, max_w: double = 340.0) -> bool:
+  apply_theme()
+  sh_bg = if dark: ui.rgb(43, 41, 48) else: ui.rgb(255, 255, 255)
+  b_col = if dark: ui.rgba(208, 188, 255, 96) else: ui.rgba(103, 80, 164, 72)
+  st = ui.style(bg: sh_bg, bg2: sh_bg, border_color: b_col, border_width: 1.2, radius: 22.0, shadow_blur: 12.0)
+  return ui.begin_mini_sheet(rtl: rtl, dark: dark, max_w: max_w, padding: 14.0, gap: 8.0, radius: 22.0, box: st)
 
 public show_snackbar(msg: String, action_label: String = "") -> void:
   ui.show_snackbar(msg, action_label: action_label, duration: 3.8)

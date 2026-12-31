@@ -75,18 +75,21 @@ extern "C":
   glDrawArraysInstanced(mode: u32, first: i32, count: i32, inst_count: i32) -> void
 
 static var g_slot: int = 0
-static var g_prog: [u32; 2] = [0 to u32; 2]
-static var g_vao: [u32; 2] = [0 to u32; 2]
-static var g_vbo: [u32; 2] = [0 to u32; 2]
-static var g_atlas_tex: [u32; 2] = [0 to u32; 2]
-static var g_u_viewport: [i32; 2] = [-1 to i32; 2]
-static var g_u_atlas: [i32; 2] = [-1 to i32; 2]
-static var g_u_image: [i32; 2] = [-1 to i32; 2]
-static var g_img_tex: [u32; 16] = [0 to u32; 16]
-static var g_bound_img: [int; 2] = [0; 2]
+static var g_prog: [u32; 3] = [0 to u32; 3]
+static var g_vao: [u32; 3] = [0 to u32; 3]
+static var g_vbo: [u32; 3] = [0 to u32; 3]
+static var g_atlas_tex: [u32; 3] = [0 to u32; 3]
+static var g_u_viewport: [i32; 3] = [-1 to i32; 3]
+static var g_u_atlas: [i32; 3] = [-1 to i32; 3]
+static var g_u_image: [i32; 3] = [-1 to i32; 3]
+static var g_img_tex: [u32; 24] = [0 to u32; 24]
+static var g_bound_img: [int; 3] = [0; 3]
 
 public set_surface_slot(slot: int) -> void:
-  g_slot = if slot == 1: 1 else: 0
+  if slot >= 0 and slot < 3:
+    g_slot = slot
+  else:
+    g_slot = 0
 
 compile_sh(stype: u32, src: String) -> u32:
   unsafe:

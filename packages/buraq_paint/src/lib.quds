@@ -319,5 +319,21 @@ public draw_text_centered(x: double, y: double, w: double, h: double, s: String,
   ty = y + (h - font_size * 1.15) * 0.5
   draw_text(tx, ty, s, font_size, color, dir, weight)
 
+public caret_pos_ptr(p: Ptr<u8>, byte_len: int, font_size: double, max_w: double, line_height: double, dir: int, byte_off: int) -> txt.CaretPos:
+  return txt.caret_pos_in_paragraph_ptr(p, byte_len, font_size, max_w, line_height, dir, byte_off)
+
+public hit_test_text_ptr(p: Ptr<u8>, byte_len: int, font_size: double, max_w: double, line_height: double, dir: int, local_x: double, local_y: double) -> int:
+  return txt.hit_test_paragraph_ptr(p, byte_len, font_size, max_w, line_height, dir, local_x, local_y)
+
+public draw_text_selection_ptr(x: double, y: double, w: double, p: Ptr<u8>, byte_len: int, font_size: double, line_height: double, dir: int, sel_a: int, sel_b: int, hl_color: u32) -> void:
+  if sel_a == sel_b or byte_len <= 0:
+    return
+  txt.layout_paragraph_ptr(p, byte_len, font_size, w, 0, line_height, dir)
+  cnt = txt.para_line_count()
+  for li in 0..<cnt:
+    sp = txt.selection_span_for_line(li, font_size, w, line_height, sel_a, sel_b)
+    if sp.valid:
+      draw_rect(x + sp.x - 1.0, y + sp.y + 1.0, sp.w + 2.0, sp.h - 2.0, 4.0, hl_color)
+
 public read_framebuffer_rgba(w: int, h: int, dst: Ptr<u8>) -> void:
   rhi.read_rgba(w to i32, h to i32, dst)
