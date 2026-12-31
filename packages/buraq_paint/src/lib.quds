@@ -12,6 +12,9 @@ static var g_inst_buf: [f32; 81920] = [0.0 to f32; 81920]
 static var g_inst_count: int = 0
 static var g_fb_w: int = 1080
 static var g_fb_h: int = 720
+static var g_log_w: int = 1080
+static var g_log_h: int = 720
+static var g_dpr: double = 1.0
 static var g_draw_calls: int = 0
 static var g_total_instances: int = 0
 
@@ -22,9 +25,14 @@ public init_painter(loader: CFn<(Ptr<u8>) -> Ptr<void>>) -> bool:
   atlas_ptr = txt.ensure_atlas_decoded()
   return rhi.init_gpu(loader, atlas_ptr, txt.ATLAS_W to i32, txt.ATLAS_H to i32)
 
-public begin_frame(w: int, h: int, bg_rgba: u32) -> void:
-  g_fb_w = if w > 0: w else: 1
-  g_fb_h = if h > 0: h else: 1
+public begin_frame(fb_w: int, fb_h: int, bg_rgba: u32) -> void:
+  g_fb_w = if fb_w > 0: fb_w else: 1
+  g_fb_h = if fb_h > 0: fb_h else: 1
+  g_dpr = core.viewport_dpr()
+  g_log_w = ((core.viewport_w() + 0.5) to int)
+  g_log_h = ((core.viewport_h() + 0.5) to int)
+  if g_log_w <= 0: g_log_w = g_fb_w
+  if g_log_h <= 0: g_log_h = g_fb_h
   g_inst_count = 0
   g_draw_calls = 0
   g_total_instances = 0
@@ -36,16 +44,21 @@ public begin_frame(w: int, h: int, bg_rgba: u32) -> void:
     core.color_a(bg_rgba) to f32
   )
 
-public begin_overlay_frame(w: int, h: int) -> void:
-  g_fb_w = if w > 0: w else: 1
-  g_fb_h = if h > 0: h else: 1
+public begin_overlay_frame(fb_w: int, fb_h: int) -> void:
+  g_fb_w = if fb_w > 0: fb_w else: 1
+  g_fb_h = if fb_h > 0: fb_h else: 1
+  g_dpr = core.viewport_dpr()
+  g_log_w = ((core.viewport_w() + 0.5) to int)
+  g_log_h = ((core.viewport_h() + 0.5) to int)
+  if g_log_w <= 0: g_log_w = g_fb_w
+  if g_log_h <= 0: g_log_h = g_fb_h
   g_inst_count = 0
   rhi.begin_overlay_pass(g_fb_w to i32, g_fb_h to i32)
 
 public flush() -> void:
   if g_inst_count > 0:
     unsafe:
-      rhi.draw_instances(g_inst_buf.asPtr(), g_inst_count to i32, g_fb_w to i32, g_fb_h to i32)
+      rhi.draw_instances(g_inst_buf.asPtr(), g_inst_count to i32, g_log_w to i32, g_log_h to i32)
     g_draw_calls = g_draw_calls + 1
     g_total_instances = g_total_instances + g_inst_count
     g_inst_count = 0
@@ -55,7 +68,11 @@ public frame_instances() -> int = g_total_instances
 
 public push_clip(x: double, y: double, w: double, h: double) -> void:
   flush()
-  rhi.set_scissor(x to i32, y to i32, w to i32, h to i32, g_fb_h to i32)
+  px = (x * g_dpr) to i32
+  py = (y * g_dpr) to i32
+  pw = (w * g_dpr + 0.5) to i32
+  ph = (h * g_dpr + 0.5) to i32
+  rhi.set_scissor(px, py, pw, ph, g_fb_h to i32)
 
 public pop_clip() -> void:
   flush()

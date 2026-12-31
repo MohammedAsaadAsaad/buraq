@@ -44,6 +44,8 @@ public value class InputState:
   down: bool = false
   just_pressed: bool = false
   just_released: bool = false
+  drag_dy: double = 0.0
+  dragged: bool = false
   scroll_y: double = 0.0
   key_code: int = 0
 
@@ -250,3 +252,37 @@ public overlay_class_cstr() -> Ptr<u8>:
     return null
   unsafe:
     return g_overlay_cls.asPtr()
+
+# =========================================================================
+# Responsive MediaQuery: Logical dp Viewport, Device Pixel Ratio & SafeArea
+# =========================================================================
+static var g_fb_w: int = 1080
+static var g_fb_h: int = 700
+static var g_dpr: double = 1.0
+static var g_log_w: double = 1080.0
+static var g_log_h: double = 700.0
+static var g_safe_top: double = 0.0
+static var g_safe_bottom: double = 0.0
+
+public set_viewport_metrics(fb_w: int, fb_h: int, dpr: double, s_top: double, s_bot: double) -> void:
+  g_fb_w = if fb_w > 0: fb_w else: 1
+  g_fb_h = if fb_h > 0: fb_h else: 1
+  g_dpr = if dpr >= 0.5 and dpr <= 6.0: dpr else: 1.0
+  g_log_w = (g_fb_w to double) / g_dpr
+  g_log_h = (g_fb_h to double) / g_dpr
+  g_safe_top = if s_top >= 0.0: s_top else: 0.0
+  g_safe_bottom = if s_bot >= 0.0: s_bot else: 0.0
+
+public viewport_fb_w() -> int = g_fb_w
+public viewport_fb_h() -> int = g_fb_h
+public viewport_dpr() -> double = g_dpr
+public viewport_w() -> double = g_log_w
+public viewport_h() -> double = g_log_h
+public safe_top() -> double = g_safe_top
+public safe_bottom() -> double = g_safe_bottom
+
+# Responsive Breakpoints (Logical dp)
+public is_compact() -> bool = g_log_w < 600.0
+public is_medium() -> bool = g_log_w >= 600.0 and g_log_w < 900.0
+public is_expanded() -> bool = g_log_w >= 900.0
+public is_portrait() -> bool = g_log_h > g_log_w

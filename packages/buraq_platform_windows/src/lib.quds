@@ -319,6 +319,7 @@ public platform_run(
       dt = 0.05
     t_prev = t_now
 
+    core.set_viewport_metrics(g_w, g_h, 1.0, 0.0, 0.0)
     core.services_tick(dt)
     ov_open = core.overlay_is_open()
 

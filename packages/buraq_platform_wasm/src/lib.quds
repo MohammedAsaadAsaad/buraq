@@ -1,5 +1,5 @@
-# buraq_platform_wasm — 100% Pure Quds WebAssembly + WebGL 2.0 Browser Host
-# Exports buraq_wasm_start / buraq_wasm_frame / buraq_wasm_pointer / buraq_wasm_stats directly to the browser.
+# buraq_platform_wasm — 100% Pure Quds Responsive WebAssembly + WebGL 2.0 Host
+# Supports HiDPI devicePixelRatio, touch/mouse drag scrolling, wheel scrolling & Transparent Overlay compositing.
 
 use buraq_core as core
 use buraq_paint as paint
@@ -12,6 +12,8 @@ static var g_on_build: CFn<(i32, i32) -> i32> = null
 static var g_on_action: CFn<(i32) -> void> = null
 static var g_inp: core.InputState = core.InputState()
 static var g_ready: bool = false
+static var g_dpr: double = 1.0
+static var g_drag_dist: double = 0.0
 
 public platform_backend_name() -> String = "Web • Wasm + WebGL2"
 
@@ -41,22 +43,52 @@ public platform_run(
 @export("buraq_wasm_start")
 public buraq_wasm_start(w: i32, h: i32) -> i32:
   g_ready = false
+  core.set_viewport_metrics(w to int, h to int, g_dpr, 0.0, 0.0)
   unsafe:
     buraq_entry()
   return if g_ready: (1 to i32) else: (0 to i32)
 
+@export("buraq_wasm_dpr")
+public buraq_wasm_dpr(dpr: f32) -> void:
+  d = dpr to double
+  g_dpr = if d >= 0.5 and d <= 6.0: d else: 1.0
+
 @export("buraq_wasm_pointer")
 public buraq_wasm_pointer(x: f32, y: f32, down: i32, kind: i32) -> void:
-  g_inp.mx = x to double
-  g_inp.my = y to double
-  g_inp.down = down != (0 to i32)
+  nx = x to double
+  ny = y to double
   if kind == (1 to i32):
+    g_inp.mx = nx
+    g_inp.my = ny
+    g_inp.down = true
     g_inp.just_pressed = true
+    g_inp.drag_dy = 0.0
+    g_drag_dist = 0.0
+    g_inp.dragged = false
+  else if kind == (0 to i32):
+    if g_inp.down:
+      dy = ny - g_inp.my
+      dx = nx - g_inp.mx
+      g_inp.drag_dy = g_inp.drag_dy + dy
+      adx = if dx < 0.0: -dx else: dx
+      ady = if dy < 0.0: -dy else: dy
+      g_drag_dist = g_drag_dist + adx + ady
+      g_inp.dragged = g_drag_dist > 10.0
+    g_inp.mx = nx
+    g_inp.my = ny
+    g_inp.down = down != (0 to i32)
   else if kind == (2 to i32):
+    g_inp.mx = nx
+    g_inp.my = ny
+    g_inp.down = false
     g_inp.just_released = true
 
+@export("buraq_wasm_wheel")
+public buraq_wasm_wheel(dy: f32) -> void:
+  g_inp.scroll_y = g_inp.scroll_y + (dy to double)
+
 @export("buraq_wasm_frame")
-public buraq_wasm_frame(w: i32, h: i32, dt: f32) -> void:
+public buraq_wasm_frame(fb_w: i32, fb_h: i32, dt: f32) -> void:
   if not g_ready:
     return
   var step_dt = dt to double
@@ -65,6 +97,9 @@ public buraq_wasm_frame(w: i32, h: i32, dt: f32) -> void:
   if step_dt > 0.05:
     step_dt = 0.05
 
+  core.set_viewport_metrics(fb_w to int, fb_h to int, g_dpr, 0.0, 0.0)
+  log_w = ((core.viewport_w() + 0.5) to int) to i32
+  log_h = ((core.viewport_h() + 0.5) to int) to i32
   core.services_tick(step_dt)
   ov_open = core.overlay_is_open()
   empty_inp = core.InputState()
@@ -73,8 +108,8 @@ public buraq_wasm_frame(w: i32, h: i32, dt: f32) -> void:
   var root_main = -1
   if g_on_build != null:
     unsafe:
-      root_main = g_on_build(w, h) to int
-  clicked_main = layout.tree_run_frame(root_main, w to int, h to int, if ov_open: empty_inp else: g_inp, step_dt)
+      root_main = g_on_build(log_w, log_h) to int
+  clicked_main = layout.tree_run_frame(root_main, fb_w to int, fb_h to int, if ov_open: empty_inp else: g_inp, step_dt)
   if not ov_open and clicked_main > 0 and g_on_action != null:
     unsafe:
       g_on_action(clicked_main to i32)
@@ -84,14 +119,16 @@ public buraq_wasm_frame(w: i32, h: i32, dt: f32) -> void:
     var root_ov = -1
     if g_on_build != null:
       unsafe:
-        root_ov = g_on_build(w, h) to int
-    clicked_ov = layout.tree_run_overlay_frame(root_ov, w to int, h to int, g_inp, step_dt)
+        root_ov = g_on_build(log_w, log_h) to int
+    clicked_ov = layout.tree_run_overlay_frame(root_ov, fb_w to int, fb_h to int, g_inp, step_dt)
     if clicked_ov > 0 and g_on_action != null:
       unsafe:
         g_on_action(clicked_ov to i32)
 
   g_inp.just_pressed = false
   g_inp.just_released = false
+  g_inp.drag_dy = 0.0
+  g_inp.scroll_y = 0.0
 
 @export("buraq_wasm_stats")
 public buraq_wasm_stats(which: i32) -> i32:

@@ -31,7 +31,7 @@ void main() {
     }
 
     float dist = sdRoundedBox(vLocalPos, halfSz, radius);
-    float aa = max(fwidth(dist), 0.75);
+    float aa = max(fwidth(dist), 0.35);
 
     if (mode == 1) {
         float blur = max(vParams.y, 1.0);

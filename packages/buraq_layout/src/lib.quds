@@ -1,6 +1,6 @@
-# buraq_layout — Declarative Retained Widget Tree (Measure -> Layout -> HitTest -> Paint)
-# True 2-pass Flexbox (Column/Row/Card/Sheet), automatic Global RTL/LTR mirroring,
-# Smooth Spring-Interpolated Dark<->Light Theme Morphing, Animated Overlay Sheets, Chips & Checkboxes!
+# buraq_layout — Responsive Declarative Retained Widget Tree (Measure -> Layout -> HitTest -> Paint)
+# Logical dp coordinates, SafeArea, Touch ScrollView (GPU Scissor), RTL/LTR Wrap, BottomNav,
+# Smooth Spring-Interpolated Dark<->Light Theme Morphing & Translucent Floating Overlay Sheets!
 
 use buraq_core as core
 use buraq_paint as paint
@@ -19,6 +19,10 @@ public const NK_SPACER: int   = 10
 public const NK_CHIP: int     = 11
 public const NK_CHECKBOX: int = 12
 public const NK_SHEET: int    = 13
+public const NK_SCROLL: int   = 14
+public const NK_WRAP: int     = 15
+public const NK_SAFE: int     = 16
+public const NK_NAV_ITEM: int = 17
 
 # Button styles
 public const BTN_PRIMARY: int   = 0
@@ -86,7 +90,6 @@ public theme_light() -> Theme:
   )
 
 theme_lerp(a: Theme, b: Theme, t: double) -> Theme:
-  # Steeper contrast transition for text so labels stay crisp across midpoint
   txt_t = core.clamp_f64((t - 0.32) / 0.36, 0.0, 1.0)
   return Theme(
     dark: t >= 0.5,
@@ -123,6 +126,8 @@ public value class Node:
   variant: int = 0
   text_off: int = 0
   text_len: int = 0
+  text2_off: int = 0
+  text2_len: int = 0
   font_size: double = 16.0
   padding: double = 0.0
   gap: double = 12.0
@@ -152,11 +157,12 @@ static var g_hovered_action: int = 0
 static var g_pressed_action: int = 0
 static var g_clicked_action: int = 0
 
-# Smooth Spring-Driven Theme Morph (0.0 = Light, 1.0 = Dark) & Overlay Slide-Up
+# Smooth Spring-Driven Theme Morph, Overlay Slide-Up & ScrollView Offset (per route 0..7)
 static var g_theme_spring: core.Spring = core.Spring(pos: 1.0, vel: 0.0, target: 1.0, stiffness: 150.0, damping: 21.0)
 static var g_theme_inited: bool = false
 static var g_theme_override: double = -1.0
 static var g_overlay_spring: core.Spring = core.Spring(pos: 0.0, vel: 0.0, target: 0.0, stiffness: 210.0, damping: 23.0)
+static var g_scroll_offsets: [double; 8] = [0.0; 8]
 
 arena_push(s: String) -> int:
   n = s.byteLength
@@ -171,7 +177,6 @@ arena_push(s: String) -> int:
   g_str_used = off + n + 1
   return off
 
-# Smooth spring-animated values keyed by slot (0..31)
 static var g_springs: [core.Spring; 32] = [core.Spring(); 32]
 static var g_spring_inited: [i32; 32] = [0 to i32; 32]
 
@@ -189,7 +194,7 @@ spring_value(slot: int, target: double, dt: double) -> double:
   return s.pos
 
 # =========================================================================
-# Declarative Tree Builder API (Zero Heap Allocations!)
+# Declarative Responsive Tree Builder API
 # =========================================================================
 public tree_begin(rtl: bool, dark: bool, transparent_bg: bool) -> void:
   g_node_count = 0
@@ -234,6 +239,15 @@ alloc_node(kind: int, parent: int) -> int:
     g_nodes[parent] = p
   return id
 
+public safe_col(parent: int, padding: double = 16.0, gap: double = 12.0) -> int:
+  id = alloc_node(NK_SAFE, parent)
+  if id >= 0:
+    var n = g_nodes[id]
+    n.padding = padding
+    n.gap = gap
+    g_nodes[id] = n
+  return id
+
 public col(parent: int, padding: double = 0.0, gap: double = 12.0, flex: double = 0.0) -> int:
   id = alloc_node(NK_COLUMN, parent)
   if id >= 0:
@@ -241,6 +255,17 @@ public col(parent: int, padding: double = 0.0, gap: double = 12.0, flex: double 
     n.padding = padding
     n.gap = gap
     n.flex = flex
+    g_nodes[id] = n
+  return id
+
+public scroll_col(parent: int, padding: double = 0.0, gap: double = 12.0, flex: double = 1.0, slot: int = 0) -> int:
+  id = alloc_node(NK_SCROLL, parent)
+  if id >= 0:
+    var n = g_nodes[id]
+    n.padding = padding
+    n.gap = gap
+    n.flex = flex
+    n.variant = slot % 8
     g_nodes[id] = n
   return id
 
@@ -254,7 +279,16 @@ public row(parent: int, padding: double = 0.0, gap: double = 12.0, flex: double 
     g_nodes[id] = n
   return id
 
-public card(parent: int, padding: double = 18.0, gap: double = 12.0, radius: double = 16.0, flex: double = 0.0) -> int:
+public wrap(parent: int, gap: double = 8.0, run_gap: double = 8.0) -> int:
+  id = alloc_node(NK_WRAP, parent)
+  if id >= 0:
+    var n = g_nodes[id]
+    n.gap = gap
+    n.padding = run_gap
+    g_nodes[id] = n
+  return id
+
+public card(parent: int, padding: double = 16.0, gap: double = 12.0, radius: double = 16.0, flex: double = 0.0) -> int:
   id = alloc_node(NK_CARD, parent)
   if id >= 0:
     var n = g_nodes[id]
@@ -265,8 +299,7 @@ public card(parent: int, padding: double = 18.0, gap: double = 12.0, radius: dou
     g_nodes[id] = n
   return id
 
-# Partial-Screen Floating Sheet for Transparent Activities (renders ONLY over part of the screen!)
-public overlay_sheet(parent: int, max_w: double = 540.0, padding: double = 22.0, gap: double = 13.0, radius: double = 22.0, dismiss_action: int = 0) -> int:
+public overlay_sheet(parent: int, max_w: double = 540.0, padding: double = 20.0, gap: double = 12.0, radius: double = 22.0, dismiss_action: int = 0) -> int:
   id = alloc_node(NK_SHEET, parent)
   if id >= 0:
     var n = g_nodes[id]
@@ -300,8 +333,25 @@ public button(parent: int, label: String, action_id: int, variant: int = BTN_PRI
     n.variant = variant
     n.font_size = 15.0
     n.radius = 12.0
-    n.fixed_h = 42.0
+    n.fixed_h = 44.0
     n.flex = flex
+    g_nodes[id] = n
+  return id
+
+public nav_item(parent: int, icon: String, label: String, action_id: int, selected: bool) -> int:
+  id = alloc_node(NK_NAV_ITEM, parent)
+  if id >= 0:
+    var n = g_nodes[id]
+    n.text_off = arena_push(label)
+    n.text_len = label.byteLength
+    n.text2_off = arena_push(icon)
+    n.text2_len = icon.byteLength
+    n.action_id = action_id
+    n.checked = selected
+    n.font_size = 12.0
+    n.radius = 14.0
+    n.fixed_h = 54.0
+    n.flex = 1.0
     g_nodes[id] = n
   return id
 
@@ -315,7 +365,7 @@ public chip(parent: int, label: String, action_id: int, selected: bool) -> int:
     n.checked = selected
     n.font_size = 14.0
     n.radius = 999.0
-    n.fixed_h = 34.0
+    n.fixed_h = 36.0
     g_nodes[id] = n
   return id
 
@@ -329,7 +379,7 @@ public checkbox_row(parent: int, label: String, action_id: int, checked: bool) -
     n.checked = checked
     n.font_size = 15.0
     n.radius = 12.0
-    n.fixed_h = 46.0
+    n.fixed_h = 48.0
     g_nodes[id] = n
   return id
 
@@ -356,7 +406,7 @@ public toggle_switch(parent: int, label: String, action_id: int, checked: bool) 
     n.action_id = action_id
     n.checked = checked
     n.font_size = 15.0
-    n.fixed_h = 36.0
+    n.fixed_h = 40.0
     g_nodes[id] = n
   return id
 
@@ -390,11 +440,15 @@ public spacer(parent: int, size: double = 8.0, flex: double = 0.0) -> int:
   return id
 
 # =========================================================================
-# Pass 1: Measure (Bottom-Up Intrinsic Sizing)
+# Pass 1: Measure (Bottom-Up Intrinsic Sizing in Logical dp)
 # =========================================================================
 node_text_ptr(n: Node) -> Ptr<u8>:
   unsafe:
     return g_str_arena.asPtr().offset(n.text_off)
+
+node_text2_ptr(n: Node) -> Ptr<u8>:
+  unsafe:
+    return g_str_arena.asPtr().offset(n.text2_off)
 
 measure_node(id: int, avail_w: double) -> void:
   if id < 0 or id >= g_node_count:
@@ -409,16 +463,19 @@ measure_node(id: int, avail_w: double) -> void:
   else if n.kind == NK_BUTTON:
     tp = node_text_ptr(n)
     tw = paint.measure_text_ptr(tp, n.text_len, n.font_size, dir)
-    n.meas_w = tw + 30.0
-    if n.meas_w < 80.0:
-      n.meas_w = 80.0
+    n.meas_w = tw + 26.0
+    if n.meas_w < 64.0:
+      n.meas_w = 64.0
+    n.meas_h = n.fixed_h
+  else if n.kind == NK_NAV_ITEM:
+    n.meas_w = 64.0
     n.meas_h = n.fixed_h
   else if n.kind == NK_CHIP:
     tp = node_text_ptr(n)
     tw = paint.measure_text_ptr(tp, n.text_len, n.font_size, dir)
-    n.meas_w = tw + 28.0
-    if n.meas_w < 68.0:
-      n.meas_w = 68.0
+    n.meas_w = tw + 24.0
+    if n.meas_w < 60.0:
+      n.meas_w = 60.0
     n.meas_h = n.fixed_h
   else if n.kind == NK_CHECKBOX:
     n.meas_w = avail_w
@@ -426,12 +483,10 @@ measure_node(id: int, avail_w: double) -> void:
   else if n.kind == NK_BADGE:
     tp = node_text_ptr(n)
     tw = paint.measure_text_ptr(tp, n.text_len, n.font_size, core.DIR_AUTO)
-    n.meas_w = tw + 22.0
+    n.meas_w = tw + 20.0
     n.meas_h = n.fixed_h
   else if n.kind == NK_SWITCH:
-    tp = node_text_ptr(n)
-    tw = paint.measure_text_ptr(tp, n.text_len, n.font_size, dir)
-    n.meas_w = tw + 64.0
+    n.meas_w = avail_w
     n.meas_h = n.fixed_h
   else if n.kind == NK_PROGRESS:
     n.meas_w = avail_w
@@ -442,17 +497,41 @@ measure_node(id: int, avail_w: double) -> void:
   else if n.kind == NK_SPACER:
     n.meas_w = n.fixed_w
     n.meas_h = n.fixed_h
-  else if n.kind == NK_COLUMN or n.kind == NK_CARD or n.kind == NK_SHEET:
+  else if n.kind == NK_WRAP:
+    var run_x = 0.0
+    var run_h = 0.0
+    var total_h = 0.0
+    var ch = n.first_child
+    while ch >= 0:
+      measure_node(ch, avail_w)
+      cn = g_nodes[ch]
+      if run_x > 0.0 and (run_x + cn.meas_w) > avail_w:
+        total_h = total_h + run_h + n.padding
+        run_x = 0.0
+        run_h = 0.0
+      run_x = run_x + cn.meas_w + n.gap
+      if cn.meas_h > run_h:
+        run_h = cn.meas_h
+      ch = cn.next_sibling
+    total_h = total_h + run_h
+    n.meas_w = avail_w
+    n.meas_h = total_h
+  else if n.kind == NK_COLUMN or n.kind == NK_CARD or n.kind == NK_SHEET or n.kind == NK_SCROLL or n.kind == NK_SAFE:
     var box_w = avail_w
     if n.kind == NK_SHEET:
-      lim = avail_w - 40.0
+      lim = avail_w - 24.0
       box_w = if n.fixed_w < lim: n.fixed_w else: lim
-      if box_w < 280.0:
-        box_w = 280.0
+      if box_w < 260.0:
+        box_w = 260.0
     var inner_w = box_w - n.padding * 2.0
     if inner_w < 20.0:
       inner_w = 20.0
-    var total_h = n.padding * 2.0
+    var top_pad = n.padding
+    var bot_pad = n.padding
+    if n.kind == NK_SAFE:
+      top_pad = top_pad + core.safe_top()
+      bot_pad = bot_pad + core.safe_bottom()
+    var total_h = top_pad + bot_pad
     var max_w = 0.0
     var count = 0
     var ch = n.first_child
@@ -466,7 +545,7 @@ measure_node(id: int, avail_w: double) -> void:
       ch = cn.next_sibling
     if count > 1:
       total_h = total_h + ((count - 1) to double) * n.gap
-    n.meas_w = if n.kind == NK_SHEET: box_w else: (max_w + n.padding * 2.0)
+    n.meas_w = if n.kind == NK_SHEET or n.kind == NK_SCROLL or n.kind == NK_SAFE: box_w else: (max_w + n.padding * 2.0)
     n.meas_h = total_h
   else if n.kind == NK_ROW:
     inner_w = avail_w - n.padding * 2.0
@@ -490,25 +569,25 @@ measure_node(id: int, avail_w: double) -> void:
   g_nodes[id] = n
 
 # =========================================================================
-# Pass 2: Layout (Top-Down Flexbox + Automatic Global RTL/LTR Mirroring)
+# Pass 2: Layout (Top-Down Responsive Flexbox + Scroll + Wrap + RTL Mirror)
 # =========================================================================
-layout_node(id: int, x: double, y: double, w: double, h: double) -> void:
+layout_node(id: int, x: double, y: double, w: double, h: double, inp: core.InputState) -> void:
   if id < 0 or id >= g_node_count:
     return
   var n = g_nodes[id]
 
   if n.kind == NK_SHEET:
-    # Partial-screen floating sheet centered horizontally, docked neatly with spring slide-up!
     var sw = n.meas_w
-    if sw > w - 32.0:
-      sw = w - 32.0
+    if sw > w - 20.0:
+      sw = w - 20.0
     var sh = n.meas_h
-    if sh > h - 48.0:
-      sh = h - 48.0
+    max_sh = h - core.safe_top() - core.safe_bottom() - 28.0
+    if sh > max_sh:
+      sh = max_sh
     slide_t = core.clamp_f64(g_overlay_spring.pos, 0.0, 1.0)
     slide_off = (1.0 - slide_t) * 64.0
     sx = x + (w - sw) * 0.5
-    sy = y + h - sh - 34.0 + slide_off
+    sy = y + h - sh - core.safe_bottom() - 16.0 + slide_off
     n.x = sx
     n.y = sy
     n.w = sw
@@ -521,7 +600,7 @@ layout_node(id: int, x: double, y: double, w: double, h: double) -> void:
     var ch = n.first_child
     while ch >= 0:
       cn = g_nodes[ch]
-      layout_node(ch, inner_x, cur_y, inner_w, cn.meas_h)
+      layout_node(ch, inner_x, cur_y, inner_w, cn.meas_h, inp)
       cur_y = cur_y + cn.meas_h + n.gap
       ch = cn.next_sibling
     return
@@ -532,10 +611,77 @@ layout_node(id: int, x: double, y: double, w: double, h: double) -> void:
   n.h = h
   g_nodes[id] = n
 
-  if n.kind == NK_COLUMN or n.kind == NK_CARD:
+  if n.kind == NK_SCROLL:
+    slot = n.variant % 8
     inner_x = x + n.padding
     inner_w = w - n.padding * 2.0
-    inner_h = h - n.padding * 2.0
+    content_h = n.meas_h
+    var max_scroll = content_h - h
+    if max_scroll < 0.0:
+      max_scroll = 0.0
+
+    var sy_off = g_scroll_offsets[slot]
+    in_box = inp.mx >= x and inp.mx <= (x + w) and inp.my >= y and inp.my <= (y + h)
+    if in_box:
+      sy_off = sy_off - inp.drag_dy - inp.scroll_y * 36.0
+    if sy_off < 0.0:
+      sy_off = 0.0
+    if sy_off > max_scroll:
+      sy_off = max_scroll
+    g_scroll_offsets[slot] = sy_off
+    n.value_f = sy_off
+    g_nodes[id] = n
+
+    var cur_y = y + n.padding - sy_off
+    var ch = n.first_child
+    while ch >= 0:
+      cn = g_nodes[ch]
+      layout_node(ch, inner_x, cur_y, inner_w, cn.meas_h, inp)
+      cur_y = cur_y + cn.meas_h + n.gap
+      ch = cn.next_sibling
+
+  else if n.kind == NK_WRAP:
+    var cur_y = y
+    var line_start = n.first_child
+    while line_start >= 0:
+      # Gather one line of children that fit inside w
+      var line_end = line_start
+      var line_w = 0.0
+      var line_h = 0.0
+      var cnt = 0
+      while line_end >= 0:
+        cn = g_nodes[line_end]
+        next_w = if cnt == 0: cn.meas_w else: (line_w + n.gap + cn.meas_w)
+        if cnt > 0 and next_w > w:
+          break
+        line_w = next_w
+        if cn.meas_h > line_h:
+          line_h = cn.meas_h
+        cnt = cnt + 1
+        line_end = cn.next_sibling
+      # Place line items in RTL or LTR order
+      var cur_x = if g_rtl: (x + w) else: x
+      var ch = line_start
+      while ch != line_end and ch >= 0:
+        cn = g_nodes[ch]
+        cy = cur_y + (line_h - cn.meas_h) * 0.5
+        if g_rtl:
+          cur_x = cur_x - cn.meas_w
+          layout_node(ch, cur_x, cy, cn.meas_w, cn.meas_h, inp)
+          cur_x = cur_x - n.gap
+        else:
+          layout_node(ch, cur_x, cy, cn.meas_w, cn.meas_h, inp)
+          cur_x = cur_x + cn.meas_w + n.gap
+        ch = cn.next_sibling
+      cur_y = cur_y + line_h + n.padding
+      line_start = line_end
+
+  else if n.kind == NK_COLUMN or n.kind == NK_CARD or n.kind == NK_SAFE:
+    top_pad = if n.kind == NK_SAFE: (n.padding + core.safe_top()) else: n.padding
+    bot_pad = if n.kind == NK_SAFE: (n.padding + core.safe_bottom()) else: n.padding
+    inner_x = x + n.padding
+    inner_w = w - n.padding * 2.0
+    inner_h = h - top_pad - bot_pad
     var fixed_h_sum = 0.0
     var flex_sum = 0.0
     var count = 0
@@ -553,12 +699,12 @@ layout_node(id: int, x: double, y: double, w: double, h: double) -> void:
     if rem_h < 0.0:
       rem_h = 0.0
 
-    var cur_y = y + n.padding
+    var cur_y = y + top_pad
     ch = n.first_child
     while ch >= 0:
       cn = g_nodes[ch]
       ch_h = if cn.flex > 0.0 and flex_sum > 0.0: (rem_h * cn.flex / flex_sum) else: cn.meas_h
-      layout_node(ch, inner_x, cur_y, inner_w, ch_h)
+      layout_node(ch, inner_x, cur_y, inner_w, ch_h, inp)
       cur_y = cur_y + ch_h + n.gap
       ch = cn.next_sibling
 
@@ -587,78 +733,104 @@ layout_node(id: int, x: double, y: double, w: double, h: double) -> void:
     while ch >= 0:
       cn = g_nodes[ch]
       ch_w = if cn.flex > 0.0 and flex_sum > 0.0: (rem_w * cn.flex / flex_sum) else: cn.meas_w
-      ch_h = if cn.kind == NK_CARD or cn.kind == NK_COLUMN: inner_h else: (if cn.meas_h < inner_h: cn.meas_h else: inner_h)
+      ch_h = if cn.kind == NK_CARD or cn.kind == NK_COLUMN or cn.kind == NK_SCROLL: inner_h else: (if cn.meas_h < inner_h: cn.meas_h else: inner_h)
       ch_y = y + n.padding + (inner_h - ch_h) * 0.5
       if g_rtl:
         cur_x = cur_x - ch_w
-        layout_node(ch, cur_x, ch_y, ch_w, ch_h)
+        layout_node(ch, cur_x, ch_y, ch_w, ch_h, inp)
         cur_x = cur_x - n.gap
       else:
-        layout_node(ch, cur_x, ch_y, ch_w, ch_h)
+        layout_node(ch, cur_x, ch_y, ch_w, ch_h, inp)
         cur_x = cur_x + ch_w + n.gap
       ch = cn.next_sibling
 
 # =========================================================================
-# Pass 3: Hit-Testing + Paint (Batched SDF GPU Submission)
+# Pass 3: Clipped Hit-Testing + Paint (Batched SDF GPU Submission)
 # =========================================================================
-hit_test_tree(inp: core.InputState) -> void:
-  g_hovered_action = 0
-  g_pressed_action = 0
-  g_clicked_action = 0
-  var sheet_dismiss = 0
-  var inside_sheet = false
-  var has_sheet = false
+hit_test_node(id: int, inp: core.InputState, clip_x: double, clip_y: double, clip_r: double, clip_b: double) -> void:
+  if id < 0 or id >= g_node_count:
+    return
+  n = g_nodes[id]
+  if inp.mx < clip_x or inp.mx > clip_r or inp.my < clip_y or inp.my > clip_b:
+    return
 
-  for i in 0..<g_node_count:
-    n = g_nodes[i]
-    if n.kind == NK_SHEET:
-      has_sheet = true
-      sheet_dismiss = n.action_id
-      if inp.mx >= n.x and inp.mx <= (n.x + n.w) and inp.my >= n.y and inp.my <= (n.y + n.h):
-        inside_sheet = true
-    if n.action_id > 0 and (n.kind == NK_BUTTON or n.kind == NK_SWITCH or n.kind == NK_CHIP or n.kind == NK_CHECKBOX):
-      if inp.mx >= n.x and inp.mx <= (n.x + n.w) and inp.my >= n.y and inp.my <= (n.y + n.h):
-        g_hovered_action = n.action_id
-        if inp.down:
-          g_pressed_action = n.action_id
-        if inp.just_released:
-          g_clicked_action = n.action_id
+  if n.kind == NK_SHEET:
+    in_sheet = inp.mx >= n.x and inp.mx <= (n.x + n.w) and inp.my >= n.y and inp.my <= (n.y + n.h)
+    if not in_sheet:
+      if inp.just_released and not inp.dragged and n.action_id > 0:
+        g_clicked_action = n.action_id
+      return
 
-  if has_sheet and not inside_sheet and inp.just_released and sheet_dismiss > 0:
-    g_clicked_action = sheet_dismiss
+  if n.action_id > 0 and (n.kind == NK_BUTTON or n.kind == NK_SWITCH or n.kind == NK_CHIP or n.kind == NK_CHECKBOX or n.kind == NK_NAV_ITEM):
+    if inp.mx >= n.x and inp.mx <= (n.x + n.w) and inp.my >= n.y and inp.my <= (n.y + n.h):
+      g_hovered_action = n.action_id
+      if inp.down:
+        g_pressed_action = n.action_id
+      if inp.just_released and not inp.dragged:
+        g_clicked_action = n.action_id
+    return
 
-paint_node(id: int, th: Theme, fb_w: double, fb_h: double, dt: double) -> void:
+  var nx0 = clip_x
+  var ny0 = clip_y
+  var nx1 = clip_r
+  var ny1 = clip_b
+  if n.kind == NK_SCROLL:
+    if n.x > nx0: nx0 = n.x
+    if n.y > ny0: ny0 = n.y
+    if (n.x + n.w) < nx1: nx1 = n.x + n.w
+    if (n.y + n.h) < ny1: ny1 = n.y + n.h
+
+  var ch = n.first_child
+  while ch >= 0:
+    hit_test_node(ch, inp, nx0, ny0, nx1, ny1)
+    ch = g_nodes[ch].next_sibling
+
+paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void:
   if id < 0 or id >= g_node_count:
     return
   n = g_nodes[id]
 
   if n.kind == NK_SHEET:
-    # Translucent dimmed scrim on transparent surface + floating elevated glass card!
     fade_t = core.clamp_f64(g_overlay_spring.pos, 0.0, 1.0)
-    scrim_a = (96.0 * fade_t) to int
-    paint.draw_rect(0.0, 0.0, fb_w, fb_h, 0.0, core.rgba(4, 8, 20, scrim_a))
-    # Floating handle pill + elevated translucent surface
-    paint.draw_shadow(n.x, n.y + 8.0, n.w, n.h, n.radius, 22.0, core.rgba(2, 6, 18, 165))
+    scrim_a = (104.0 * fade_t) to int
+    paint.draw_rect(0.0, 0.0, log_w, log_h, 0.0, core.rgba(4, 8, 20, scrim_a))
+    paint.draw_shadow(n.x, n.y + 8.0, n.w, n.h, n.radius, 20.0, core.rgba(2, 6, 18, 165))
     top_c = core.rgba(
       ((th.surface_hi >> (24 to u32)) & (0xFF to u32)) to int,
       ((th.surface_hi >> (16 to u32)) & (0xFF to u32)) to int,
       ((th.surface_hi >> (8 to u32)) & (0xFF to u32)) to int,
-      244
+      246
     )
     bot_c = core.rgba(
       ((th.surface >> (24 to u32)) & (0xFF to u32)) to int,
       ((th.surface >> (16 to u32)) & (0xFF to u32)) to int,
       ((th.surface >> (8 to u32)) & (0xFF to u32)) to int,
-      238
+      240
     )
     paint.draw_gradient_rect(n.x, n.y, n.w, n.h, n.radius, top_c, bot_c, 0.0)
-    paint.draw_border(n.x, n.y, n.w, n.h, n.radius, 1.5, core.color_lerp(th.accent, th.surface_border, 0.35))
-    # Top drag indicator pill
-    paint.draw_rect(n.x + (n.w - 48.0) * 0.5, n.y + 9.0, 48.0, 4.0, 2.0, th.text_muted)
+    paint.draw_border(n.x, n.y, n.w, n.h, n.radius, 1.4, core.color_lerp(th.accent, th.surface_border, 0.35))
+    paint.draw_rect(n.x + (n.w - 44.0) * 0.5, n.y + 8.0, 44.0, 4.0, 2.0, th.text_muted)
     var ch = n.first_child
     while ch >= 0:
-      paint_node(ch, th, fb_w, fb_h, dt)
+      paint_node(ch, th, log_w, log_h, dt)
       ch = g_nodes[ch].next_sibling
+
+  else if n.kind == NK_SCROLL:
+    paint.push_clip(n.x, n.y, n.w, n.h)
+    var ch = n.first_child
+    while ch >= 0:
+      paint_node(ch, th, log_w, log_h, dt)
+      ch = g_nodes[ch].next_sibling
+    # Subtle scrollbar pill if content overflows viewport
+    if n.meas_h > n.h + 4.0:
+      ratio = n.h / n.meas_h
+      bar_h = core.clamp_f64(n.h * ratio, 28.0, n.h - 16.0)
+      max_s = n.meas_h - n.h
+      frac = if max_s > 0.1: (n.value_f / max_s) else: 0.0
+      bar_y = n.y + 4.0 + frac * (n.h - bar_h - 8.0)
+      bar_x = if g_rtl: (n.x + 2.0) else: (n.x + n.w - 5.0)
+      paint.draw_rect(bar_x, bar_y, 3.0, bar_h, 1.5, core.rgba(148, 178, 232, 95))
+    paint.pop_clip()
 
   else if n.kind == NK_CARD:
     paint.draw_shadow(n.x, n.y + 4.0, n.w, n.h, n.radius, 12.0, th.elev_shadow)
@@ -666,13 +838,13 @@ paint_node(id: int, th: Theme, fb_w: double, fb_h: double, dt: double) -> void:
     paint.draw_border(n.x, n.y, n.w, n.h, n.radius, 1.0, th.surface_border)
     var ch = n.first_child
     while ch >= 0:
-      paint_node(ch, th, fb_w, fb_h, dt)
+      paint_node(ch, th, log_w, log_h, dt)
       ch = g_nodes[ch].next_sibling
 
-  else if n.kind == NK_COLUMN or n.kind == NK_ROW:
+  else if n.kind == NK_COLUMN or n.kind == NK_ROW or n.kind == NK_WRAP or n.kind == NK_SAFE:
     var ch = n.first_child
     while ch >= 0:
-      paint_node(ch, th, fb_w, fb_h, dt)
+      paint_node(ch, th, log_w, log_h, dt)
       ch = g_nodes[ch].next_sibling
 
   else if n.kind == NK_TEXT:
@@ -681,6 +853,22 @@ paint_node(id: int, th: Theme, fb_w: double, fb_h: double, dt: double) -> void:
     tw = paint.measure_text_ptr(tp, n.text_len, n.font_size, core.DIR_AUTO)
     tx = if g_rtl: (n.x + n.w - tw) else: n.x
     paint.draw_text_ptr(tx, n.y, tp, n.text_len, n.font_size, col, core.DIR_AUTO)
+
+  else if n.kind == NK_NAV_ITEM:
+    tp = node_text_ptr(n)
+    ip = node_text2_ptr(n)
+    hov = (n.action_id > 0 and g_hovered_action == n.action_id)
+    if n.checked:
+      pill_bg = core.color_lerp(core.rgba(14, 138, 168, 36), core.rgba(34, 184, 207, 46), tree_theme_t())
+      paint.draw_rect(n.x + 4.0, n.y + 4.0, n.w - 8.0, n.h - 8.0, n.radius, pill_bg)
+      paint.draw_border(n.x + 4.0, n.y + 4.0, n.w - 8.0, n.h - 8.0, n.radius, 1.0, th.accent)
+    else if hov:
+      paint.draw_rect(n.x + 4.0, n.y + 4.0, n.w - 8.0, n.h - 8.0, n.radius, th.secondary)
+    var fg = if n.checked: th.accent_hi else: th.text_muted
+    if not th.dark and n.checked:
+      fg = th.accent
+    paint.draw_text_centered_ptr(n.x, n.y + 6.0, n.w, 22.0, ip, n.text2_len, 17.0, fg, core.DIR_LTR)
+    paint.draw_text_centered_ptr(n.x, n.y + 28.0, n.w, 20.0, tp, n.text_len, n.font_size, fg, core.DIR_AUTO)
 
   else if n.kind == NK_BUTTON:
     tp = node_text_ptr(n)
@@ -793,21 +981,31 @@ public tree_run_frame(root_id: int, fb_w: int, fb_h: int, inp: core.InputState, 
   th = step_theme_and_overlay(dt)
   bg = if g_transparent_bg: core.rgba(0, 0, 0, 0) else: th.bg
   paint.begin_frame(fb_w, fb_h, bg)
+  log_w = core.viewport_w()
+  log_h = core.viewport_h()
+  g_hovered_action = 0
+  g_pressed_action = 0
+  g_clicked_action = 0
   if root_id >= 0 and root_id < g_node_count:
-    measure_node(root_id, fb_w to double)
-    layout_node(root_id, 0.0, 0.0, fb_w to double, fb_h to double)
-    hit_test_tree(inp)
-    paint_node(root_id, th, fb_w to double, fb_h to double, dt)
+    measure_node(root_id, log_w)
+    layout_node(root_id, 0.0, 0.0, log_w, log_h, inp)
+    hit_test_node(root_id, inp, 0.0, 0.0, log_w, log_h)
+    paint_node(root_id, th, log_w, log_h, dt)
   paint.flush()
   return g_clicked_action
 
 public tree_run_overlay_frame(root_id: int, fb_w: int, fb_h: int, inp: core.InputState, dt: double) -> int:
   th = step_theme_and_overlay(dt)
   paint.begin_overlay_frame(fb_w, fb_h)
+  log_w = core.viewport_w()
+  log_h = core.viewport_h()
+  g_hovered_action = 0
+  g_pressed_action = 0
+  g_clicked_action = 0
   if root_id >= 0 and root_id < g_node_count:
-    measure_node(root_id, fb_w to double)
-    layout_node(root_id, 0.0, 0.0, fb_w to double, fb_h to double)
-    hit_test_tree(inp)
-    paint_node(root_id, th, fb_w to double, fb_h to double, dt)
+    measure_node(root_id, log_w)
+    layout_node(root_id, 0.0, 0.0, log_w, log_h, inp)
+    hit_test_node(root_id, inp, 0.0, 0.0, log_w, log_h)
+    paint_node(root_id, th, log_w, log_h, dt)
   paint.flush()
   return g_clicked_action

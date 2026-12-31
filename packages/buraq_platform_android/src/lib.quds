@@ -80,6 +80,10 @@ extern "C":
 
   ANativeActivity_finish(activity: Ptr<ANativeActivity>) -> void
   ANativeWindow_setBuffersGeometry(window: Ptr<void>, width: i32, height: i32, format: i32) -> i32
+  AConfiguration_new() -> Ptr<void>
+  AConfiguration_fromAssetManager(out_cfg: Ptr<void>, am: Ptr<void>) -> void
+  AConfiguration_getDensity(cfg: Ptr<void>) -> i32
+  AConfiguration_delete(cfg: Ptr<void>) -> void
 
   ALooper_forThread() -> Ptr<void>
   AInputQueue_attachLooper(queue: Ptr<void>, looper: Ptr<void>, ident: c_int, cb: CFn<(c_int, c_int, Ptr<void>) -> c_int>, data: Ptr<void>) -> void
@@ -127,6 +131,9 @@ static var g_tpressed: [i32; 2] = [0 to i32; 2]
 static var g_treleased: [i32; 2] = [0 to i32; 2]
 static var g_tx: [f32; 2] = [-1000.0 to f32; 2]
 static var g_ty: [f32; 2] = [-1000.0 to f32; 2]
+static var g_tdrag_dy: [f32; 2] = [0.0 to f32; 2]
+static var g_tdrag_dist: [f32; 2] = [0.0 to f32; 2]
+static var g_dpr: double = 2.625
 
 static var g_on_build: CFn<(i32, i32) -> i32> = null
 static var g_on_action: CFn<(i32) -> void> = null
@@ -138,6 +145,24 @@ log_info(msg: String) -> void:
 log_err(msg: String) -> void:
   unsafe:
     __android_log_write(LOG_ERROR, "Buraq".asCStr(), msg.asCStr())
+
+detect_android_dpr(act_ptr: Ptr<ANativeActivity>, fb_w: int, fb_h: int) -> double:
+  var dpi: i32 = 0 to i32
+  if act_ptr != null:
+    unsafe:
+      act = act_ptr.read()
+      if act.assetManager != null:
+        cfg = AConfiguration_new()
+        if cfg != null:
+          AConfiguration_fromAssetManager(cfg, act.assetManager)
+          dpi = AConfiguration_getDensity(cfg)
+          AConfiguration_delete(cfg)
+  if dpi >= (120 to i32) and dpi <= (1000 to i32):
+    return (dpi to double) / 160.0
+  min_dim = if fb_w < fb_h: (fb_w to double) else: (fb_h to double)
+  if min_dim >= 720.0:
+    return min_dim / 412.0
+  return 1.0
 
 now_sec() -> double:
   var ts = Timespec()
@@ -239,7 +264,7 @@ jni_launch_overlay_activity(main_act_ptr: Ptr<ANativeActivity>) -> void:
     detach_fn(vm)
 
 # =========================================================================
-# Per-Slot Input Looper Callback
+# Per-Slot Input Looper Callback (Converts Physical Touch -> Logical dp + Drag)
 # =========================================================================
 handle_looper_input(slot: int, queue: Ptr<void>) -> c_int:
   if queue == null:
@@ -255,12 +280,25 @@ handle_looper_input(slot: int, queue: Ptr<void>) -> c_int:
         mx = AMotionEvent_getX(ev, 0 to usize)
         my = AMotionEvent_getY(ev, 0 to usize)
         lock_state()
-        g_tx[slot] = mx
-        g_ty[slot] = my
         if act == AMOTION_EVENT_ACTION_DOWN:
+          g_tx[slot] = mx
+          g_ty[slot] = my
           g_tdown[slot] = 1 to i32
           g_tpressed[slot] = 1 to i32
+          g_tdrag_dy[slot] = 0.0 to f32
+          g_tdrag_dist[slot] = 0.0 to f32
+        else if act == AMOTION_EVENT_ACTION_MOVE:
+          dy = my - g_ty[slot]
+          dx = mx - g_tx[slot]
+          g_tx[slot] = mx
+          g_ty[slot] = my
+          g_tdrag_dy[slot] = g_tdrag_dy[slot] + dy
+          adx = if dx < (0.0 to f32): (0.0 to f32) - dx else: dx
+          ady = if dy < (0.0 to f32): (0.0 to f32) - dy else: dy
+          g_tdrag_dist[slot] = g_tdrag_dist[slot] + adx + ady
         else if act == AMOTION_EVENT_ACTION_UP or act == AMOTION_EVENT_ACTION_CANCEL:
+          g_tx[slot] = mx
+          g_ty[slot] = my
           g_tdown[slot] = 0 to i32
           g_treleased[slot] = 1 to i32
         unlock_state()
@@ -281,12 +319,12 @@ render_thread_main(arg: Ptr<void>) -> Ptr<void>:
       slot = 1
   lock_state()
   win = g_win[slot]
+  act_ptr = g_act[slot]
   unlock_state()
   if win == null:
     return null
 
   unsafe:
-    # Enable true RGBA_8888 alpha compositing on Transparent OverlayActivity!
     if slot == 1:
       ANativeWindow_setBuffersGeometry(win, 0 to i32, 0 to i32, WINDOW_FORMAT_RGBA_8888)
 
@@ -335,6 +373,13 @@ render_thread_main(arg: Ptr<void>) -> Ptr<void>:
       eglDestroySurface(dpy, surf)
       return null
 
+    var w: i32 = 1080 to i32
+    var h: i32 = 1920 to i32
+    eglQuerySurface(dpy, surf, EGL_WIDTH, addr_of(w))
+    eglQuerySurface(dpy, surf, EGL_HEIGHT, addr_of(h))
+    dpr = detect_android_dpr(act_ptr, w to int, h to int)
+    g_dpr = dpr
+
     lock_render()
     paint.set_surface_slot(slot)
     ok_init = paint.init_painter(null)
@@ -350,11 +395,6 @@ render_thread_main(arg: Ptr<void>) -> Ptr<void>:
       eglDestroySurface(dpy, surf)
       return null
 
-    var w: i32 = 1080 to i32
-    var h: i32 = 1920 to i32
-    eglQuerySurface(dpy, surf, EGL_WIDTH, addr_of(w))
-    eglQuerySurface(dpy, surf, EGL_HEIGHT, addr_of(h))
-
     var t_prev = now_sec()
     var inp = core.InputState()
 
@@ -365,13 +405,17 @@ render_thread_main(arg: Ptr<void>) -> Ptr<void>:
       was_resized = g_resized[slot] != (0 to i32)
       if was_resized:
         g_resized[slot] = 0 to i32
-      inp.mx = g_tx[slot] to double
-      inp.my = g_ty[slot] to double
+      inv_dpr = 1.0 / g_dpr
+      inp.mx = (g_tx[slot] to double) * inv_dpr
+      inp.my = (g_ty[slot] to double) * inv_dpr
       inp.down = g_tdown[slot] != (0 to i32)
       inp.just_pressed = g_tpressed[slot] != (0 to i32)
       inp.just_released = g_treleased[slot] != (0 to i32)
+      inp.drag_dy = (g_tdrag_dy[slot] to double) * inv_dpr
+      inp.dragged = ((g_tdrag_dist[slot] to double) * inv_dpr) > 12.0
       g_tpressed[slot] = 0 to i32
       g_treleased[slot] = 0 to i32
+      g_tdrag_dy[slot] = 0.0 to f32
       unlock_state()
 
       if should_stop:
@@ -384,6 +428,7 @@ render_thread_main(arg: Ptr<void>) -> Ptr<void>:
       if was_resized:
         eglQuerySurface(dpy, surf, EGL_WIDTH, addr_of(w))
         eglQuerySurface(dpy, surf, EGL_HEIGHT, addr_of(h))
+        g_dpr = detect_android_dpr(act_ptr, w to int, h to int)
 
       t_now = now_sec()
       var dt = t_now - t_prev
@@ -393,14 +438,19 @@ render_thread_main(arg: Ptr<void>) -> Ptr<void>:
         dt = 0.05
       t_prev = t_now
 
+      s_top = if h > w: 36.0 else: 12.0
+      s_bot = 26.0
       lock_render()
+      core.set_viewport_metrics(w to int, h to int, g_dpr, s_top, s_bot)
       paint.set_surface_slot(slot)
       core.set_active_surface_id(slot)
       if slot == 0 or g_paused[0] != (0 to i32):
         core.services_tick(dt)
+      log_w = ((core.viewport_w() + 0.5) to int) to i32
+      log_h = ((core.viewport_h() + 0.5) to int) to i32
       var root_id = -1
       if g_on_build != null:
-        root_id = g_on_build(w, h) to int
+        root_id = g_on_build(log_w, log_h) to int
       clicked = layout.tree_run_frame(root_id, w to int, h to int, inp, dt)
       if clicked > 0 and g_on_action != null:
         g_on_action(clicked to i32)

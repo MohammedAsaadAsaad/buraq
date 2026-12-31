@@ -1,6 +1,6 @@
-# buraq — Unified 100% Pure Quds Cross-Platform GPU UI Framework
-# One declarative widget tree, Tajawal multi-script GPU typography, smooth animated theme morphing,
-# and synchronized Multi-Activity / Transparent Overlay surfaces across Linux, Windows, Android & WebAssembly.
+# buraq — Unified 100% Pure Quds Responsive Cross-Platform GPU UI Framework
+# Logical dp coordinates, SafeArea, MediaQuery breakpoints, ScrollView, Wrap, BottomNav,
+# Tajawal HiDPI typography, Smooth Animated Dark<->Light Morph, & Multi-Activity Transparent Overlay.
 
 use buraq_core as core
 use buraq_paint as paint
@@ -25,7 +25,18 @@ public rgba(r: int, g: int, b: int, a: int) -> u32 = core.rgba(r, g, b, a)
 public rgb(r: int, g: int, b: int) -> u32 = core.rgb(r, g, b)
 public color_lerp(a: u32, b: u32, t: double) -> u32 = core.color_lerp(a, b, t)
 
-# Reactive Signals & Shared Store (Zero-latency shared across Main & Transparent Overlay Activities!)
+# Responsive MediaQuery & Breakpoints (Logical dp)
+public viewport_w() -> double = core.viewport_w()
+public viewport_h() -> double = core.viewport_h()
+public dpr() -> double = core.viewport_dpr()
+public safe_top() -> double = core.safe_top()
+public safe_bottom() -> double = core.safe_bottom()
+public is_compact() -> bool = core.is_compact()
+public is_medium() -> bool = core.is_medium()
+public is_expanded() -> bool = core.is_expanded()
+public is_portrait() -> bool = core.is_portrait()
+
+# Reactive Signals & Shared Store
 public signal_get_int(slot: int) -> int = core.signal_get_int(slot)
 public signal_set_int(slot: int, val: int) -> void:
   core.signal_set_int(slot, val)
@@ -57,7 +68,7 @@ public open_overlay_activity() -> void:
 public close_overlay_activity() -> void:
   plat.platform_close_overlay()
 
-# Background Services (ticked continuously across Activities/Surfaces)
+# Background Services
 public service_register(tick_fn: CFn<(f32) -> void>) -> int = core.service_register(tick_fn)
 
 # Telemetry, Theme Morph & Platform Info
@@ -68,20 +79,29 @@ public frame_instances() -> int = paint.frame_instances()
 public tree_node_count() -> int = layout.tree_node_count()
 public theme_t() -> double = layout.tree_theme_t()
 
-# Declarative Widget Tree Builders
+# Declarative Responsive Widget Tree Builders
 public begin_tree(rtl: bool = false, dark: bool = true, transparent_bg: bool = false) -> void:
   layout.tree_begin(rtl, dark, transparent_bg)
+
+public safe_col(parent: int, padding: double = 16.0, gap: double = 12.0) -> int:
+  return layout.safe_col(parent, padding, gap)
 
 public col(parent: int, padding: double = 0.0, gap: double = 12.0, flex: double = 0.0) -> int:
   return layout.col(parent, padding, gap, flex)
 
+public scroll_col(parent: int, padding: double = 0.0, gap: double = 12.0, flex: double = 1.0, slot: int = 0) -> int:
+  return layout.scroll_col(parent, padding, gap, flex, slot)
+
 public row(parent: int, padding: double = 0.0, gap: double = 12.0, flex: double = 0.0) -> int:
   return layout.row(parent, padding, gap, flex)
 
-public card(parent: int, padding: double = 18.0, gap: double = 12.0, radius: double = 16.0, flex: double = 0.0) -> int:
+public wrap(parent: int, gap: double = 8.0, run_gap: double = 8.0) -> int:
+  return layout.wrap(parent, gap, run_gap)
+
+public card(parent: int, padding: double = 16.0, gap: double = 12.0, radius: double = 16.0, flex: double = 0.0) -> int:
   return layout.card(parent, padding, gap, radius, flex)
 
-public overlay_sheet(parent: int, max_w: double = 540.0, padding: double = 22.0, gap: double = 13.0, radius: double = 22.0, dismiss_action: int = 0) -> int:
+public overlay_sheet(parent: int, max_w: double = 540.0, padding: double = 20.0, gap: double = 12.0, radius: double = 22.0, dismiss_action: int = 0) -> int:
   return layout.overlay_sheet(parent, max_w, padding, gap, radius, dismiss_action)
 
 public text(parent: int, label: String, font_size: double = 16.0, muted: bool = false, color: u32 = 0 to u32) -> int:
@@ -89,6 +109,9 @@ public text(parent: int, label: String, font_size: double = 16.0, muted: bool = 
 
 public button(parent: int, label: String, action_id: int, variant: int = BTN_PRIMARY, flex: double = 0.0) -> int:
   return layout.button(parent, label, action_id, variant, flex)
+
+public nav_item(parent: int, icon: String, label: String, action_id: int, selected: bool) -> int:
+  return layout.nav_item(parent, icon, label, action_id, selected)
 
 public chip(parent: int, label: String, action_id: int, selected: bool) -> int:
   return layout.chip(parent, label, action_id, selected)
