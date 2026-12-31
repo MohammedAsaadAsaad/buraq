@@ -1,37 +1,96 @@
-# buraq_layout — Fully Customizable Responsive Declarative Widget Engine
-# 100% Pure Quds • Scoped Stack API + Direct-Click Booleans • BoxStyle & Theme Customization
-# Inertial Momentum + Elastic Overscroll ScrollView • Smooth Spring Dark<->Light Morph • 46px Tajawal!
+# buraq_layout — Complete Declarative GPU Widget & Layout Engine (Buraq v0.5)
+# True Multi-Line Word Wrapping • Unicode UAX #9 BiDi • True-SDF Typography & 32 Vector Icons
+# Stack / Grid / Wrap / Row / Column (Main & Cross Alignment) • Inertial Elastic ScrollView
+# Full Widget Catalog: AppBar, Card, Container, ListTile, Avatar, Elevated/Filled/Outlined/Text/Icon/FAB
+# Buttons, Chips, Checkbox, Switch, Radio, Interactive Slider, Linear & Circular Progress,
+# NavigationBar/Rail, Dialog, SnackBar & Separate Transparent Activity Sheet!
+# 100% Pure Quds — Zero C files, zero per-frame heap allocations!
 
 use buraq_core as core
 use buraq_paint as paint
 
-# Node kinds
-public const NK_COLUMN: int   = 1
-public const NK_ROW: int      = 2
-public const NK_CARD: int     = 3
-public const NK_TEXT: int     = 4
-public const NK_BUTTON: int   = 5
-public const NK_BADGE: int    = 6
-public const NK_SWITCH: int   = 7
-public const NK_PROGRESS: int = 8
-public const NK_DIVIDER: int  = 9
-public const NK_SPACER: int   = 10
-public const NK_CHIP: int     = 11
-public const NK_CHECKBOX: int = 12
-public const NK_SHEET: int    = 13
-public const NK_SCROLL: int   = 14
-public const NK_WRAP: int     = 15
-public const NK_SAFE: int     = 16
-public const NK_NAV_ITEM: int = 17
+# Node Kinds
+public const NK_COLUMN: int      = 0
+public const NK_ROW: int         = 1
+public const NK_CARD: int        = 2
+public const NK_TEXT: int        = 3
+public const NK_BUTTON: int      = 4
+public const NK_BADGE: int       = 5
+public const NK_SWITCH: int      = 6
+public const NK_PROGRESS: int    = 7
+public const NK_DIVIDER: int     = 8
+public const NK_SPACER: int      = 9
+public const NK_CHIP: int        = 10
+public const NK_CHECKBOX: int    = 11
+public const NK_SHEET: int       = 12
+public const NK_SCROLL: int      = 13
+public const NK_WRAP: int        = 14
+public const NK_NAV_ITEM: int    = 15
+public const NK_SAFE: int        = 16
+public const NK_STACK: int       = 17
+public const NK_GRID: int        = 18
+public const NK_ICON: int        = 19
+public const NK_ICON_BTN: int    = 20
+public const NK_AVATAR: int      = 21
+public const NK_LIST_TILE: int   = 22
+public const NK_RADIO: int       = 23
+public const NK_SLIDER: int      = 24
+public const NK_CIRCULAR: int    = 25
+public const NK_DIALOG: int      = 26
+public const NK_SNACKBAR: int    = 27
 
-# Button styles
-public const BTN_PRIMARY: int   = 0
-public const BTN_SECONDARY: int = 1
-public const BTN_ACCENT: int    = 2
-public const BTN_GHOST: int     = 3
+# Button Variants (Classic + Extended)
+public const BTN_PRIMARY: int    = 0
+public const BTN_ELEVATED: int   = 0
+public const BTN_SECONDARY: int  = 1
+public const BTN_TONAL: int      = 1
+public const BTN_ACCENT: int     = 2
+public const BTN_FILLED: int     = 2
+public const BTN_GHOST: int      = 3
+public const BTN_TEXT: int       = 3
+public const BTN_OUTLINED: int   = 4
+
+# Axis & Stack Alignments
+public const MAIN_START: int         = 0
+public const MAIN_CENTER: int        = 1
+public const MAIN_END: int           = 2
+public const MAIN_SPACE_BETWEEN: int = 3
+public const MAIN_SPACE_AROUND: int  = 4
+public const MAIN_SPACE_EVENLY: int  = 5
+
+public const CROSS_START: int        = 0
+public const CROSS_CENTER: int       = 1
+public const CROSS_END: int          = 2
+public const CROSS_STRETCH: int      = 3
+
+# Stack Positioning Anchors
+public const POS_FILL: int           = 0
+public const POS_TOP_START: int      = 1
+public const POS_TOP_END: int        = 2
+public const POS_CENTER: int         = 3
+public const POS_BOTTOM_START: int   = 4
+public const POS_BOTTOM_END: int     = 5
+public const POS_BOTTOM_CENTER: int  = 6
 
 # =========================================================================
-# 100% Customizable Theme & Per-Widget BoxStyle
+# Per-Widget BoxDecoration / BoxStyle (100% Customizable!)
+# =========================================================================
+public value class BoxStyle:
+  bg: u32 = 0 to u32
+  bg2: u32 = 0 to u32
+  fg: u32 = 0 to u32
+  border_color: u32 = 0 to u32
+  border_width: double = -1.0
+  radius: double = -1.0
+  shadow_blur: double = -1.0
+  padding: double = -1.0
+  gap: double = -1.0
+  width: double = 0.0
+  height: double = 0.0
+  flex: double = 0.0
+
+# =========================================================================
+# Customizable ThemeData (Smoothly Spring-Morphed Between Dark & Light!)
 # =========================================================================
 public value class Theme:
   dark: bool = true
@@ -48,40 +107,33 @@ public value class Theme:
   accent_hi: u32 = 0 to u32
   secondary: u32 = 0 to u32
   secondary_hi: u32 = 0 to u32
-  elev_shadow: u32 = 0 to u32
   divider: u32 = 0 to u32
-
-public value class BoxStyle:
-  bg: u32 = 0 to u32
-  bg2: u32 = 0 to u32
-  fg: u32 = 0 to u32
-  border_color: u32 = 0 to u32
-  border_width: double = -1.0
-  radius: double = -1.0
-  shadow_blur: double = -1.0
-  padding: double = -1.0
-  gap: double = -1.0
-  height: double = 0.0
-  flex: double = 0.0
+  elev_shadow: u32 = 0 to u32
+  success: u32 = 0 to u32
+  warning: u32 = 0 to u32
+  error: u32 = 0 to u32
 
 public theme_dark() -> Theme:
   return Theme(
     dark: true,
-    bg: core.rgb(11, 16, 30),
-    surface: core.rgb(20, 29, 52),
-    surface_hi: core.rgb(27, 39, 68),
-    surface_border: core.rgba(148, 178, 232, 42),
-    text: core.rgb(241, 246, 255),
-    text_muted: core.rgb(154, 174, 209),
+    bg: core.rgb(9, 13, 24),
+    surface: core.rgb(17, 23, 39),
+    surface_hi: core.rgb(24, 33, 55),
+    surface_border: core.rgba(128, 162, 224, 52),
+    text: core.rgb(242, 246, 255),
+    text_muted: core.rgb(154, 170, 200),
     primary: core.rgb(235, 177, 46),
-    primary_hi: core.rgb(248, 200, 78),
-    primary_text: core.rgb(15, 20, 35),
-    accent: core.rgb(34, 184, 207),
-    accent_hi: core.rgb(66, 208, 230),
-    secondary: core.rgb(34, 47, 80),
-    secondary_hi: core.rgb(48, 65, 108),
-    elev_shadow: core.rgba(2, 6, 18, 130),
-    divider: core.rgba(148, 178, 232, 34)
+    primary_hi: core.rgb(248, 198, 78),
+    primary_text: core.rgb(16, 18, 24),
+    accent: core.rgb(20, 174, 204),
+    accent_hi: core.rgb(56, 208, 234),
+    secondary: core.rgb(28, 38, 64),
+    secondary_hi: core.rgb(40, 54, 88),
+    divider: core.rgba(136, 168, 224, 34),
+    elev_shadow: core.rgba(2, 6, 16, 148),
+    success: core.rgb(46, 204, 113),
+    warning: core.rgb(245, 184, 46),
+    error: core.rgb(239, 83, 80)
   )
 
 public theme_light() -> Theme:
@@ -90,90 +142,106 @@ public theme_light() -> Theme:
     bg: core.rgb(243, 246, 252),
     surface: core.rgb(255, 255, 255),
     surface_hi: core.rgb(248, 250, 255),
-    surface_border: core.rgba(28, 48, 88, 30),
-    text: core.rgb(18, 28, 48),
-    text_muted: core.rgb(92, 108, 138),
-    primary: core.rgb(204, 142, 20),
-    primary_hi: core.rgb(224, 162, 36),
+    surface_border: core.rgba(20, 42, 82, 34),
+    text: core.rgb(17, 24, 39),
+    text_muted: core.rgb(88, 102, 128),
+    primary: core.rgb(20, 106, 212),
+    primary_hi: core.rgb(42, 128, 234),
     primary_text: core.rgb(255, 255, 255),
-    accent: core.rgb(14, 138, 168),
-    accent_hi: core.rgb(22, 162, 196),
-    secondary: core.rgb(228, 235, 248),
-    secondary_hi: core.rgb(212, 223, 242),
-    elev_shadow: core.rgba(18, 32, 64, 34),
-    divider: core.rgba(28, 48, 88, 24)
+    accent: core.rgb(11, 134, 164),
+    accent_hi: core.rgb(24, 158, 188),
+    secondary: core.rgb(232, 238, 248),
+    secondary_hi: core.rgb(218, 228, 244),
+    divider: core.rgba(20, 42, 82, 24),
+    elev_shadow: core.rgba(18, 36, 72, 32),
+    success: core.rgb(18, 136, 78),
+    warning: core.rgb(188, 116, 12),
+    error: core.rgb(211, 47, 47)
   )
 
-static var g_custom_dark_set: bool = false
-static var g_custom_light_set: bool = false
 static var g_custom_dark: Theme = Theme()
+static var g_has_custom_dark: bool = false
 static var g_custom_light: Theme = Theme()
+static var g_has_custom_light: bool = false
 
 public set_dark_theme(th: Theme) -> void:
   g_custom_dark = th
-  g_custom_dark_set = true
+  g_has_custom_dark = true
 
 public set_light_theme(th: Theme) -> void:
   g_custom_light = th
-  g_custom_light_set = true
+  g_has_custom_light = true
 
-active_dark_theme() -> Theme = if g_custom_dark_set: g_custom_dark else: theme_dark()
-active_light_theme() -> Theme = if g_custom_light_set: g_custom_light else: theme_light()
+active_dark_theme() -> Theme = if g_has_custom_dark: g_custom_dark else: theme_dark()
+active_light_theme() -> Theme = if g_has_custom_light: g_custom_light else: theme_light()
 
-theme_lerp(a: Theme, b: Theme, t: double) -> Theme:
-  txt_t = core.clamp_f64((t - 0.32) / 0.36, 0.0, 1.0)
+theme_lerp(light: Theme, dark: Theme, t: double) -> Theme:
+  k = core.clamp_f64(t, 0.0, 1.0)
   return Theme(
-    dark: t >= 0.5,
-    bg: core.color_lerp(a.bg, b.bg, t),
-    surface: core.color_lerp(a.surface, b.surface, t),
-    surface_hi: core.color_lerp(a.surface_hi, b.surface_hi, t),
-    surface_border: core.color_lerp(a.surface_border, b.surface_border, t),
-    text: core.color_lerp(a.text, b.text, txt_t),
-    text_muted: core.color_lerp(a.text_muted, b.text_muted, txt_t),
-    primary: core.color_lerp(a.primary, b.primary, t),
-    primary_hi: core.color_lerp(a.primary_hi, b.primary_hi, t),
-    primary_text: core.color_lerp(a.primary_text, b.primary_text, txt_t),
-    accent: core.color_lerp(a.accent, b.accent, t),
-    accent_hi: core.color_lerp(a.accent_hi, b.accent_hi, t),
-    secondary: core.color_lerp(a.secondary, b.secondary, t),
-    secondary_hi: core.color_lerp(a.secondary_hi, b.secondary_hi, t),
-    elev_shadow: core.color_lerp(a.elev_shadow, b.elev_shadow, t),
-    divider: core.color_lerp(a.divider, b.divider, t)
+    dark: k >= 0.5,
+    bg: core.color_lerp(light.bg, dark.bg, k),
+    surface: core.color_lerp(light.surface, dark.surface, k),
+    surface_hi: core.color_lerp(light.surface_hi, dark.surface_hi, k),
+    surface_border: core.color_lerp(light.surface_border, dark.surface_border, k),
+    text: core.color_lerp(light.text, dark.text, k),
+    text_muted: core.color_lerp(light.text_muted, dark.text_muted, k),
+    primary: core.color_lerp(light.primary, dark.primary, k),
+    primary_hi: core.color_lerp(light.primary_hi, dark.primary_hi, k),
+    primary_text: core.color_lerp(light.primary_text, dark.primary_text, k),
+    accent: core.color_lerp(light.accent, dark.accent, k),
+    accent_hi: core.color_lerp(light.accent_hi, dark.accent_hi, k),
+    secondary: core.color_lerp(light.secondary, dark.secondary, k),
+    secondary_hi: core.color_lerp(light.secondary_hi, dark.secondary_hi, k),
+    divider: core.color_lerp(light.divider, dark.divider, k),
+    elev_shadow: core.color_lerp(light.elev_shadow, dark.elev_shadow, k),
+    success: core.color_lerp(light.success, dark.success, k),
+    warning: core.color_lerp(light.warning, dark.warning, k),
+    error: core.color_lerp(light.error, dark.error, k)
   )
 
 # =========================================================================
-# Retained Node Pool + Zero-Allocation UTF-8 Text Arena + Scoped Stack
+# Zero-Allocation Tree Arena
 # =========================================================================
 const MAX_NODES: int = 256
-const STR_ARENA_CAP: int = 32768
+const MAX_STR_ARENA: int = 16384
 
-public value class Node:
+value class Node:
   kind: int = 0
   parent: int = -1
   first_child: int = -1
   next_sibling: int = -1
   last_child: int = -1
-  action_id: int = 0
-  variant: int = 0
   text_off: int = 0
   text_len: int = 0
   text2_off: int = 0
   text2_len: int = 0
+  icon_cp: int = 0
   font_size: double = 16.0
-  padding: double = 0.0
-  gap: double = 12.0
-  radius: double = 12.0
-  border_w: double = -1.0
-  shadow_blur: double = -1.0
-  fixed_w: double = 0.0
-  fixed_h: double = 0.0
-  flex: double = 0.0
+  font_weight: int = 500
+  line_height: double = 1.42
+  max_lines: int = 0
+  text_align: int = 0
+  main_align: int = 0
+  cross_align: int = 3
+  stack_pos: int = 0
   color: u32 = 0 to u32
   color2: u32 = 0 to u32
   fg_color: u32 = 0 to u32
   border_color: u32 = 0 to u32
-  value_f: double = 0.0
+  border_w: double = -1.0
+  shadow_blur: double = -1.0
+  padding: double = 0.0
+  gap: double = 0.0
+  radius: double = 12.0
+  flex: double = 0.0
+  fixed_w: double = 0.0
+  fixed_h: double = 0.0
+  action_id: int = 0
+  variant: int = 0
   checked: bool = false
+  value_f: double = 0.0
+  min_f: double = 0.0
+  max_f: double = 1.0
   meas_w: double = 0.0
   meas_h: double = 0.0
   x: double = 0.0
@@ -183,59 +251,64 @@ public value class Node:
 
 static var g_nodes: [Node; 256] = [Node(); 256]
 static var g_node_count: int = 0
-static var g_str_arena: [u8; 32768] = [0 to u8; 32768]
+static var g_str_arena: [u8; 16384] = [0 to u8; 16384]
 static var g_str_used: int = 0
+
 static var g_rtl: bool = false
 static var g_dark: bool = true
 static var g_transparent_bg: bool = false
 static var g_hovered_action: int = 0
 static var g_pressed_action: int = 0
 static var g_clicked_action: int = 0
-static var g_prev_clicked_action: int = 0
 
-# Scoped Parent Stack + Auto-ID Generator (per surface 0=Main, 1=Overlay)
+# Scoped Builder Stack + Per-Surface Auto-Click & Slider State
 static var g_stack: [int; 32] = [-1; 32]
 static var g_stack_top: int = 0
 static var g_scoped_root: int = -1
 static var g_auto_id: int = 1000
+static var g_prev_clicked_action: int = 0
 static var g_surf_clicked: [int; 2] = [0; 2]
 
-# Smooth Spring-Driven Theme Morph, Overlay Slide-Up & Inertial ScrollView Physics
+# Interactive Continuous Slider Drag State (up to 16 sliders)
+static var g_active_slider: int = 0
+static var g_slider_vals: [double; 16] = [0.0; 16]
+static var g_slider_dirty: [bool; 16] = [false; 16]
+
+# Smooth Spring Banks + Inertial Elastic ScrollView State
+static var g_springs: [core.Spring; 32] = [core.Spring(); 32]
+static var g_spring_inited: [bool; 32] = [false; 32]
 static var g_theme_spring: core.Spring = core.Spring(pos: 1.0, vel: 0.0, target: 1.0, stiffness: 145.0, damping: 21.0)
 static var g_theme_inited: bool = false
 static var g_theme_override: double = -1.0
-static var g_overlay_spring: core.Spring = core.Spring(pos: 0.0, vel: 0.0, target: 0.0, stiffness: 210.0, damping: 23.0)
+static var g_overlay_spring: core.Spring = core.Spring(pos: 0.0, vel: 0.0, target: 0.0, stiffness: 220.0, damping: 24.0)
 static var g_scroll_offsets: [double; 8] = [0.0; 8]
 static var g_scroll_vel: [double; 8] = [0.0; 8]
+static var g_spin_phase: double = 0.0
+
+spring_value(slot: int, target: double, dt: double) -> double:
+  idx = slot % 32
+  if not g_spring_inited[idx]:
+    g_springs[idx] = core.Spring(pos: target, vel: 0.0, target: target, stiffness: 240.0, damping: 24.0)
+    g_spring_inited[idx] = true
+    return target
+  var sp = g_springs[idx]
+  sp.target = target
+  if dt > 0.0:
+    sp = core.spring_step(sp, dt)
+  g_springs[idx] = sp
+  return core.clamp_f64(sp.pos, 0.0, 1.0)
 
 arena_push(s: String) -> int:
   n = s.byteLength
+  if n <= 0 or g_str_used + n >= MAX_STR_ARENA:
+    return 0
   off = g_str_used
-  if n <= 0 or off + n + 1 >= STR_ARENA_CAP:
-    return off
   unsafe:
-    src = s.asCStr()
+    p = s.asCStr()
     for i in 0..<n:
-      g_str_arena[off + i] = src.offset(i).read()
-    g_str_arena[off + n] = 0 to u8
-  g_str_used = off + n + 1
+      g_str_arena[off + i] = p.offset(i).read()
+  g_str_used = g_str_used + n
   return off
-
-static var g_springs: [core.Spring; 32] = [core.Spring(); 32]
-static var g_spring_inited: [i32; 32] = [0 to i32; 32]
-
-spring_value(slot: int, target: double, dt: double) -> double:
-  if slot < 0 or slot >= 32:
-    return target
-  if g_spring_inited[slot] == (0 to i32):
-    g_springs[slot] = core.Spring(pos: target, vel: 0.0, target: target, stiffness: 260.0, damping: 24.0)
-    g_spring_inited[slot] = 1 to i32
-    return target
-  var s = g_springs[slot]
-  s.target = target
-  s = core.spring_step(s, dt)
-  g_springs[slot] = s
-  return s.pos
 
 # =========================================================================
 # Tree Lifecycle & Scoped Stack Helpers
@@ -328,6 +401,7 @@ apply_style(id: int, st: BoxStyle) -> void:
   if st.shadow_blur >= 0.0: n.shadow_blur = st.shadow_blur
   if st.padding >= 0.0: n.padding = st.padding
   if st.gap >= 0.0: n.gap = st.gap
+  if st.width > 0.0: n.fixed_w = st.width
   if st.height > 0.0: n.fixed_h = st.height
   if st.flex > 0.0: n.flex = st.flex
   g_nodes[id] = n
@@ -372,6 +446,7 @@ public row(parent: int, padding: double = 0.0, gap: double = 12.0, flex: double 
     n.padding = padding
     n.gap = gap
     n.flex = flex
+    n.cross_align = CROSS_CENTER
     g_nodes[id] = n
   return id
 
@@ -414,6 +489,7 @@ public text(parent: int, label: String, font_size: double = 16.0, muted: bool = 
     n.text_off = arena_push(label)
     n.text_len = label.byteLength
     n.font_size = font_size
+    n.font_weight = if font_size >= 20.0: paint.WEIGHT_BOLD else: paint.WEIGHT_MEDIUM
     n.variant = if muted: 1 else: 0
     n.color = color
     g_nodes[id] = n
@@ -428,6 +504,7 @@ public button(parent: int, label: String, action_id: int, variant: int = BTN_PRI
     n.action_id = action_id
     n.variant = variant
     n.font_size = 15.0
+    n.font_weight = paint.WEIGHT_MEDIUM
     n.radius = 12.0
     n.fixed_h = 44.0
     n.flex = flex
@@ -445,9 +522,9 @@ public nav_item(parent: int, icon: String, label: String, action_id: int, select
     n.action_id = action_id
     n.checked = selected
     n.font_size = 12.0
-    n.radius = 14.0
-    n.fixed_h = 54.0
+    n.fixed_h = 56.0
     n.flex = 1.0
+    n.radius = 16.0
     g_nodes[id] = n
   return id
 
@@ -459,7 +536,8 @@ public chip(parent: int, label: String, action_id: int, selected: bool) -> int:
     n.text_len = label.byteLength
     n.action_id = action_id
     n.checked = selected
-    n.font_size = 14.0
+    n.font_size = 13.5
+    n.font_weight = paint.WEIGHT_MEDIUM
     n.radius = 999.0
     n.fixed_h = 36.0
     g_nodes[id] = n
@@ -473,8 +551,8 @@ public checkbox_row(parent: int, label: String, action_id: int, checked: bool) -
     n.text_len = label.byteLength
     n.action_id = action_id
     n.checked = checked
-    n.font_size = 15.0
-    n.radius = 12.0
+    n.font_size = 14.5
+    n.radius = 14.0
     n.fixed_h = 48.0
     g_nodes[id] = n
   return id
@@ -485,7 +563,8 @@ public badge(parent: int, label: String, bg: u32, fg: u32) -> int:
     var n = g_nodes[id]
     n.text_off = arena_push(label)
     n.text_len = label.byteLength
-    n.font_size = 13.0
+    n.font_size = 12.5
+    n.font_weight = paint.WEIGHT_MEDIUM
     n.color = bg
     n.color2 = fg
     n.radius = 999.0
@@ -501,8 +580,8 @@ public toggle_switch(parent: int, label: String, action_id: int, checked: bool) 
     n.text_len = label.byteLength
     n.action_id = action_id
     n.checked = checked
-    n.font_size = 15.0
-    n.fixed_h = 40.0
+    n.font_size = 14.5
+    n.fixed_h = 44.0
     g_nodes[id] = n
   return id
 
@@ -513,7 +592,7 @@ public progress_bar(parent: int, ratio: double, color: u32 = 0 to u32, slot: int
     n.value_f = core.clamp_f64(ratio, 0.0, 1.0)
     n.color = color
     n.action_id = slot
-    n.fixed_h = 11.0
+    n.fixed_h = 10.0
     g_nodes[id] = n
   return id
 
@@ -536,14 +615,24 @@ public spacer(parent: int, size: double = 8.0, flex: double = 0.0) -> int:
   return id
 
 # =========================================================================
-# Modern Zero-Boilerplate Scoped Stack API + Full Per-Widget Customization!
+# Modern Scoped Declarative Widget Kit (Buraq v0.5 — Zero Boilerplate!)
 # =========================================================================
 public s_begin_screen(rtl: bool = true, dark: bool = true, padding: double = 14.0, gap: double = 12.0) -> void:
   tree_begin(rtl, dark, false)
   id = safe_col(-1, padding: padding, gap: gap)
   push_parent(id)
 
-public s_begin_sheet(rtl: bool = true, dark: bool = true, max_w: double = 580.0, padding: double = 18.0, gap: double = 11.0, radius: double = 22.0, style: BoxStyle = BoxStyle()) -> bool:
+public s_begin_scaffold(rtl: bool = true, dark: bool = true, padding: double = 14.0, gap: double = 12.0) -> void:
+  tree_begin(rtl, dark, false)
+  st = alloc_node(NK_STACK, -1)
+  push_parent(st)
+  sf = safe_col(st, padding: padding, gap: gap)
+  push_parent(sf)
+
+public s_end_scaffold_body() -> void:
+  end_scope()
+
+public s_begin_sheet(rtl: bool = true, dark: bool = true, max_w: double = 580.0, padding: double = 18.0, gap: double = 11.0, radius: double = 24.0, style: BoxStyle = BoxStyle()) -> bool:
   tree_begin(rtl, dark, true)
   act = next_auto_id()
   id = overlay_sheet(-1, max_w: max_w, padding: padding, gap: gap, radius: radius, dismiss_action: act)
@@ -551,67 +640,281 @@ public s_begin_sheet(rtl: bool = true, dark: bool = true, max_w: double = 580.0,
   push_parent(id)
   return was_auto_clicked(act)
 
-public s_begin_col(padding: double = 0.0, gap: double = 12.0, flex: double = 0.0) -> void:
-  push_parent(col(cur_parent(), padding: padding, gap: gap, flex: flex))
+public s_begin_dialog(max_w: double = 420.0, padding: double = 22.0, gap: double = 12.0, radius: double = 24.0, style: BoxStyle = BoxStyle()) -> bool:
+  act = next_auto_id()
+  id = alloc_node(NK_DIALOG, cur_parent())
+  if id >= 0:
+    var n = g_nodes[id]
+    n.fixed_w = max_w
+    n.padding = padding
+    n.gap = gap
+    n.radius = radius
+    n.action_id = act
+    n.stack_pos = POS_FILL
+    g_nodes[id] = n
+  apply_style(id, style)
+  push_parent(id)
+  return was_auto_clicked(act)
 
-public s_begin_row(padding: double = 0.0, gap: double = 10.0, flex: double = 0.0) -> void:
-  push_parent(row(cur_parent(), padding: padding, gap: gap, flex: flex))
+public s_begin_stack(flex: double = 0.0) -> void:
+  id = alloc_node(NK_STACK, cur_parent())
+  if id >= 0:
+    var n = g_nodes[id]
+    n.flex = flex
+    g_nodes[id] = n
+  push_parent(id)
 
-public s_begin_wrap(gap: double = 8.0, run_gap: double = 8.0) -> void:
-  push_parent(wrap(cur_parent(), gap: gap, run_gap: run_gap))
+public s_begin_col(padding: double = 0.0, gap: double = 12.0, flex: double = 0.0, main_align: int = MAIN_START, cross_align: int = CROSS_STRETCH) -> void:
+  id = col(cur_parent(), padding: padding, gap: gap, flex: flex)
+  if id >= 0:
+    var n = g_nodes[id]
+    n.main_align = main_align
+    n.cross_align = cross_align
+    g_nodes[id] = n
+  push_parent(id)
+
+public s_begin_row(padding: double = 0.0, gap: double = 10.0, flex: double = 0.0, main_align: int = MAIN_START, cross_align: int = CROSS_CENTER) -> void:
+  id = row(cur_parent(), padding: padding, gap: gap, flex: flex)
+  if id >= 0:
+    var n = g_nodes[id]
+    n.main_align = main_align
+    n.cross_align = cross_align
+    g_nodes[id] = n
+  push_parent(id)
+
+public s_begin_wrap(gap: double = 8.0, run_gap: double = 8.0, alignment: int = MAIN_START) -> void:
+  id = wrap(cur_parent(), gap: gap, run_gap: run_gap)
+  if id >= 0:
+    var n = g_nodes[id]
+    n.main_align = alignment
+    g_nodes[id] = n
+  push_parent(id)
+
+public s_begin_grid(columns: int = 2, spacing: double = 12.0, run_spacing: double = 12.0) -> void:
+  id = alloc_node(NK_GRID, cur_parent())
+  if id >= 0:
+    var n = g_nodes[id]
+    n.variant = if columns < 1: 1 else: columns
+    n.gap = spacing
+    n.padding = run_spacing
+    g_nodes[id] = n
+  push_parent(id)
 
 public s_begin_scroll(padding: double = 2.0, gap: double = 14.0, flex: double = 1.0, slot: int = 0) -> void:
   push_parent(scroll_col(cur_parent(), padding: padding, gap: gap, flex: flex, slot: slot))
 
-public s_begin_card(padding: double = 16.0, gap: double = 11.0, radius: double = 18.0, flex: double = 0.0, style: BoxStyle = BoxStyle()) -> void:
+public s_begin_card(padding: double = 16.0, gap: double = 11.0, radius: double = 20.0, flex: double = 0.0, style: BoxStyle = BoxStyle()) -> void:
   id = card(cur_parent(), padding: padding, gap: gap, radius: radius, flex: flex)
   apply_style(id, style)
   push_parent(id)
 
-public s_label(label: String, size: double = 16.0, muted: bool = false, color: u32 = 0 to u32) -> void:
-  text(cur_parent(), label, font_size: size, muted: muted, color: color)
+public s_begin_container(padding: double = 14.0, gap: double = 10.0, radius: double = 16.0, flex: double = 0.0, style: BoxStyle = BoxStyle()) -> void:
+  id = card(cur_parent(), padding: padding, gap: gap, radius: radius, flex: flex)
+  if id >= 0:
+    var n = g_nodes[id]
+    n.shadow_blur = 0.0
+    g_nodes[id] = n
+  apply_style(id, style)
+  push_parent(id)
 
-public s_badge(label: String, bg: u32 = 0 to u32, fg: u32 = 0 to u32, radius: double = 999.0) -> void:
+public s_label(label: String, size: double = 15.5, muted: bool = false, color: u32 = 0 to u32, weight: int = 0, max_lines: int = 0, align: int = 0, line_height: double = 1.42) -> void:
+  id = text(cur_parent(), label, font_size: size, muted: muted, color: color)
+  if id >= 0:
+    var n = g_nodes[id]
+    if weight > 0: n.font_weight = weight
+    n.max_lines = max_lines
+    n.text_align = align
+    n.line_height = line_height
+    g_nodes[id] = n
+
+public s_icon(icon_cp: int, size: double = 22.0, color: u32 = 0 to u32, weight: int = 500) -> void:
+  id = alloc_node(NK_ICON, cur_parent())
+  if id >= 0:
+    var n = g_nodes[id]
+    n.icon_cp = icon_cp
+    n.font_size = size
+    n.fixed_w = size
+    n.fixed_h = size
+    n.color = color
+    n.font_weight = weight
+    g_nodes[id] = n
+
+public s_avatar(label: String, icon_cp: int = 0, size: double = 42.0, bg: u32 = 0 to u32, fg: u32 = 0 to u32, online: bool = false) -> void:
+  id = alloc_node(NK_AVATAR, cur_parent())
+  if id >= 0:
+    var n = g_nodes[id]
+    n.text_off = arena_push(label)
+    n.text_len = label.byteLength
+    n.icon_cp = icon_cp
+    n.fixed_w = size
+    n.fixed_h = size
+    n.color = bg
+    n.fg_color = fg
+    n.checked = online
+    g_nodes[id] = n
+
+public s_badge(label: String, bg: u32 = 0 to u32, fg: u32 = 0 to u32, radius: double = 999.0, icon_cp: int = 0) -> void:
   th = current_theme()
   b_bg = if bg != (0 to u32): bg else: core.color_lerp(core.rgba(14, 138, 168, 28), core.rgba(34, 184, 207, 40), tree_theme_t())
   b_fg = if fg != (0 to u32): fg else: (if th.dark: th.accent_hi else: th.accent)
   id = badge(cur_parent(), label, b_bg, b_fg)
-  if id >= 0 and radius >= 0.0:
+  if id >= 0:
     var n = g_nodes[id]
-    n.radius = radius
+    if radius >= 0.0: n.radius = radius
+    n.icon_cp = icon_cp
     g_nodes[id] = n
 
-public s_button(label: String, variant: int = BTN_PRIMARY, flex: double = 0.0, style: BoxStyle = BoxStyle()) -> bool:
+public s_button(label: String, variant: int = BTN_PRIMARY, flex: double = 0.0, icon_cp: int = 0, style: BoxStyle = BoxStyle()) -> bool:
   act = next_auto_id()
   id = button(cur_parent(), label, act, variant: variant, flex: flex)
+  if id >= 0 and icon_cp > 0:
+    var n = g_nodes[id]
+    n.icon_cp = icon_cp
+    g_nodes[id] = n
   apply_style(id, style)
   return was_auto_clicked(act)
 
-public s_chip(label: String, selected: bool, style: BoxStyle = BoxStyle()) -> bool:
+public s_icon_button(icon_cp: int, size: double = 42.0, variant: int = BTN_SECONDARY, style: BoxStyle = BoxStyle()) -> bool:
+  act = next_auto_id()
+  id = alloc_node(NK_ICON_BTN, cur_parent())
+  if id >= 0:
+    var n = g_nodes[id]
+    n.icon_cp = icon_cp
+    n.action_id = act
+    n.variant = variant
+    n.fixed_w = size
+    n.fixed_h = size
+    n.radius = size * 0.5
+    g_nodes[id] = n
+  apply_style(id, style)
+  return was_auto_clicked(act)
+
+public s_fab(icon_cp: int, label: String = "", style: BoxStyle = BoxStyle()) -> bool:
+  act = next_auto_id()
+  id = alloc_node(NK_ICON_BTN, cur_parent())
+  if id >= 0:
+    var n = g_nodes[id]
+    n.icon_cp = icon_cp
+    n.text_off = arena_push(label)
+    n.text_len = label.byteLength
+    n.action_id = act
+    n.variant = BTN_FILLED
+    n.fixed_w = 56.0
+    n.fixed_h = 56.0
+    n.radius = 18.0
+    n.shadow_blur = 18.0
+    n.stack_pos = POS_BOTTOM_END
+    g_nodes[id] = n
+  apply_style(id, style)
+  return was_auto_clicked(act)
+
+public s_chip(label: String, selected: bool, icon_cp: int = 0, style: BoxStyle = BoxStyle()) -> bool:
   act = next_auto_id()
   id = chip(cur_parent(), label, act, selected)
+  if id >= 0 and icon_cp > 0:
+    var n = g_nodes[id]
+    n.icon_cp = icon_cp
+    g_nodes[id] = n
   apply_style(id, style)
   return was_auto_clicked(act)
 
-public s_checkbox(label: String, checked: bool, style: BoxStyle = BoxStyle()) -> bool:
+public s_list_tile(title: String, subtitle: String = "", icon_cp: int = 0, trailing: String = "", style: BoxStyle = BoxStyle()) -> bool:
+  act = next_auto_id()
+  id = alloc_node(NK_LIST_TILE, cur_parent())
+  if id >= 0:
+    var n = g_nodes[id]
+    n.text_off = arena_push(title)
+    n.text_len = title.byteLength
+    n.text2_off = arena_push(subtitle)
+    n.text2_len = subtitle.byteLength
+    n.icon_cp = icon_cp
+    n.action_id = act
+    n.font_size = 15.0
+    n.radius = 14.0
+    n.fixed_h = if subtitle.byteLength > 0: 62.0 else: 50.0
+    if trailing.byteLength > 0:
+      n.variant = 1
+      # Pack trailing flag; trailing icon/chevron drawn automatically
+    g_nodes[id] = n
+  apply_style(id, style)
+  return was_auto_clicked(act)
+
+public s_checkbox(label: String, checked: bool, subtitle: String = "", style: BoxStyle = BoxStyle()) -> bool:
   act = next_auto_id()
   id = checkbox_row(cur_parent(), label, act, checked)
+  if id >= 0 and subtitle.byteLength > 0:
+    var n = g_nodes[id]
+    n.text2_off = arena_push(subtitle)
+    n.text2_len = subtitle.byteLength
+    g_nodes[id] = n
   apply_style(id, style)
   return was_auto_clicked(act)
 
-public s_switch(label: String, checked: bool, style: BoxStyle = BoxStyle()) -> bool:
+public s_switch(label: String, checked: bool, subtitle: String = "", style: BoxStyle = BoxStyle()) -> bool:
   act = next_auto_id()
   id = toggle_switch(cur_parent(), label, act, checked)
+  if id >= 0 and subtitle.byteLength > 0:
+    var n = g_nodes[id]
+    n.text2_off = arena_push(subtitle)
+    n.text2_len = subtitle.byteLength
+    g_nodes[id] = n
   apply_style(id, style)
   return was_auto_clicked(act)
 
-public s_nav_tab(icon: String, label: String, selected: bool, style: BoxStyle = BoxStyle()) -> bool:
+public s_radio(label: String, selected: bool, style: BoxStyle = BoxStyle()) -> bool:
+  act = next_auto_id()
+  id = alloc_node(NK_RADIO, cur_parent())
+  if id >= 0:
+    var n = g_nodes[id]
+    n.text_off = arena_push(label)
+    n.text_len = label.byteLength
+    n.action_id = act
+    n.checked = selected
+    n.font_size = 14.5
+    n.radius = 14.0
+    n.fixed_h = 46.0
+    g_nodes[id] = n
+  apply_style(id, style)
+  return was_auto_clicked(act)
+
+public s_slider(label: String, val: double, min_v: double = 0.0, max_v: double = 100.0, slot: int = 0, color: u32 = 0 to u32) -> double:
+  act = next_auto_id()
+  s_idx = slot % 16
+  var cur_v = core.clamp_f64(val, min_v, max_v)
+  if g_slider_dirty[s_idx]:
+    cur_v = core.clamp_f64(g_slider_vals[s_idx], min_v, max_v)
+    g_slider_dirty[s_idx] = false
+  else:
+    g_slider_vals[s_idx] = cur_v
+
+  id = alloc_node(NK_SLIDER, cur_parent())
+  if id >= 0:
+    var n = g_nodes[id]
+    n.text_off = arena_push(label)
+    n.text_len = label.byteLength
+    n.action_id = act
+    n.variant = s_idx
+    n.value_f = cur_v
+    n.min_f = min_v
+    n.max_f = max_v
+    n.color = color
+    n.font_size = 14.0
+    n.fixed_h = if label.byteLength > 0: 54.0 else: 34.0
+    g_nodes[id] = n
+  return cur_v
+
+public s_nav_tab(icon: String, label: String, selected: bool, icon_cp: int = 0, badge_dot: bool = false, style: BoxStyle = BoxStyle()) -> bool:
   act = next_auto_id()
   id = nav_item(cur_parent(), icon, label, act, selected)
+  if id >= 0:
+    var n = g_nodes[id]
+    n.icon_cp = icon_cp
+    n.variant = if badge_dot: 1 else: 0
+    g_nodes[id] = n
   apply_style(id, style)
   return was_auto_clicked(act)
 
-public s_progress(ratio: double, color: u32 = 0 to u32, color2: u32 = 0 to u32, height: double = 11.0, slot: int = 0) -> void:
+public s_progress(ratio: double, color: u32 = 0 to u32, color2: u32 = 0 to u32, height: double = 10.0, slot: int = 0) -> void:
   id = progress_bar(cur_parent(), ratio, color: color, slot: slot)
   if id >= 0:
     var n = g_nodes[id]
@@ -619,11 +922,47 @@ public s_progress(ratio: double, color: u32 = 0 to u32, color2: u32 = 0 to u32, 
     if height > 0.0: n.fixed_h = height
     g_nodes[id] = n
 
-public s_divider(color: u32 = 0 to u32) -> void:
-  id = divider(cur_parent())
-  if id >= 0 and color != (0 to u32):
+public s_circular_progress(ratio: double, size: double = 58.0, stroke: double = 6.0, color: u32 = 0 to u32, track_color: u32 = 0 to u32, label: String = "", slot: int = 0) -> void:
+  id = alloc_node(NK_CIRCULAR, cur_parent())
+  if id >= 0:
     var n = g_nodes[id]
+    n.value_f = ratio
+    n.fixed_w = size
+    n.fixed_h = size
+    n.border_w = stroke
     n.color = color
+    n.color2 = track_color
+    n.action_id = slot
+    if label.byteLength > 0:
+      n.text_off = arena_push(label)
+      n.text_len = label.byteLength
+    g_nodes[id] = n
+
+public s_snackbar(message: String, action_label: String = "", icon_cp: int = 0, style: BoxStyle = BoxStyle()) -> bool:
+  act = next_auto_id()
+  id = alloc_node(NK_SNACKBAR, cur_parent())
+  if id >= 0:
+    var n = g_nodes[id]
+    n.text_off = arena_push(message)
+    n.text_len = message.byteLength
+    n.text2_off = arena_push(action_label)
+    n.text2_len = action_label.byteLength
+    n.icon_cp = icon_cp
+    n.action_id = act
+    n.font_size = 14.0
+    n.radius = 16.0
+    n.fixed_h = 52.0
+    n.stack_pos = POS_BOTTOM_CENTER
+    g_nodes[id] = n
+  apply_style(id, style)
+  return was_auto_clicked(act)
+
+public s_divider(color: u32 = 0 to u32, thickness: double = 1.0) -> void:
+  id = divider(cur_parent())
+  if id >= 0:
+    var n = g_nodes[id]
+    if color != (0 to u32): n.color = color
+    if thickness > 0.0: n.fixed_h = thickness
     g_nodes[id] = n
 
 public s_spacer(size: double = 8.0, flex: double = 0.0) -> void:
@@ -633,7 +972,7 @@ public s_expand() -> void:
   spacer(cur_parent(), size: 4.0, flex: 1.0)
 
 # =========================================================================
-# Pass 1: Measure (Bottom-Up Intrinsic Sizing in Logical dp)
+# Pass 1: Measure (True Multi-Line Word Wrapping + Intrinsic Sizing in dp)
 # =========================================================================
 node_text_ptr(n: Node) -> Ptr<u8>:
   unsafe:
@@ -651,13 +990,27 @@ measure_node(id: int, avail_w: double) -> void:
 
   if n.kind == NK_TEXT:
     tp = node_text_ptr(n)
-    n.meas_w = paint.measure_text_ptr(tp, n.text_len, n.font_size, core.DIR_AUTO)
-    n.meas_h = n.font_size * 1.42
+    pm = paint.measure_paragraph_ptr(tp, n.text_len, n.font_size, avail_w, n.max_lines, n.line_height, dir)
+    n.meas_w = if pm.width < avail_w: pm.width else: avail_w
+    n.meas_h = pm.height
+  else if n.kind == NK_ICON or n.kind == NK_AVATAR or n.kind == NK_CIRCULAR:
+    n.meas_w = n.fixed_w
+    n.meas_h = n.fixed_h
+  else if n.kind == NK_ICON_BTN:
+    if n.text_len > 0:
+      tp = node_text_ptr(n)
+      tw = paint.measure_text_ptr(tp, n.text_len, 15.0, dir)
+      n.meas_w = tw + 56.0
+    else:
+      n.meas_w = n.fixed_w
+    n.meas_h = n.fixed_h
   else if n.kind == NK_BUTTON:
     tp = node_text_ptr(n)
     tw = paint.measure_text_ptr(tp, n.text_len, n.font_size, dir)
-    n.meas_w = tw + 26.0
-    if n.meas_w < 64.0: n.meas_w = 64.0
+    ic_w = if n.icon_cp > 0: 24.0 else: 0.0
+    n.meas_w = tw + 28.0 + ic_w
+    if n.fixed_w > 0.0: n.meas_w = n.fixed_w
+    else if n.meas_w < 58.0: n.meas_w = 58.0
     n.meas_h = n.fixed_h
   else if n.kind == NK_NAV_ITEM:
     n.meas_w = 64.0
@@ -665,26 +1018,62 @@ measure_node(id: int, avail_w: double) -> void:
   else if n.kind == NK_CHIP:
     tp = node_text_ptr(n)
     tw = paint.measure_text_ptr(tp, n.text_len, n.font_size, dir)
-    n.meas_w = tw + 24.0
-    if n.meas_w < 60.0: n.meas_w = 60.0
-    n.meas_h = n.fixed_h
-  else if n.kind == NK_CHECKBOX:
-    n.meas_w = avail_w
+    ic_w = if n.icon_cp > 0 or n.checked: 20.0 else: 0.0
+    n.meas_w = tw + 26.0 + ic_w
+    if n.meas_w < 56.0: n.meas_w = 56.0
     n.meas_h = n.fixed_h
   else if n.kind == NK_BADGE:
     tp = node_text_ptr(n)
-    tw = paint.measure_text_ptr(tp, n.text_len, n.font_size, core.DIR_AUTO)
-    n.meas_w = tw + 20.0
+    tw = paint.measure_text_ptr(tp, n.text_len, n.font_size, dir)
+    ic_w = if n.icon_cp > 0: 18.0 else: 0.0
+    n.meas_w = tw + 22.0 + ic_w
     n.meas_h = n.fixed_h
+  else if n.kind == NK_CHECKBOX or n.kind == NK_RADIO:
+    tp = node_text_ptr(n)
+    text_avail = avail_w - 64.0
+    pm = paint.measure_paragraph_ptr(tp, n.text_len, n.font_size, if text_avail > 60.0: text_avail else: 60.0, 2, 1.32, dir)
+    var th_sum = pm.height
+    if n.text2_len > 0:
+      tp2 = node_text2_ptr(n)
+      pm2 = paint.measure_paragraph_ptr(tp2, n.text2_len, 12.5, if text_avail > 60.0: text_avail else: 60.0, 2, 1.30, dir)
+      th_sum = th_sum + pm2.height + 2.0
+    var row_h = th_sum + 22.0
+    if row_h < n.fixed_h: row_h = n.fixed_h
+    n.meas_w = avail_w
+    n.meas_h = row_h
   else if n.kind == NK_SWITCH:
+    tp = node_text_ptr(n)
+    text_avail = avail_w - 72.0
+    pm = paint.measure_paragraph_ptr(tp, n.text_len, n.font_size, if text_avail > 60.0: text_avail else: 60.0, 2, 1.32, dir)
+    var th_sum = pm.height
+    if n.text2_len > 0:
+      tp2 = node_text2_ptr(n)
+      pm2 = paint.measure_paragraph_ptr(tp2, n.text2_len, 12.5, if text_avail > 60.0: text_avail else: 60.0, 2, 1.30, dir)
+      th_sum = th_sum + pm2.height + 2.0
+    var row_h = th_sum + 18.0
+    if row_h < n.fixed_h: row_h = n.fixed_h
+    n.meas_w = avail_w
+    n.meas_h = row_h
+  else if n.kind == NK_LIST_TILE:
+    tp = node_text_ptr(n)
+    text_avail = avail_w - (if n.icon_cp > 0: 76.0 else: 36.0)
+    pm = paint.measure_paragraph_ptr(tp, n.text_len, n.font_size, if text_avail > 60.0: text_avail else: 60.0, 2, 1.32, dir)
+    var th_sum = pm.height
+    if n.text2_len > 0:
+      tp2 = node_text2_ptr(n)
+      pm2 = paint.measure_paragraph_ptr(tp2, n.text2_len, 12.5, if text_avail > 60.0: text_avail else: 60.0, 2, 1.30, dir)
+      th_sum = th_sum + pm2.height + 3.0
+    var row_h = th_sum + 22.0
+    if row_h < n.fixed_h: row_h = n.fixed_h
+    n.meas_w = avail_w
+    n.meas_h = row_h
+  else if n.kind == NK_SLIDER or n.kind == NK_PROGRESS or n.kind == NK_DIVIDER:
     n.meas_w = avail_w
     n.meas_h = n.fixed_h
-  else if n.kind == NK_PROGRESS:
-    n.meas_w = avail_w
+  else if n.kind == NK_SNACKBAR:
+    lim = avail_w - 28.0
+    n.meas_w = if lim < 460.0: lim else: 460.0
     n.meas_h = n.fixed_h
-  else if n.kind == NK_DIVIDER:
-    n.meas_w = avail_w
-    n.meas_h = 1.0
   else if n.kind == NK_SPACER:
     n.meas_w = n.fixed_w
     n.meas_h = n.fixed_h
@@ -696,7 +1085,7 @@ measure_node(id: int, avail_w: double) -> void:
     while ch >= 0:
       measure_node(ch, avail_w)
       cn = g_nodes[ch]
-      if run_x > 0.0 and (run_x + cn.meas_w) > avail_w:
+      if run_x > 0.0 and (run_x + cn.meas_w) > avail_w + 0.5:
         total_h = total_h + run_h + n.padding
         run_x = 0.0
         run_h = 0.0
@@ -706,12 +1095,48 @@ measure_node(id: int, avail_w: double) -> void:
     total_h = total_h + run_h
     n.meas_w = avail_w
     n.meas_h = total_h
-  else if n.kind == NK_COLUMN or n.kind == NK_CARD or n.kind == NK_SHEET or n.kind == NK_SCROLL or n.kind == NK_SAFE:
+  else if n.kind == NK_GRID:
+    cols = if n.variant < 1: 1 else: n.variant
+    cell_w = (avail_w - ((cols - 1) to double) * n.gap) / (cols to double)
+    var total_h = 0.0
+    var cur_row_h = 0.0
+    var col_i = 0
+    var rows = 0
+    var ch = n.first_child
+    while ch >= 0:
+      measure_node(ch, if cell_w > 40.0: cell_w else: 40.0)
+      cn = g_nodes[ch]
+      if cn.meas_h > cur_row_h: cur_row_h = cn.meas_h
+      col_i = col_i + 1
+      ch = cn.next_sibling
+      if col_i == cols or ch < 0:
+        if rows > 0: total_h = total_h + n.padding
+        total_h = total_h + cur_row_h
+        cur_row_h = 0.0
+        col_i = 0
+        rows = rows + 1
+    n.meas_w = avail_w
+    n.meas_h = total_h
+  else if n.kind == NK_STACK:
+    var max_w = 0.0
+    var max_h = 0.0
+    var ch = n.first_child
+    while ch >= 0:
+      measure_node(ch, avail_w)
+      cn = g_nodes[ch]
+      if cn.meas_w > max_w: max_w = cn.meas_w
+      if cn.meas_h > max_h: max_h = cn.meas_h
+      ch = cn.next_sibling
+    n.meas_w = avail_w
+    n.meas_h = max_h
+  else if n.kind == NK_COLUMN or n.kind == NK_CARD or n.kind == NK_SHEET or n.kind == NK_DIALOG or n.kind == NK_SCROLL or n.kind == NK_SAFE:
     var box_w = avail_w
-    if n.kind == NK_SHEET:
+    if n.kind == NK_SHEET or n.kind == NK_DIALOG:
       lim = avail_w - 24.0
       box_w = if n.fixed_w < lim: n.fixed_w else: lim
       if box_w < 260.0: box_w = 260.0
+    else if n.fixed_w > 0.0:
+      box_w = n.fixed_w
     var inner_w = box_w - n.padding * 2.0
     if inner_w < 20.0: inner_w = 20.0
     var top_pad = n.padding
@@ -732,7 +1157,9 @@ measure_node(id: int, avail_w: double) -> void:
       ch = cn.next_sibling
     if count > 1:
       total_h = total_h + ((count - 1) to double) * n.gap
-    n.meas_w = if n.kind == NK_SHEET or n.kind == NK_SCROLL or n.kind == NK_SAFE: box_w else: (max_w + n.padding * 2.0)
+    if n.fixed_h > 0.0 and n.fixed_h > total_h:
+      total_h = n.fixed_h
+    n.meas_w = if n.kind == NK_SHEET or n.kind == NK_DIALOG or n.kind == NK_SCROLL or n.kind == NK_SAFE or n.fixed_w > 0.0: box_w else: (max_w + n.padding * 2.0)
     n.meas_h = total_h
   else if n.kind == NK_ROW:
     inner_w = avail_w - n.padding * 2.0
@@ -755,23 +1182,25 @@ measure_node(id: int, avail_w: double) -> void:
   g_nodes[id] = n
 
 # =========================================================================
-# Pass 2: Layout + Inertial Momentum & Rubber-Band Elastic ScrollView
+# Pass 2: Layout + Inertial Elastic ScrollView + Stack / Grid / Alignment
 # =========================================================================
 layout_node(id: int, x: double, y: double, w: double, h: double, inp: core.InputState, dt: double) -> void:
   if id < 0 or id >= g_node_count:
     return
   var n = g_nodes[id]
 
-  if n.kind == NK_SHEET:
+  if n.kind == NK_SHEET or n.kind == NK_DIALOG:
     var sw = n.meas_w
     if sw > w - 20.0: sw = w - 20.0
     var sh = n.meas_h
     max_sh = h - core.safe_top() - core.safe_bottom() - 28.0
     if sh > max_sh: sh = max_sh
-    slide_t = core.clamp_f64(g_overlay_spring.pos, 0.0, 1.0)
-    slide_off = (1.0 - slide_t) * 64.0
     sx = x + (w - sw) * 0.5
-    sy = y + h - sh - core.safe_bottom() - 16.0 + slide_off
+    var sy = y + (h - sh) * 0.5
+    if n.kind == NK_SHEET:
+      slide_t = core.clamp_f64(g_overlay_spring.pos, 0.0, 1.0)
+      slide_off = (1.0 - slide_t) * 64.0
+      sy = y + h - sh - core.safe_bottom() - 16.0 + slide_off
     n.x = sx
     n.y = sy
     n.w = sw
@@ -795,7 +1224,63 @@ layout_node(id: int, x: double, y: double, w: double, h: double, inp: core.Input
   n.h = h
   g_nodes[id] = n
 
-  if n.kind == NK_SCROLL:
+  if n.kind == NK_STACK:
+    var ch = n.first_child
+    while ch >= 0:
+      cn = g_nodes[ch]
+      if cn.stack_pos == POS_BOTTOM_END:
+        cw = cn.meas_w
+        ch_h = cn.meas_h
+        # Respect RTL: END is left in RTL, right in LTR!
+        cx = if g_rtl: (x + 18.0) else: (x + w - cw - 18.0)
+        cy = y + h - ch_h - core.safe_bottom() - 82.0
+        layout_node(ch, cx, cy, cw, ch_h, inp, dt)
+      else if cn.stack_pos == POS_BOTTOM_START:
+        cw = cn.meas_w
+        ch_h = cn.meas_h
+        cx = if g_rtl: (x + w - cw - 18.0) else: (x + 18.0)
+        cy = y + h - ch_h - core.safe_bottom() - 82.0
+        layout_node(ch, cx, cy, cw, ch_h, inp, dt)
+      else if cn.stack_pos == POS_BOTTOM_CENTER:
+        cw = cn.meas_w
+        ch_h = cn.meas_h
+        cx = x + (w - cw) * 0.5
+        cy = y + h - ch_h - core.safe_bottom() - 82.0
+        layout_node(ch, cx, cy, cw, ch_h, inp, dt)
+      else if cn.stack_pos == POS_CENTER:
+        cw = cn.meas_w
+        ch_h = cn.meas_h
+        layout_node(ch, x + (w - cw) * 0.5, y + (h - ch_h) * 0.5, cw, ch_h, inp, dt)
+      else:
+        layout_node(ch, x, y, w, h, inp, dt)
+      ch = cn.next_sibling
+
+  else if n.kind == NK_GRID:
+    cols = if n.variant < 1: 1 else: n.variant
+    cell_w = (w - ((cols - 1) to double) * n.gap) / (cols to double)
+    var cur_y = y
+    var row_start = n.first_child
+    while row_start >= 0:
+      var row_h = 0.0
+      var p = row_start
+      var cnt = 0
+      while p >= 0 and cnt < cols:
+        pn = g_nodes[p]
+        if pn.meas_h > row_h: row_h = pn.meas_h
+        cnt = cnt + 1
+        p = pn.next_sibling
+      var ch = row_start
+      var ci = 0
+      while ch >= 0 and ci < cols:
+        col_slot = if g_rtl: (cols - 1 - ci) else: ci
+        cx = x + (col_slot to double) * (cell_w + n.gap)
+        layout_node(ch, cx, cur_y, cell_w, row_h, inp, dt)
+        ci = ci + 1
+        ch = g_nodes[ch].next_sibling
+      cur_y = cur_y + row_h + n.padding
+      row_start = ch
+
+  else if n.kind == NK_SCROLL:
     slot = n.variant % 8
     inner_x = x + n.padding
     inner_w = w - n.padding * 2.0
@@ -808,38 +1293,34 @@ layout_node(id: int, x: double, y: double, w: double, h: double, inp: core.Input
     in_box = inp.mx >= x and inp.mx <= (x + w) and inp.my >= y and inp.my <= (y + h)
     safe_dt = if dt < 0.004: 0.004 else: (if dt > 0.05: 0.05 else: dt)
 
-    if in_box and inp.scroll_y != 0.0:
-      vel = vel - inp.scroll_y * 380.0
-
-    if in_box and inp.down:
-      if inp.drag_dy != 0.0:
-        # Soft rubber-band resistance when overscrolling past bounds
-        over = (sy_off < 0.0) or (sy_off > max_scroll)
-        resist = if over: 0.35 else: 1.0
-        sy_off = sy_off - inp.drag_dy * resist
-        inst_v = (-inp.drag_dy) / safe_dt
-        vel = core.lerp_f64(vel, inst_v, 0.45)
+    if dt > 0.0 and g_active_slider == 0:
+      if in_box and inp.scroll_y != 0.0:
+        vel = vel - inp.scroll_y * 380.0
+      if in_box and inp.down:
+        if inp.drag_dy != 0.0:
+          over = (sy_off < 0.0) or (sy_off > max_scroll)
+          resist = if over: 0.35 else: 1.0
+          sy_off = sy_off - inp.drag_dy * resist
+          inst_v = (-inp.drag_dy) / safe_dt
+          vel = core.lerp_f64(vel, inst_v, 0.45)
+        else:
+          vel = vel * 0.65
       else:
-        vel = vel * 0.65
-    else:
-      # Inertial coasting with smooth exponential decay
-      sy_off = sy_off + vel * safe_dt
-      damp = 1.0 - core.clamp_f64(5.4 * safe_dt, 0.0, 0.85)
-      vel = vel * damp
-      if vel > -4.0 and vel < 4.0:
-        vel = 0.0
-      # Elastic spring bounce-back when overscrolled
-      if sy_off < 0.0:
-        sy_off = sy_off + (0.0 - sy_off) * core.clamp_f64(14.0 * safe_dt, 0.0, 0.8)
-        vel = vel * 0.4
-        if sy_off > -0.5: sy_off = 0.0
-      else if sy_off > max_scroll:
-        sy_off = sy_off + (max_scroll - sy_off) * core.clamp_f64(14.0 * safe_dt, 0.0, 0.8)
-        vel = vel * 0.4
-        if sy_off < max_scroll + 0.5: sy_off = max_scroll
+        sy_off = sy_off + vel * safe_dt
+        damp = 1.0 - core.clamp_f64(5.4 * safe_dt, 0.0, 0.85)
+        vel = vel * damp
+        if vel > -4.0 and vel < 4.0: vel = 0.0
+        if sy_off < 0.0:
+          sy_off = sy_off + (0.0 - sy_off) * core.clamp_f64(14.0 * safe_dt, 0.0, 0.8)
+          vel = vel * 0.4
+          if sy_off > -0.5: sy_off = 0.0
+        else if sy_off > max_scroll:
+          sy_off = sy_off + (max_scroll - sy_off) * core.clamp_f64(14.0 * safe_dt, 0.0, 0.8)
+          vel = vel * 0.4
+          if sy_off < max_scroll + 0.5: sy_off = max_scroll
+      g_scroll_offsets[slot] = sy_off
+      g_scroll_vel[slot] = vel
 
-    g_scroll_offsets[slot] = sy_off
-    g_scroll_vel[slot] = vel
     n.value_f = sy_off
     g_nodes[id] = n
 
@@ -862,13 +1343,25 @@ layout_node(id: int, x: double, y: double, w: double, h: double, inp: core.Input
       while line_end >= 0:
         cn = g_nodes[line_end]
         next_w = if cnt == 0: cn.meas_w else: (line_w + n.gap + cn.meas_w)
-        if cnt > 0 and next_w > w:
+        if cnt > 0 and next_w > w + 0.5:
           break
         line_w = next_w
         if cn.meas_h > line_h: line_h = cn.meas_h
         cnt = cnt + 1
         line_end = cn.next_sibling
-      var cur_x = if g_rtl: (x + w) else: x
+
+      var extra_gap = n.gap
+      var start_off = 0.0
+      rem = w - line_w
+      if rem > 0.0:
+        if n.main_align == MAIN_CENTER:
+          start_off = rem * 0.5
+        else if n.main_align == MAIN_END:
+          start_off = rem
+        else if n.main_align == MAIN_SPACE_BETWEEN and cnt > 1:
+          extra_gap = n.gap + rem / ((cnt - 1) to double)
+
+      var cur_x = if g_rtl: (x + w - start_off) else: (x + start_off)
       var ch = line_start
       while ch != line_end and ch >= 0:
         cn = g_nodes[ch]
@@ -876,10 +1369,10 @@ layout_node(id: int, x: double, y: double, w: double, h: double, inp: core.Input
         if g_rtl:
           cur_x = cur_x - cn.meas_w
           layout_node(ch, cur_x, cy, cn.meas_w, cn.meas_h, inp, dt)
-          cur_x = cur_x - n.gap
+          cur_x = cur_x - extra_gap
         else:
           layout_node(ch, cur_x, cy, cn.meas_w, cn.meas_h, inp, dt)
-          cur_x = cur_x + cn.meas_w + n.gap
+          cur_x = cur_x + cn.meas_w + extra_gap
         ch = cn.next_sibling
       cur_y = cur_y + line_h + n.padding
       line_start = line_end
@@ -905,12 +1398,35 @@ layout_node(id: int, x: double, y: double, w: double, h: double, inp: core.Input
     if rem_h < 0.0: rem_h = 0.0
 
     var cur_y = y + top_pad
+    var step_gap = n.gap
+    if flex_sum <= 0.0 and rem_h > 0.0:
+      if n.main_align == MAIN_CENTER:
+        cur_y = cur_y + rem_h * 0.5
+      else if n.main_align == MAIN_END:
+        cur_y = cur_y + rem_h
+      else if n.main_align == MAIN_SPACE_BETWEEN and count > 1:
+        step_gap = n.gap + rem_h / ((count - 1) to double)
+      else if n.main_align == MAIN_SPACE_EVENLY and count > 0:
+        sp = rem_h / ((count + 1) to double)
+        cur_y = cur_y + sp
+        step_gap = n.gap + sp
+
     ch = n.first_child
     while ch >= 0:
       cn = g_nodes[ch]
       ch_h = if cn.flex > 0.0 and flex_sum > 0.0: (rem_h * cn.flex / flex_sum) else: cn.meas_h
-      layout_node(ch, inner_x, cur_y, inner_w, ch_h, inp, dt)
-      cur_y = cur_y + ch_h + n.gap
+      var ch_w = inner_w
+      var ch_x = inner_x
+      if n.cross_align != CROSS_STRETCH and cn.meas_w < inner_w:
+        ch_w = cn.meas_w
+        if n.cross_align == CROSS_CENTER:
+          ch_x = inner_x + (inner_w - ch_w) * 0.5
+        else if n.cross_align == CROSS_END:
+          ch_x = if g_rtl: inner_x else: (inner_x + inner_w - ch_w)
+        else:
+          ch_x = if g_rtl: (inner_x + inner_w - ch_w) else: inner_x
+      layout_node(ch, ch_x, cur_y, ch_w, ch_h, inp, dt)
+      cur_y = cur_y + ch_h + step_gap
       ch = cn.next_sibling
 
   else if n.kind == NK_ROW:
@@ -930,40 +1446,82 @@ layout_node(id: int, x: double, y: double, w: double, h: double, inp: core.Input
     var rem_w = inner_w - fixed_w_sum - gaps_w
     if rem_w < 0.0: rem_w = 0.0
 
-    var cur_x = if g_rtl: (x + w - n.padding) else: (x + n.padding)
+    var start_off = 0.0
+    var step_gap = n.gap
+    if flex_sum <= 0.0 and rem_w > 0.0:
+      if n.main_align == MAIN_CENTER:
+        start_off = rem_w * 0.5
+      else if n.main_align == MAIN_END:
+        start_off = rem_w
+      else if n.main_align == MAIN_SPACE_BETWEEN and count > 1:
+        step_gap = n.gap + rem_w / ((count - 1) to double)
+      else if n.main_align == MAIN_SPACE_EVENLY and count > 0:
+        sp = rem_w / ((count + 1) to double)
+        start_off = sp
+        step_gap = n.gap + sp
+
+    var cur_x = if g_rtl: (x + w - n.padding - start_off) else: (x + n.padding + start_off)
     ch = n.first_child
     while ch >= 0:
       cn = g_nodes[ch]
       ch_w = if cn.flex > 0.0 and flex_sum > 0.0: (rem_w * cn.flex / flex_sum) else: cn.meas_w
-      ch_h = if cn.kind == NK_CARD or cn.kind == NK_COLUMN or cn.kind == NK_SCROLL: inner_h else: (if cn.meas_h < inner_h: cn.meas_h else: inner_h)
-      ch_y = y + n.padding + (inner_h - ch_h) * 0.5
+      ch_h = if cn.kind == NK_CARD or cn.kind == NK_COLUMN or cn.kind == NK_SCROLL or n.cross_align == CROSS_STRETCH: inner_h else: (if cn.meas_h < inner_h: cn.meas_h else: inner_h)
+      var ch_y = y + n.padding + (inner_h - ch_h) * 0.5
+      if n.cross_align == CROSS_START: ch_y = y + n.padding
+      else if n.cross_align == CROSS_END: ch_y = y + n.padding + (inner_h - ch_h)
       if g_rtl:
         cur_x = cur_x - ch_w
         layout_node(ch, cur_x, ch_y, ch_w, ch_h, inp, dt)
-        cur_x = cur_x - n.gap
+        cur_x = cur_x - step_gap
       else:
         layout_node(ch, cur_x, ch_y, ch_w, ch_h, inp, dt)
-        cur_x = cur_x + ch_w + n.gap
+        cur_x = cur_x + ch_w + step_gap
       ch = cn.next_sibling
 
 # =========================================================================
-# Pass 3: Clipped Hit-Testing + Fully Customizable SDF Paint
+# Pass 3: Clipped Hit-Testing (Including Interactive Slider Drag!)
 # =========================================================================
 hit_test_node(id: int, inp: core.InputState, clip_x: double, clip_y: double, clip_r: double, clip_b: double) -> void:
   if id < 0 or id >= g_node_count:
     return
   n = g_nodes[id]
+
+  # Interactive continuous Slider drag tracking
+  if n.kind == NK_SLIDER and n.action_id > 0:
+    track_x = n.x + 12.0
+    track_w = n.w - 24.0
+    in_slider = inp.mx >= n.x and inp.mx <= (n.x + n.w) and inp.my >= n.y and inp.my <= (n.y + n.h) and inp.mx >= clip_x and inp.mx <= clip_r and inp.my >= clip_y and inp.my <= clip_b
+    if in_slider and inp.just_pressed:
+      g_active_slider = n.action_id
+    if g_active_slider == n.action_id and (inp.down or inp.just_released):
+      var frac = if track_w > 1.0: ((inp.mx - track_x) / track_w) else: 0.0
+      if g_rtl: frac = 1.0 - frac
+      frac = core.clamp_f64(frac, 0.0, 1.0)
+      new_val = n.min_f + frac * (n.max_f - n.min_f)
+      s_idx = n.variant % 16
+      g_slider_vals[s_idx] = new_val
+      g_slider_dirty[s_idx] = true
+      var nn = g_nodes[id]
+      nn.value_f = new_val
+      g_nodes[id] = nn
+      g_hovered_action = n.action_id
+      g_pressed_action = n.action_id
+    if not inp.down and g_active_slider == n.action_id:
+      g_active_slider = 0
+    return
+
   if inp.mx < clip_x or inp.mx > clip_r or inp.my < clip_y or inp.my > clip_b:
     return
 
-  if n.kind == NK_SHEET:
-    in_sheet = inp.mx >= n.x and inp.mx <= (n.x + n.w) and inp.my >= n.y and inp.my <= (n.y + n.h)
-    if not in_sheet:
+  if n.kind == NK_SHEET or n.kind == NK_DIALOG:
+    in_box = inp.mx >= n.x and inp.mx <= (n.x + n.w) and inp.my >= n.y and inp.my <= (n.y + n.h)
+    if not in_box:
       if inp.just_released and not inp.dragged and n.action_id > 0:
         g_clicked_action = n.action_id
       return
 
-  if n.action_id > 0 and (n.kind == NK_BUTTON or n.kind == NK_SWITCH or n.kind == NK_CHIP or n.kind == NK_CHECKBOX or n.kind == NK_NAV_ITEM):
+  is_clickable = (n.kind == NK_BUTTON or n.kind == NK_ICON_BTN or n.kind == NK_SWITCH or n.kind == NK_CHIP or n.kind == NK_CHECKBOX or n.kind == NK_RADIO or n.kind == NK_LIST_TILE or n.kind == NK_NAV_ITEM or n.kind == NK_SNACKBAR)
+  if n.action_id > 0 and is_clickable:
     if inp.mx >= n.x and inp.mx <= (n.x + n.w) and inp.my >= n.y and inp.my <= (n.y + n.h):
       g_hovered_action = n.action_id
       if inp.down: g_pressed_action = n.action_id
@@ -986,27 +1544,31 @@ hit_test_node(id: int, inp: core.InputState, clip_x: double, clip_y: double, cli
     hit_test_node(ch, inp, nx0, ny0, nx1, ny1)
     ch = g_nodes[ch].next_sibling
 
+# =========================================================================
+# Pass 4: Crisp GPU SDF Paint (All Widgets, Vector Icons & Wrapped Text)
+# =========================================================================
 paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void:
   if id < 0 or id >= g_node_count:
     return
   n = g_nodes[id]
+  dir = if g_rtl: core.DIR_RTL else: core.DIR_LTR
 
-  if n.kind == NK_SHEET:
-    fade_t = core.clamp_f64(g_overlay_spring.pos, 0.0, 1.0)
-    scrim_a = (104.0 * fade_t) to int
+  if n.kind == NK_SHEET or n.kind == NK_DIALOG:
+    fade_t = if n.kind == NK_SHEET: core.clamp_f64(g_overlay_spring.pos, 0.0, 1.0) else: 1.0
+    scrim_a = (112.0 * fade_t) to int
     paint.draw_rect(0.0, 0.0, log_w, log_h, 0.0, core.rgba(4, 8, 20, scrim_a))
-    sh_blur = if n.shadow_blur >= 0.0: n.shadow_blur else: 22.0
+    sh_blur = if n.shadow_blur >= 0.0: n.shadow_blur else: 24.0
     if sh_blur > 0.1:
-      paint.draw_shadow(n.x, n.y + 8.0, n.w, n.h, n.radius, sh_blur, core.rgba(2, 6, 18, 165))
+      paint.draw_shadow(n.x, n.y + 8.0, n.w, n.h, n.radius, sh_blur, core.rgba(2, 6, 18, 170))
     def_top = core.rgba(
       ((th.surface_hi >> (24 to u32)) & (0xFF to u32)) to int,
       ((th.surface_hi >> (16 to u32)) & (0xFF to u32)) to int,
-      ((th.surface_hi >> (8 to u32)) & (0xFF to u32)) to int, 246
+      ((th.surface_hi >> (8 to u32)) & (0xFF to u32)) to int, 248
     )
     def_bot = core.rgba(
       ((th.surface >> (24 to u32)) & (0xFF to u32)) to int,
       ((th.surface >> (16 to u32)) & (0xFF to u32)) to int,
-      ((th.surface >> (8 to u32)) & (0xFF to u32)) to int, 240
+      ((th.surface >> (8 to u32)) & (0xFF to u32)) to int, 242
     )
     top_c = if n.color != (0 to u32): n.color else: def_top
     bot_c = if n.color2 != (0 to u32): n.color2 else: (if n.color != (0 to u32): n.color else: def_bot)
@@ -1015,7 +1577,8 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
     paint.draw_gradient_rect(n.x, n.y, n.w, n.h, n.radius, top_c, bot_c, 0.0)
     if b_w > 0.05:
       paint.draw_border(n.x, n.y, n.w, n.h, n.radius, b_w, b_col)
-    paint.draw_rect(n.x + (n.w - 44.0) * 0.5, n.y + 8.0, 44.0, 4.0, 2.0, th.text_muted)
+    if n.kind == NK_SHEET:
+      paint.draw_rect(n.x + (n.w - 42.0) * 0.5, n.y + 7.0, 42.0, 4.0, 2.0, th.text_muted)
     var ch = n.first_child
     while ch >= 0:
       paint_node(ch, th, log_w, log_h, dt)
@@ -1034,7 +1597,7 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
       frac = core.clamp_f64(if max_s > 0.1: (n.value_f / max_s) else: 0.0, 0.0, 1.0)
       bar_y = n.y + 4.0 + frac * (n.h - bar_h - 8.0)
       bar_x = if g_rtl: (n.x + 2.0) else: (n.x + n.w - 5.0)
-      paint.draw_rect(bar_x, bar_y, 3.0, bar_h, 1.5, core.rgba(148, 178, 232, 105))
+      paint.draw_rect(bar_x, bar_y, 3.0, bar_h, 1.5, core.rgba(148, 178, 232, 110))
     paint.pop_clip()
 
   else if n.kind == NK_CARD:
@@ -1053,7 +1616,7 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
       paint_node(ch, th, log_w, log_h, dt)
       ch = g_nodes[ch].next_sibling
 
-  else if n.kind == NK_COLUMN or n.kind == NK_ROW or n.kind == NK_WRAP or n.kind == NK_SAFE:
+  else if n.kind == NK_COLUMN or n.kind == NK_ROW or n.kind == NK_WRAP or n.kind == NK_SAFE or n.kind == NK_STACK or n.kind == NK_GRID:
     var ch = n.first_child
     while ch >= 0:
       paint_node(ch, th, log_w, log_h, dt)
@@ -1062,9 +1625,29 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
   else if n.kind == NK_TEXT:
     tp = node_text_ptr(n)
     col = if n.color != (0 to u32): n.color else: (if n.variant == 1: th.text_muted else: th.text)
-    tw = paint.measure_text_ptr(tp, n.text_len, n.font_size, core.DIR_AUTO)
-    tx = if g_rtl: (n.x + n.w - tw) else: n.x
-    paint.draw_text_ptr(tx, n.y, tp, n.text_len, n.font_size, col, core.DIR_AUTO)
+    paint.draw_paragraph_ptr(n.x, n.y, n.w, tp, n.text_len, n.font_size, col, n.max_lines, n.line_height, n.text_align, dir, n.font_weight)
+
+  else if n.kind == NK_ICON:
+    col = if n.color != (0 to u32): n.color else: th.text
+    paint.draw_icon(n.x, n.y, n.font_size, n.icon_cp, col, n.font_weight)
+
+  else if n.kind == NK_AVATAR:
+    bg = if n.color != (0 to u32): n.color else: th.accent
+    fg = if n.fg_color != (0 to u32): n.fg_color else: core.rgb(255, 255, 255)
+    r = n.w * 0.5
+    paint.draw_shadow(n.x, n.y + 2.0, n.w, n.h, r, 6.0, th.elev_shadow)
+    paint.draw_rect(n.x, n.y, n.w, n.h, r, bg)
+    if n.icon_cp > 0:
+      isz = n.w * 0.54
+      paint.draw_icon(n.x + (n.w - isz) * 0.5, n.y + (n.h - isz) * 0.5, isz, n.icon_cp, fg, paint.WEIGHT_MEDIUM)
+    else if n.text_len > 0:
+      tp = node_text_ptr(n)
+      paint.draw_text_centered_ptr(n.x, n.y, n.w, n.h, tp, n.text_len, n.w * 0.40, fg, dir, paint.WEIGHT_BOLD)
+    if n.checked:
+      dx = if g_rtl: (n.x + 2.0) else: (n.x + n.w - 11.0)
+      dy = n.y + n.h - 11.0
+      paint.draw_rect(dx - 2.0, dy - 2.0, 13.0, 13.0, 6.5, th.surface)
+      paint.draw_rect(dx, dy, 9.0, 9.0, 4.5, th.success)
 
   else if n.kind == NK_NAV_ITEM:
     tp = node_text_ptr(n)
@@ -1077,9 +1660,61 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
       paint.draw_border(n.x + 4.0, n.y + 4.0, n.w - 8.0, n.h - 8.0, n.radius, 1.0, bcol)
     else if hov:
       paint.draw_rect(n.x + 4.0, n.y + 4.0, n.w - 8.0, n.h - 8.0, n.radius, th.secondary)
-    var fg = if n.fg_color != (0 to u32): n.fg_color else: (if n.checked: (if th.dark: th.accent_hi else: th.accent) else: th.text_muted)
-    paint.draw_text_centered_ptr(n.x, n.y + 6.0, n.w, 22.0, ip, n.text2_len, 17.0, fg, core.DIR_LTR)
-    paint.draw_text_centered_ptr(n.x, n.y + 28.0, n.w, 20.0, tp, n.text_len, n.font_size, fg, core.DIR_AUTO)
+    fg = if n.fg_color != (0 to u32): n.fg_color else: (if n.checked: (if th.dark: th.accent_hi else: th.accent) else: th.text_muted)
+    if n.icon_cp > 0:
+      paint.draw_icon(n.x + (n.w - 20.0) * 0.5, n.y + 7.0, 20.0, n.icon_cp, fg, if n.checked: paint.WEIGHT_BOLD else: paint.WEIGHT_REGULAR)
+    else:
+      paint.draw_text_centered_ptr(n.x, n.y + 6.0, n.w, 22.0, ip, n.text2_len, 17.0, fg, core.DIR_LTR)
+    if n.variant == 1:
+      paint.draw_rect(n.x + n.w * 0.5 + 8.0, n.y + 6.0, 7.0, 7.0, 3.5, th.error)
+    paint.draw_text_centered_ptr(n.x, n.y + 29.0, n.w, 20.0, tp, n.text_len, n.font_size, fg, dir, if n.checked: paint.WEIGHT_BOLD else: paint.WEIGHT_MEDIUM)
+
+  else if n.kind == NK_ICON_BTN:
+    hov = (n.action_id > 0 and g_hovered_action == n.action_id)
+    prs = (n.action_id > 0 and g_pressed_action == n.action_id)
+    dy = if prs: 1.5 else: 0.0
+    var bg1 = th.accent_hi
+    var bg2 = th.accent
+    var fg = core.rgb(255, 255, 255)
+    if n.color != (0 to u32):
+      bg1 = n.color
+      bg2 = if n.color2 != (0 to u32): n.color2 else: n.color
+    else if n.variant == BTN_PRIMARY:
+      bg1 = th.primary_hi
+      bg2 = th.primary
+      fg = th.primary_text
+    else if n.variant == BTN_SECONDARY:
+      bg1 = if hov: th.secondary_hi else: th.secondary
+      bg2 = th.secondary
+      fg = th.text
+    else if n.variant == BTN_GHOST:
+      bg1 = if hov: th.secondary else: core.rgba(0, 0, 0, 0)
+      bg2 = bg1
+      fg = th.text
+    if n.fg_color != (0 to u32): fg = n.fg_color
+    sh_blur = if n.shadow_blur >= 0.0: n.shadow_blur else: (if n.variant == BTN_GHOST: 0.0 else: 10.0)
+    if sh_blur > 0.1:
+      paint.draw_shadow(n.x, n.y + 4.0 - dy * 0.5, n.w, n.h, n.radius, sh_blur, th.elev_shadow)
+    paint.draw_gradient_rect(n.x, n.y + dy, n.w, n.h, n.radius, bg1, bg2, 0.0)
+    if n.border_w > 0.05 or n.variant == BTN_SECONDARY:
+      bw = if n.border_w >= 0.0: n.border_w else: 1.0
+      bc = if n.border_color != (0 to u32): n.border_color else: th.surface_border
+      paint.draw_border(n.x, n.y + dy, n.w, n.h, n.radius, bw, bc)
+    if n.text_len > 0:
+      tp = node_text_ptr(n)
+      tw = paint.measure_text_ptr(tp, n.text_len, 15.0, dir)
+      isz = 20.0
+      tot = isz + 8.0 + tw
+      sx = n.x + (n.w - tot) * 0.5
+      if g_rtl:
+        paint.draw_icon(sx + tw + 8.0, n.y + dy + (n.h - isz) * 0.5, isz, n.icon_cp, fg, paint.WEIGHT_MEDIUM)
+        paint.draw_text_ptr(sx, n.y + dy + (n.h - 17.5) * 0.5, tp, n.text_len, 15.0, fg, dir, paint.WEIGHT_BOLD)
+      else:
+        paint.draw_icon(sx, n.y + dy + (n.h - isz) * 0.5, isz, n.icon_cp, fg, paint.WEIGHT_MEDIUM)
+        paint.draw_text_ptr(sx + isz + 8.0, n.y + dy + (n.h - 17.5) * 0.5, tp, n.text_len, 15.0, fg, dir, paint.WEIGHT_BOLD)
+    else:
+      isz = n.h * 0.46
+      paint.draw_icon(n.x + (n.w - isz) * 0.5, n.y + dy + (n.h - isz) * 0.5, isz, n.icon_cp, fg, paint.WEIGHT_MEDIUM)
 
   else if n.kind == NK_BUTTON:
     tp = node_text_ptr(n)
@@ -1105,21 +1740,37 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
       bg_top = if hov: th.secondary else: core.rgba(0, 0, 0, 0)
       bg_bot = bg_top
       fg = th.text
+    else if n.variant == BTN_OUTLINED:
+      bg_top = if hov: th.secondary else: core.rgba(0, 0, 0, 0)
+      bg_bot = bg_top
+      fg = if th.dark: th.accent_hi else: th.accent
     else:
       if hov:
         bg_top = th.primary_hi
         bg_bot = th.primary_hi
-    if n.fg_color != (0 to u32):
-      fg = n.fg_color
-    sh_blur = if n.shadow_blur >= 0.0: n.shadow_blur else: (if n.variant == BTN_GHOST: 0.0 else: 8.0)
+    if n.fg_color != (0 to u32): fg = n.fg_color
+    sh_blur = if n.shadow_blur >= 0.0: n.shadow_blur else: (if n.variant == BTN_GHOST or n.variant == BTN_OUTLINED: 0.0 else: 8.0)
     if sh_blur > 0.1:
       paint.draw_shadow(n.x, n.y + 3.0 - dy * 0.5, n.w, n.h, n.radius, sh_blur, th.elev_shadow)
     paint.draw_gradient_rect(n.x, n.y + dy, n.w, n.h, n.radius, bg_top, bg_bot, 0.0)
-    bw = if n.border_w >= 0.0: n.border_w else: (if n.variant == BTN_SECONDARY or n.variant == BTN_GHOST: 1.0 else: 0.0)
+    bw = if n.border_w >= 0.0: n.border_w else: (if n.variant == BTN_OUTLINED: 1.4 else: (if n.variant == BTN_SECONDARY: 1.0 else: 0.0))
     if bw > 0.05:
-      bc = if n.border_color != (0 to u32): n.border_color else: th.surface_border
+      bc = if n.border_color != (0 to u32): n.border_color else: (if n.variant == BTN_OUTLINED: th.accent else: th.surface_border)
       paint.draw_border(n.x, n.y + dy, n.w, n.h, n.radius, bw, bc)
-    paint.draw_text_centered_ptr(n.x, n.y + dy, n.w, n.h, tp, n.text_len, n.font_size, fg, core.DIR_AUTO)
+    if n.icon_cp > 0:
+      tw = paint.measure_text_ptr(tp, n.text_len, n.font_size, dir)
+      isz = 18.0
+      tot = isz + 7.0 + tw
+      sx = n.x + (n.w - tot) * 0.5
+      ty = n.y + dy + (n.h - n.font_size * 1.15) * 0.5
+      if g_rtl:
+        paint.draw_icon(sx + tw + 7.0, n.y + dy + (n.h - isz) * 0.5, isz, n.icon_cp, fg, paint.WEIGHT_MEDIUM)
+        paint.draw_text_ptr(sx, ty, tp, n.text_len, n.font_size, fg, dir, n.font_weight)
+      else:
+        paint.draw_icon(sx, n.y + dy + (n.h - isz) * 0.5, isz, n.icon_cp, fg, paint.WEIGHT_MEDIUM)
+        paint.draw_text_ptr(sx + isz + 7.0, ty, tp, n.text_len, n.font_size, fg, dir, n.font_weight)
+    else:
+      paint.draw_text_centered_ptr(n.x, n.y + dy, n.w, n.h, tp, n.text_len, n.font_size, fg, dir, n.font_weight)
 
   else if n.kind == NK_CHIP:
     tp = node_text_ptr(n)
@@ -1130,13 +1781,57 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
     if not n.checked or n.border_w > 0.05:
       bc = if n.border_color != (0 to u32): n.border_color else: th.surface_border
       paint.draw_border(n.x, n.y, n.w, n.h, n.radius, if n.border_w >= 0.0: n.border_w else: 1.0, bc)
-    paint.draw_text_centered_ptr(n.x, n.y, n.w, n.h, tp, n.text_len, n.font_size, fg, core.DIR_AUTO)
+    ic = if n.icon_cp > 0: n.icon_cp else: (if n.checked: paint.IC_CHECK else: 0)
+    if ic > 0:
+      tw = paint.measure_text_ptr(tp, n.text_len, n.font_size, dir)
+      isz = 15.0
+      tot = isz + 6.0 + tw
+      sx = n.x + (n.w - tot) * 0.5
+      ty = n.y + (n.h - n.font_size * 1.15) * 0.5
+      if g_rtl:
+        paint.draw_icon(sx + tw + 6.0, n.y + (n.h - isz) * 0.5, isz, ic, fg, paint.WEIGHT_BOLD)
+        paint.draw_text_ptr(sx, ty, tp, n.text_len, n.font_size, fg, dir, n.font_weight)
+      else:
+        paint.draw_icon(sx, n.y + (n.h - isz) * 0.5, isz, ic, fg, paint.WEIGHT_BOLD)
+        paint.draw_text_ptr(sx + isz + 6.0, ty, tp, n.text_len, n.font_size, fg, dir, n.font_weight)
+    else:
+      paint.draw_text_centered_ptr(n.x, n.y, n.w, n.h, tp, n.text_len, n.font_size, fg, dir, n.font_weight)
+
+  else if n.kind == NK_LIST_TILE:
+    tp = node_text_ptr(n)
+    hov = (n.action_id > 0 and g_hovered_action == n.action_id)
+    row_bg = if n.color != (0 to u32): n.color else: (if hov: th.secondary_hi else: core.color_lerp(th.surface, th.secondary, 0.32))
+    paint.draw_rect(n.x, n.y, n.w, n.h, n.radius, row_bg)
+    paint.draw_border(n.x, n.y, n.w, n.h, n.radius, 1.0, if n.border_color != (0 to u32): n.border_color else: th.surface_border)
+    var tx0 = n.x + 14.0
+    var tw_avail = n.w - 44.0
+    if n.icon_cp > 0:
+      ib_sz = 34.0
+      ib_x = if g_rtl: (n.x + n.w - 12.0 - ib_sz) else: (n.x + 12.0)
+      ib_y = n.y + (n.h - ib_sz) * 0.5
+      paint.draw_rect(ib_x, ib_y, ib_sz, ib_sz, 10.0, core.color_lerp(th.secondary, th.accent, 0.22))
+      paint.draw_icon(ib_x + 7.0, ib_y + 7.0, 20.0, n.icon_cp, if th.dark: th.accent_hi else: th.accent, paint.WEIGHT_MEDIUM)
+      tw_avail = n.w - 86.0
+      tx0 = if g_rtl: (n.x + 32.0) else: (n.x + 56.0)
+    else:
+      tx0 = if g_rtl: (n.x + 32.0) else: (n.x + 14.0)
+    # Trailing directional chevron
+    chev = if g_rtl: paint.IC_CHEVRON_LEFT else: paint.IC_CHEVRON_RIGHT
+    cx = if g_rtl: (n.x + 12.0) else: (n.x + n.w - 28.0)
+    paint.draw_icon(cx, n.y + (n.h - 16.0) * 0.5, 16.0, chev, th.text_muted, paint.WEIGHT_MEDIUM)
+    fg = if n.fg_color != (0 to u32): n.fg_color else: th.text
+    if n.text2_len > 0:
+      tp2 = node_text2_ptr(n)
+      paint.draw_paragraph_ptr(tx0, n.y + 10.0, tw_avail, tp, n.text_len, n.font_size, fg, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
+      paint.draw_paragraph_ptr(tx0, n.y + 32.0, tw_avail, tp2, n.text2_len, 12.5, th.text_muted, 2, 1.30, paint.ALIGN_START, dir, paint.WEIGHT_REGULAR)
+    else:
+      paint.draw_paragraph_ptr(tx0, n.y + (n.h - n.font_size * 1.32) * 0.5, tw_avail, tp, n.text_len, n.font_size, fg, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
 
   else if n.kind == NK_CHECKBOX:
     tp = node_text_ptr(n)
     hov = (n.action_id > 0 and g_hovered_action == n.action_id)
     t = spring_value(n.action_id % 32, if n.checked: 1.0 else: 0.0, dt)
-    row_bg = if n.color != (0 to u32): n.color else: (if hov: th.secondary_hi else: core.color_lerp(th.surface, th.secondary, 0.35 + t * 0.25))
+    row_bg = if n.color != (0 to u32): n.color else: (if hov: th.secondary_hi else: core.color_lerp(th.surface, th.secondary, 0.32 + t * 0.22))
     paint.draw_rect(n.x, n.y, n.w, n.h, n.radius, row_bg)
     paint.draw_border(n.x, n.y, n.w, n.h, n.radius, 1.0, if n.border_color != (0 to u32): n.border_color else: th.surface_border)
     box_sz = 22.0
@@ -1147,17 +1842,54 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
     paint.draw_rect(box_x, box_y, box_sz, box_sz, 7.0, box_col)
     paint.draw_border(box_x, box_y, box_sz, box_sz, 7.0, 1.2, if n.checked: th.accent_hi else: th.surface_border)
     if t > 0.35:
-      paint.draw_text_centered(box_x, box_y - 1.0, box_sz, box_sz, "✓", 14.0, core.rgb(255, 255, 255), core.DIR_LTR)
-    tw = paint.measure_text_ptr(tp, n.text_len, n.font_size, core.DIR_AUTO)
-    tx = if g_rtl: (box_x - 12.0 - tw) else: (box_x + box_sz + 12.0)
-    ty = n.y + (n.h - n.font_size * 1.2) * 0.5
-    txt_col = if n.fg_color != (0 to u32): n.fg_color else: core.color_lerp(th.text, th.text_muted, t * 0.55)
-    paint.draw_text_ptr(tx, ty, tp, n.text_len, n.font_size, txt_col, core.DIR_AUTO)
+      paint.draw_icon(box_x + 3.0, box_y + 3.0, 16.0, paint.IC_CHECK, core.rgb(255, 255, 255), paint.WEIGHT_BOLD)
+    tx0 = if g_rtl: (n.x + 14.0) else: (box_x + box_sz + 12.0)
+    tw_avail = n.w - 64.0
+    txt_col = if n.fg_color != (0 to u32): n.fg_color else: core.color_lerp(th.text, th.text_muted, t * 0.45)
+    if n.text2_len > 0:
+      tp2 = node_text2_ptr(n)
+      paint.draw_paragraph_ptr(tx0, n.y + 9.0, tw_avail, tp, n.text_len, n.font_size, txt_col, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
+      paint.draw_paragraph_ptr(tx0, n.y + 31.0, tw_avail, tp2, n.text2_len, 12.5, th.text_muted, 2, 1.30, paint.ALIGN_START, dir, paint.WEIGHT_REGULAR)
+    else:
+      pm_c = paint.measure_paragraph_ptr(tp, n.text_len, n.font_size, tw_avail, 2, 1.32, dir)
+      paint.draw_paragraph_ptr(tx0, n.y + (n.h - pm_c.height) * 0.5, tw_avail, tp, n.text_len, n.font_size, txt_col, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
+
+  else if n.kind == NK_RADIO:
+    tp = node_text_ptr(n)
+    hov = (n.action_id > 0 and g_hovered_action == n.action_id)
+    t = spring_value(n.action_id % 32, if n.checked: 1.0 else: 0.0, dt)
+    row_bg = if n.color != (0 to u32): n.color else: (if hov: th.secondary_hi else: core.color_lerp(th.surface, th.secondary, 0.25 + t * 0.25))
+    paint.draw_rect(n.x, n.y, n.w, n.h, n.radius, row_bg)
+    paint.draw_border(n.x, n.y, n.w, n.h, n.radius, 1.0, if n.checked: th.accent else: th.surface_border)
+    r_sz = 22.0
+    r_y = n.y + (n.h - r_sz) * 0.5
+    r_x = if g_rtl: (n.x + n.w - 14.0 - r_sz) else: (n.x + 14.0)
+    acc = if n.color2 != (0 to u32): n.color2 else: th.accent
+    paint.draw_border(r_x, r_y, r_sz, r_sz, 11.0, 2.0, core.color_lerp(th.text_muted, acc, t))
+    if t > 0.15:
+      dot = 10.0 * t
+      paint.draw_rect(r_x + (r_sz - dot) * 0.5, r_y + (r_sz - dot) * 0.5, dot, dot, dot * 0.5, acc)
+    tx0 = if g_rtl: (n.x + 14.0) else: (r_x + r_sz + 12.0)
+    tw_avail = n.w - 64.0
+    paint.draw_paragraph_ptr(tx0, n.y + (n.h - n.font_size * 1.32) * 0.5, tw_avail, tp, n.text_len, n.font_size, th.text, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
 
   else if n.kind == NK_BADGE:
     tp = node_text_ptr(n)
     paint.draw_rect(n.x, n.y, n.w, n.h, n.radius, n.color)
-    paint.draw_text_centered_ptr(n.x, n.y, n.w, n.h, tp, n.text_len, n.font_size, n.color2, core.DIR_AUTO)
+    if n.icon_cp > 0:
+      tw = paint.measure_text_ptr(tp, n.text_len, n.font_size, dir)
+      isz = 14.0
+      tot = isz + 5.0 + tw
+      sx = n.x + (n.w - tot) * 0.5
+      ty = n.y + (n.h - n.font_size * 1.15) * 0.5
+      if g_rtl:
+        paint.draw_icon(sx + tw + 5.0, n.y + (n.h - isz) * 0.5, isz, n.icon_cp, n.color2, paint.WEIGHT_MEDIUM)
+        paint.draw_text_ptr(sx, ty, tp, n.text_len, n.font_size, n.color2, dir, n.font_weight)
+      else:
+        paint.draw_icon(sx, n.y + (n.h - isz) * 0.5, isz, n.icon_cp, n.color2, paint.WEIGHT_MEDIUM)
+        paint.draw_text_ptr(sx + isz + 5.0, ty, tp, n.text_len, n.font_size, n.color2, dir, n.font_weight)
+    else:
+      paint.draw_text_centered_ptr(n.x, n.y, n.w, n.h, tp, n.text_len, n.font_size, n.color2, dir, n.font_weight)
 
   else if n.kind == NK_SWITCH:
     tp = node_text_ptr(n)
@@ -1173,10 +1905,39 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
     knob_x = track_x + 3.0 + t * (track_w - 26.0)
     paint.draw_shadow(knob_x, track_y + 4.0, 20.0, 20.0, 10.0, 4.0, th.elev_shadow)
     paint.draw_rect(knob_x, track_y + 3.0, 20.0, 20.0, 10.0, core.rgb(255, 255, 255))
-    tw = paint.measure_text_ptr(tp, n.text_len, n.font_size, core.DIR_AUTO)
-    tx = if g_rtl: (n.x + n.w - tw) else: n.x
-    ty = n.y + (n.h - n.font_size * 1.2) * 0.5
-    paint.draw_text_ptr(tx, ty, tp, n.text_len, n.font_size, if n.fg_color != (0 to u32): n.fg_color else: th.text, core.DIR_AUTO)
+    tx0 = if g_rtl: (n.x + track_w + 12.0) else: n.x
+    tw_avail = n.w - track_w - 14.0
+    fg = if n.fg_color != (0 to u32): n.fg_color else: th.text
+    if n.text2_len > 0:
+      tp2 = node_text2_ptr(n)
+      paint.draw_paragraph_ptr(tx0, n.y + 6.0, tw_avail, tp, n.text_len, n.font_size, fg, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
+      paint.draw_paragraph_ptr(tx0, n.y + 28.0, tw_avail, tp2, n.text2_len, 12.5, th.text_muted, 2, 1.30, paint.ALIGN_START, dir, paint.WEIGHT_REGULAR)
+    else:
+      paint.draw_paragraph_ptr(tx0, n.y + (n.h - n.font_size * 1.32) * 0.5, tw_avail, tp, n.text_len, n.font_size, fg, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
+
+  else if n.kind == NK_SLIDER:
+    track_x = n.x + 12.0
+    track_w = n.w - 24.0
+    track_y = if n.text_len > 0: (n.y + n.h - 16.0) else: (n.y + n.h * 0.5 - 3.0)
+    if n.text_len > 0:
+      tp = node_text_ptr(n)
+      paint.draw_paragraph_ptr(n.x, n.y + 2.0, n.w, tp, n.text_len, n.font_size, th.text, 1, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
+    span = n.max_f - n.min_f
+    frac = core.clamp_f64(if span > 0.0001: ((n.value_f - n.min_f) / span) else: 0.0, 0.0, 1.0)
+    acc = if n.color != (0 to u32): n.color else: th.accent
+    paint.draw_rect(track_x, track_y, track_w, 6.0, 3.0, th.secondary)
+    fill_w = track_w * frac
+    if fill_w > 2.0:
+      fx = if g_rtl: (track_x + track_w - fill_w) else: track_x
+      paint.draw_gradient_rect(fx, track_y, fill_w, 6.0, 3.0, acc, th.primary, 0.0)
+    thumb_cx = if g_rtl: (track_x + track_w - fill_w) else: (track_x + fill_w)
+    is_drag = (g_active_slider == n.action_id)
+    tr = if is_drag: 12.0 else: 10.0
+    if is_drag:
+      paint.draw_rect(thumb_cx - 18.0, track_y + 3.0 - 18.0, 36.0, 36.0, 18.0, core.rgba(56, 189, 248, 48))
+    paint.draw_shadow(thumb_cx - tr, track_y + 5.0 - tr, tr * 2.0, tr * 2.0, tr, 6.0, th.elev_shadow)
+    paint.draw_rect(thumb_cx - tr, track_y + 3.0 - tr, tr * 2.0, tr * 2.0, tr, core.rgb(255, 255, 255))
+    paint.draw_border(thumb_cx - tr, track_y + 3.0 - tr, tr * 2.0, tr * 2.0, tr, 2.2, acc)
 
   else if n.kind == NK_PROGRESS:
     t = spring_value(16 + (n.action_id % 16), n.value_f, dt)
@@ -1189,14 +1950,44 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
       fx = if g_rtl: (n.x + n.w - fw) else: n.x
       paint.draw_gradient_rect(fx, n.y, fw, n.h, n.h * 0.5, bar_c1, bar_c2, 0.0)
 
+  else if n.kind == NK_CIRCULAR:
+    act_c = if n.color != (0 to u32): n.color else: th.accent
+    trk_c = if n.color2 != (0 to u32): n.color2 else: th.secondary
+    sw = if n.border_w > 0.5: n.border_w else: 6.0
+    if n.value_f < 0.0:
+      paint.draw_circular_progress(n.x, n.y, n.w, 0.30, sw, act_c, trk_c, g_spin_phase)
+    else:
+      t = spring_value(16 + (n.action_id % 16), core.clamp_f64(n.value_f, 0.0, 1.0), dt)
+      paint.draw_circular_progress(n.x, n.y, n.w, t, sw, act_c, trk_c, -1.5707963)
+    if n.text_len > 0:
+      tp = node_text_ptr(n)
+      paint.draw_text_centered_ptr(n.x, n.y, n.w, n.h, tp, n.text_len, n.w * 0.24, th.text, dir, paint.WEIGHT_BOLD)
+
+  else if n.kind == NK_SNACKBAR:
+    bg = if n.color != (0 to u32): n.color else: core.rgb(22, 32, 52)
+    fg = if n.fg_color != (0 to u32): n.fg_color else: core.rgb(245, 248, 255)
+    paint.draw_shadow(n.x, n.y + 6.0, n.w, n.h, n.radius, 18.0, core.rgba(0, 0, 0, 150))
+    paint.draw_rect(n.x, n.y, n.w, n.h, n.radius, bg)
+    paint.draw_border(n.x, n.y, n.w, n.h, n.radius, 1.2, th.accent)
+    tp = node_text_ptr(n)
+    var tx0 = n.x + 16.0
+    if n.icon_cp > 0:
+      ix = if g_rtl: (n.x + n.w - 34.0) else: (n.x + 14.0)
+      paint.draw_icon(ix, n.y + (n.h - 20.0) * 0.5, 20.0, n.icon_cp, th.accent_hi, paint.WEIGHT_MEDIUM)
+      tx0 = if g_rtl: (n.x + 16.0) else: (n.x + 42.0)
+    paint.draw_paragraph_ptr(tx0, n.y + (n.h - 19.0) * 0.5, n.w - 56.0, tp, n.text_len, n.font_size, fg, 1, 1.35, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
+
   else if n.kind == NK_DIVIDER:
-    paint.draw_rect(n.x, n.y, n.w, 1.0, 0.0, if n.color != (0 to u32): n.color else: th.divider)
+    paint.draw_rect(n.x, n.y, n.w, n.h, 0.0, if n.color != (0 to u32): n.color else: th.divider)
 
 step_theme_and_overlay(dt: double) -> Theme:
-  g_theme_spring.target = if g_dark: 1.0 else: 0.0
-  g_theme_spring = core.spring_step(g_theme_spring, dt)
-  g_overlay_spring.target = if core.overlay_is_open() or g_transparent_bg: 1.0 else: 0.0
-  g_overlay_spring = core.spring_step(g_overlay_spring, dt)
+  if dt > 0.0:
+    g_theme_spring.target = if g_dark: 1.0 else: 0.0
+    g_theme_spring = core.spring_step(g_theme_spring, dt)
+    g_overlay_spring.target = if core.overlay_is_open() or g_transparent_bg: 1.0 else: 0.0
+    g_overlay_spring = core.spring_step(g_overlay_spring, dt)
+    g_spin_phase = g_spin_phase + dt * 4.5
+    if g_spin_phase > 6.2831853: g_spin_phase = g_spin_phase - 6.2831853
   return current_theme()
 
 public tree_run_frame(root_id: int, fb_w: int, fb_h: int, inp: core.InputState, dt: double) -> int:

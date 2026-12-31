@@ -345,9 +345,14 @@ public platform_run(
       unsafe:
         root_main = on_build(log_w, log_h) to int
     clicked_main = layout.tree_run_frame(root_main, g_w, g_h, if ov_open: empty_inp else: linp, dt)
-    if not ov_open and clicked_main > 0 and on_action != null:
-      unsafe:
-        on_action(clicked_main to i32)
+    if not ov_open and clicked_main > 0:
+      if on_action != null:
+        unsafe:
+          on_action(clicked_main to i32)
+      else if on_build != null:
+        unsafe:
+          root_main = on_build(log_w, log_h) to int
+        layout.tree_run_frame(root_main, g_w, g_h, empty_inp, 0.0)
 
     if core.overlay_is_open():
       core.set_active_surface_id(core.SURFACE_OVERLAY)
@@ -356,9 +361,14 @@ public platform_run(
         unsafe:
           root_ov = on_build(log_w, log_h) to int
       clicked_ov = layout.tree_run_overlay_frame(root_ov, g_w, g_h, linp, dt)
-      if clicked_ov > 0 and on_action != null:
-        unsafe:
-          on_action(clicked_ov to i32)
+      if clicked_ov > 0:
+        if on_action != null:
+          unsafe:
+            on_action(clicked_ov to i32)
+        else if on_build != null:
+          unsafe:
+            root_ov = on_build(log_w, log_h) to int
+          layout.tree_run_overlay_frame(root_ov, g_w, g_h, empty_inp, 0.0)
 
     unsafe:
       if g_glXSwapBuffers != null:

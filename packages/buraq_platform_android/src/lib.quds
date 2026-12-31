@@ -452,8 +452,14 @@ render_thread_main(arg: Ptr<void>) -> Ptr<void>:
       if g_on_build != null:
         root_id = g_on_build(log_w, log_h) to int
       clicked = layout.tree_run_frame(root_id, w to int, h to int, inp, dt)
-      if clicked > 0 and g_on_action != null:
-        g_on_action(clicked to i32)
+      if clicked > 0:
+        if g_on_action != null:
+          g_on_action(clicked to i32)
+        else if g_on_build != null:
+          # Zero-lag same-frame rebuild so direct-click state mutations reflect instantaneously across all Activities
+          empty_inp = core.InputState()
+          root_id = g_on_build(log_w, log_h) to int
+          layout.tree_run_frame(root_id, w to int, h to int, empty_inp, 0.0)
       unlock_render()
 
       eglSwapBuffers(dpy, surf)
@@ -483,6 +489,10 @@ stop_render_thread(slot: int) -> void:
     unlock_state()
 
 cb_on_start(activity: Ptr<void>) -> void:
+  slot = activity_slot(activity)
+  lock_state()
+  g_paused[slot] = 0 to i32
+  unlock_state()
   log_info("Activity onStart")
 
 cb_on_resume(activity: Ptr<void>) -> void:
@@ -492,12 +502,15 @@ cb_on_resume(activity: Ptr<void>) -> void:
   unlock_state()
 
 cb_on_pause(activity: Ptr<void>) -> void:
+  # Do NOT halt rendering on onPause: a translucent OverlayActivity pauses MainActivity
+  # while keeping it visible underneath, so MainActivity must stay live for real-time sync!
+  log_info("Activity onPause (keeping visible surface live)")
+
+cb_on_stop(activity: Ptr<void>) -> void:
   slot = activity_slot(activity)
   lock_state()
   g_paused[slot] = 1 to i32
   unlock_state()
-
-cb_on_stop(activity: Ptr<void>) -> void:
   log_info("Activity onStop")
 
 cb_on_destroy(activity: Ptr<void>) -> void:

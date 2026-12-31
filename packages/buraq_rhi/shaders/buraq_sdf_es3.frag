@@ -23,11 +23,47 @@ void main() {
     float radius = min(vParams.x, min(halfSz.x, halfSz.y));
 
     if (mode == 3) {
-        float rawA = texture(uAtlas, vUv).r;
-        float alpha = pow(clamp(rawA, 0.0, 1.0), 0.88);
+        float sd = texture(uAtlas, vUv).r;
+        float edge = 0.50 - clamp(vParams.x, -0.10, 0.14);
+        float w = clamp(fwidth(sd) * 0.72, 0.022, 0.22);
+        float alpha = smoothstep(edge - w, edge + w, sd);
         float outA = alpha * vColor.a;
         if (outA < 0.004) discard;
         FragColor = vec4(vColor.rgb * outA, outA);
+        return;
+    }
+
+    if (mode == 4) {
+        float sw = max(vParams.y, 2.0);
+        float outerR = min(halfSz.x, halfSz.y) - 0.5;
+        float midR = max(outerR - sw * 0.5, 1.0);
+        float rDist = abs(length(vLocalPos) - midR) - sw * 0.5;
+        float aa = max(fwidth(rDist), 0.45);
+        float ringMask = 1.0 - smoothstep(-aa, aa, rDist);
+        if (ringMask < 0.004) discard;
+
+        float startA = vParams.w;
+        float ang = atan(vLocalPos.y, vLocalPos.x) - startA;
+        ang = mod(ang + 6.2831853, 6.2831853);
+        float sweep = clamp(vParams.x, 0.0, 1.0) * 6.2831853;
+
+        float arcMask = 0.0;
+        if (sweep >= 6.28) {
+            arcMask = ringMask;
+        } else if (sweep > 0.001) {
+            float inArc = step(ang, sweep) * ringMask;
+            vec2 p0 = vec2(cos(startA), sin(startA)) * midR;
+            vec2 p1 = vec2(cos(startA + sweep), sin(startA + sweep)) * midR;
+            float cap0 = 1.0 - smoothstep(-aa, aa, length(vLocalPos - p0) - sw * 0.5);
+            float cap1 = 1.0 - smoothstep(-aa, aa, length(vLocalPos - p1) - sw * 0.5);
+            arcMask = clamp(max(inArc, max(cap0, cap1)), 0.0, 1.0);
+        }
+
+        vec4 trackCol = vColor2 * (ringMask * vColor2.a);
+        vec4 activeCol = vColor * (arcMask * vColor.a);
+        vec4 outCol = activeCol + trackCol * (1.0 - activeCol.a);
+        if (outCol.a < 0.004) discard;
+        FragColor = outCol;
         return;
     }
 

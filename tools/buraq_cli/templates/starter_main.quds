@@ -8,15 +8,19 @@ build() -> void:
   ui.begin_screen(rtl: is_rtl, dark: is_dark, padding: 20.0, gap: 14.0)
 
   ui.begin_card(padding: 22.0, gap: 14.0, radius: 22.0)
-  ui.label(if is_rtl: "⚡ مرحباً بك في إطار براق • خط تجوّل" else: "⚡ Welcome to Buraq • Tajawal Font", size: 22.0)
-  ui.label(if is_rtl: "العداد الحالي: {count}" else: "Counter: {count}", size: 17.0, muted: true)
+  ui.begin_row(gap: 10.0)
+  ui.icon(ui.IC_BOLT, size: 24.0, color: ui.rgb(56, 208, 234))
+  ui.label(if is_rtl: "مرحباً بك في إطار براق" else: "Welcome to Buraq", size: 22.0, weight: ui.WEIGHT_BOLD)
+  ui.end()
+
+  ui.label(if is_rtl: "العداد الحالي: {count}" else: "Current Count: {count}", size: 17.0, muted: true)
 
   ui.begin_row(gap: 10.0)
-  if ui.btn(if is_rtl: "+ زيادة" else: "+ Increment", box: ui.style(bg: ui.rgb(16, 185, 129), bg2: ui.rgb(5, 150, 105), radius: 14.0)):
+  if ui.elevated_btn(if is_rtl: "زيادة" else: "Increment", icon_cp: ui.IC_PLUS, box: ui.style(bg: ui.rgb(16, 185, 129), bg2: ui.rgb(5, 150, 105), radius: 14.0)):
     count = count + 1
-  if ui.btn(if is_rtl: "تبديل اللغة" else: "Language", variant: ui.BTN_ACCENT):
+  if ui.filled_btn(if is_rtl: "اللغة" else: "Language", icon_cp: ui.IC_GLOBE):
     is_rtl = not is_rtl
-  if ui.btn(if is_rtl: "تبديل المظهر" else: "Theme", variant: ui.BTN_SECONDARY):
+  if ui.icon_btn(if is_dark: ui.IC_SUN else: ui.IC_MOON):
     is_dark = not is_dark
   ui.end()
   ui.end()

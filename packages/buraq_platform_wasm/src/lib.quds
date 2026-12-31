@@ -110,9 +110,14 @@ public buraq_wasm_frame(fb_w: i32, fb_h: i32, dt: f32) -> void:
     unsafe:
       root_main = g_on_build(log_w, log_h) to int
   clicked_main = layout.tree_run_frame(root_main, fb_w to int, fb_h to int, if ov_open: empty_inp else: g_inp, step_dt)
-  if not ov_open and clicked_main > 0 and g_on_action != null:
-    unsafe:
-      g_on_action(clicked_main to i32)
+  if not ov_open and clicked_main > 0:
+    if g_on_action != null:
+      unsafe:
+        g_on_action(clicked_main to i32)
+    else if g_on_build != null:
+      unsafe:
+        root_main = g_on_build(log_w, log_h) to int
+      layout.tree_run_frame(root_main, fb_w to int, fb_h to int, empty_inp, 0.0)
 
   if core.overlay_is_open():
     core.set_active_surface_id(core.SURFACE_OVERLAY)
@@ -121,9 +126,14 @@ public buraq_wasm_frame(fb_w: i32, fb_h: i32, dt: f32) -> void:
       unsafe:
         root_ov = g_on_build(log_w, log_h) to int
     clicked_ov = layout.tree_run_overlay_frame(root_ov, fb_w to int, fb_h to int, g_inp, step_dt)
-    if clicked_ov > 0 and g_on_action != null:
-      unsafe:
-        g_on_action(clicked_ov to i32)
+    if clicked_ov > 0:
+      if g_on_action != null:
+        unsafe:
+          g_on_action(clicked_ov to i32)
+      else if g_on_build != null:
+        unsafe:
+          root_ov = g_on_build(log_w, log_h) to int
+        layout.tree_run_overlay_frame(root_ov, fb_w to int, fb_h to int, empty_inp, 0.0)
 
   g_inp.just_pressed = false
   g_inp.just_released = false

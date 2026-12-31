@@ -1,14 +1,66 @@
-# buraq_paint/text — Global Unicode UTF-8, BiDi (Auto/LTR/RTL), Arabic Shaping & Multi-Script GPU Glyph Atlas
+# buraq_paint/text — True-SDF GPU Glyph Atlas, Unicode UAX #9 BiDi, Arabic Shaping & Multi-Line Word Wrapping
 # 100% Pure Quds — Zero C files, zero per-frame heap allocations!
 
 use buraq_core as core
 
-const ATLAS_RLE = embed_bytes("../assets/buraq_atlas.rle")
+const ATLAS_RLE  = embed_bytes("../assets/buraq_atlas.rle")
 const GLYPHS_BIN = embed_bytes("../assets/buraq_glyphs.bin")
 
 public const ATLAS_W: int = 1024
 public const ATLAS_H: int = 512
-public const ATLAS_BASE_PX: double = 46.0
+public const ATLAS_BASE_PX: double = 38.0
+
+# Text Alignment
+public const ALIGN_START: int  = 0
+public const ALIGN_CENTER: int = 1
+public const ALIGN_END: int    = 2
+
+# Font Weights (SDF threshold shift — zero extra atlas memory!)
+public const WEIGHT_LIGHT: int   = 300
+public const WEIGHT_REGULAR: int = 400
+public const WEIGHT_MEDIUM: int  = 500
+public const WEIGHT_BOLD: int    = 700
+
+public weight_to_sdf_bias(weight: int) -> double:
+  if weight >= 700: return 0.048
+  if weight >= 600: return 0.028
+  if weight <= 300: return -0.025
+  if weight <= 400: return -0.008
+  return 0.010
+
+# 32 Crisp Material-Style Vector UI Icons baked in True SDF Atlas
+public const IC_HOME: int          = 0xE000
+public const IC_TASKS: int         = 0xE001
+public const IC_LAYERS: int        = 0xE002
+public const IC_PALETTE: int       = 0xE003
+public const IC_SUN: int           = 0xE004
+public const IC_MOON: int          = 0xE005
+public const IC_GLOBE: int         = 0xE006
+public const IC_PLAY: int          = 0xE007
+public const IC_PAUSE: int         = 0xE008
+public const IC_REFRESH: int       = 0xE009
+public const IC_PLUS: int          = 0xE00A
+public const IC_MINUS: int         = 0xE00B
+public const IC_CLOSE: int         = 0xE00C
+public const IC_CHECK: int         = 0xE00D
+public const IC_BOLT: int          = 0xE00E
+public const IC_STAR: int          = 0xE00F
+public const IC_SETTINGS: int      = 0xE010
+public const IC_SEARCH: int        = 0xE011
+public const IC_BELL: int          = 0xE012
+public const IC_HEART: int         = 0xE013
+public const IC_INFO: int          = 0xE014
+public const IC_TRASH: int         = 0xE015
+public const IC_CHEVRON_LEFT: int  = 0xE016
+public const IC_CHEVRON_RIGHT: int = 0xE017
+public const IC_MENU: int          = 0xE018
+public const IC_SLIDERS: int       = 0xE019
+public const IC_CLOCK: int         = 0xE01A
+public const IC_USER: int          = 0xE01B
+public const IC_SPARKLE: int       = 0xE01C
+public const IC_SWAP: int          = 0xE01D
+public const IC_FILTER: int        = 0xE01E
+public const IC_SEND: int          = 0xE01F
 
 static var g_atlas_pixels: [u8; 524288] = [0 to u8; 524288]
 static var g_atlas_decoded: bool = false
@@ -21,7 +73,7 @@ public value class GlyphMetric:
   h: int = 0
   bx: int = 0
   by: int = 0
-  adv: double = 14.0
+  adv: double = 12.0
 
 public ensure_atlas_decoded() -> Ptr<u8>:
   if not g_atlas_decoded:
@@ -30,10 +82,10 @@ public ensure_atlas_decoded() -> Ptr<u8>:
     n = ATLAS_RLE.length
     while i + 1 < n and out_i < 524288:
       cnt = ATLAS_RLE[i] to int
-      val = ATLAS_RLE[i + 1]
+      v = ATLAS_RLE[i + 1]
       var k = 0
       while k < cnt and out_i < 524288:
-        g_atlas_pixels[out_i] = val
+        g_atlas_pixels[out_i] = v
         out_i = out_i + 1
         k = k + 1
       i = i + 2
@@ -59,7 +111,6 @@ read_i8(off: int) -> int:
     return v - 256
   return v
 
-# Binary search O(log N) over sorted 16-byte glyph records
 public lookup_glyph(cp: int) -> GlyphMetric:
   count = GLYPHS_BIN.length / 16
   var lo = 0
@@ -83,14 +134,34 @@ public lookup_glyph(cp: int) -> GlyphMetric:
       lo = mid + 1
     else:
       hi = mid - 1
-  return GlyphMetric(found: false, adv: 14.0)
+  return GlyphMetric(found: false, adv: 12.0)
 
 # =========================================================================
-# Unicode UTF-8 Decoding + Global BiDi + Arabic Contextual Shaping
+# UTF-8 Decoding + Arabic Contextual Shaping + Unicode UAX #9 BiDi Engine
 # =========================================================================
-static var g_cps_raw: [int; 512] = [0; 512]
-static var g_cps_shaped: [int; 512] = [0; 512]
-static var g_cps_visual: [int; 512] = [0; 512]
+static var g_cps_raw: [int; 1024]     = [0; 1024]
+static var g_cps_shaped: [int; 1024]  = [0; 1024]
+static var g_cps_visual: [int; 1024]  = [0; 1024]
+static var g_bidi_cls: [int; 1024]    = [0; 1024]
+static var g_bidi_lvl: [int; 1024]    = [0; 1024]
+
+# Paragraph Line-Break Buffers (Zero heap allocation!)
+const MAX_LINES: int = 32
+static var g_line_start: [int; 32]    = [0; 32]
+static var g_line_len: [int; 32]      = [0; 32]
+static var g_line_w: [double; 32]     = [0.0; 32]
+static var g_line_ellip: [bool; 32]   = [false; 32]
+static var g_para_lines: int          = 0
+static var g_para_rtl: bool           = false
+
+# BiDi Classes (UAX #9)
+const BC_L: int  = 0  # Strong LTR (Latin, Cyrillic, CJK)
+const BC_R: int  = 1  # Strong RTL (Arabic, Hebrew, Presentation Forms)
+const BC_EN: int = 2  # European Number (0-9)
+const BC_ES: int = 3  # European Separator (+, -)
+const BC_ET: int = 4  # European Terminator (%, $, °)
+const BC_CS: int = 5  # Common Separator (., :, /, ,)
+const BC_N: int  = 6  # Neutral / Whitespace / Punctuation
 
 decode_utf8_ptr_to_raw(p: Ptr<u8>, n: int) -> int:
   var count = 0
@@ -98,7 +169,7 @@ decode_utf8_ptr_to_raw(p: Ptr<u8>, n: int) -> int:
   if p == null or n <= 0:
     return 0
   unsafe:
-    while i < n and count < 510:
+    while i < n and count < 1020:
       b0 = p.offset(i).read() to int
       if (b0 & 0x80) == 0:
         g_cps_raw[count] = b0
@@ -130,15 +201,47 @@ decode_utf8_to_raw(s: String) -> int:
   unsafe:
     return decode_utf8_ptr_to_raw(s.asCStr(), s.byteLength)
 
-is_rtl_cp(cp: int) -> bool:
-  if (cp >= 0x0590 and cp <= 0x06FF) or (cp >= 0x0750 and cp <= 0x077F) or (cp >= 0xFE70 and cp <= 0xFEFC):
-    return true
-  return false
-
 is_arabic_diacritic(cp: int) -> bool:
   return (cp >= 0x064B and cp <= 0x065F) or cp == 0x0670
 
-# Returns isolated presentation form for Arabic letters (0 if not joinable letter)
+bidi_class_of(cp: int) -> int:
+  # Strong RTL: Arabic / Hebrew / Arabic Presentation Forms (excluding Eastern digits)
+  if cp >= 0x0660 and cp <= 0x0669:
+    return BC_EN
+  if (cp >= 0x0590 and cp <= 0x06FF) or (cp >= 0x0750 and cp <= 0x077F) or (cp >= 0xFE70 and cp <= 0xFEFC):
+    if cp == 0x060C or cp == 0x061B or cp == 0x061F:
+      return BC_N
+    return BC_R
+  # European Numbers
+  if cp >= 0x30 and cp <= 0x39:
+    return BC_EN
+  # Strong LTR: Latin, Extended Latin, Greek, Cyrillic, CJK
+  if (cp >= 0x41 and cp <= 0x5A) or (cp >= 0x61 and cp <= 0x7A):
+    return BC_L
+  if (cp >= 0x00C0 and cp <= 0x04FF) or (cp >= 0x3000 and cp <= 0xD7AF):
+    return BC_L
+  # European Separator (+, -)
+  if cp == 0x2B or cp == 0x2D:
+    return BC_ES
+  # European Terminator (%, $, °)
+  if cp == 0x25 or cp == 0x24 or cp == 0x00B0:
+    return BC_ET
+  # Common Separator (., :, /, ,, _)
+  if cp == 0x2E or cp == 0x3A or cp == 0x2F or cp == 0x2C or cp == 0x5F:
+    return BC_CS
+  return BC_N
+
+mirror_cp(cp: int) -> int:
+  if cp == 0x28: return 0x29
+  if cp == 0x29: return 0x28
+  if cp == 0x5B: return 0x5D
+  if cp == 0x5D: return 0x5B
+  if cp == 0x7B: return 0x7D
+  if cp == 0x7D: return 0x7B
+  if cp == 0x3C: return 0x3E
+  if cp == 0x3E: return 0x3C
+  return cp
+
 arabic_iso(cp: int) -> int:
   if cp == 0x0621: return 0xFE80
   if cp == 0x0622: return 0xFE81
@@ -194,24 +297,26 @@ arabic_right_join(cp: int) -> bool:
   if cp == 0x0648 or cp == 0x0649: return true
   return false
 
-shape_raw(raw_len: int) -> int:
-  # Strip combining diacritics for crisp atlas layout & shape contextual forms + Lam-Alef ligatures
+# Shape a slice [start .. start+len) of g_cps_raw into g_cps_shaped[0..out_len)
+shape_slice(start: int, slice_len: int) -> int:
+  var clean: [int; 512] = [0; 512]
   var clean_len = 0
-  for i in 0..<raw_len:
-    c = g_cps_raw[i]
+  for i in 0..<slice_len:
+    if clean_len >= 510: break
+    c = g_cps_raw[start + i]
     if not is_arabic_diacritic(c):
-      g_cps_raw[clean_len] = c
+      clean[clean_len] = c
       clean_len = clean_len + 1
 
   var out_len = 0
   var i = 0
   while i < clean_len:
-    cur = g_cps_raw[i]
-    prev_dual = if i > 0: arabic_dual_join(g_cps_raw[i - 1]) else: false
+    cur = clean[i]
+    prev_dual = if i > 0: arabic_dual_join(clean[i - 1]) else: false
 
-    # Lam + Alef ligatures
+    # Lam + Alef ligatures (isolated & final forms)
     if cur == 0x0644 and i + 1 < clean_len:
-      nxt = g_cps_raw[i + 1]
+      nxt = clean[i + 1]
       var lig = 0
       if nxt == 0x0622: lig = if prev_dual: 0xFEF6 else: 0xFEF5
       else if nxt == 0x0623: lig = if prev_dual: 0xFEF8 else: 0xFEF7
@@ -231,85 +336,154 @@ shape_raw(raw_len: int) -> int:
       continue
 
     can_join_prev = prev_dual and arabic_right_join(cur)
-    can_join_next = arabic_dual_join(cur) and (i + 1 < clean_len) and arabic_right_join(g_cps_raw[i + 1])
+    can_join_next = arabic_dual_join(cur) and (i + 1 < clean_len) and arabic_right_join(clean[i + 1])
 
     var form = iso
-    if can_join_prev and can_join_next:
-      form = iso + 3
-    else if can_join_next:
-      form = iso + 2
-    else if can_join_prev:
-      form = iso + 1
+    if can_join_prev and can_join_next: form = iso + 3
+    else if can_join_next:              form = iso + 2
+    else if can_join_prev:              form = iso + 1
     g_cps_shaped[out_len] = form
     out_len = out_len + 1
     i = i + 1
   return out_len
 
-is_ltr_token_cp(cp: int) -> bool:
-  if (cp >= 0x30 and cp <= 0x39) or (cp >= 0x41 and cp <= 0x5A) or (cp >= 0x61 and cp <= 0x7A):
-    return true
-  if cp == 0x2E or cp == 0x2B or cp == 0x2D or cp == 0x2F or cp == 0x3A or cp == 0x5F or cp == 0x25:
-    return true
-  if cp >= 0x00C0 and cp <= 0x04FF:
-    return true
-  if cp >= 0x3000 and cp <= 0xD7AF:
-    return true
+detect_base_rtl(raw_len: int, dir: int) -> bool:
+  if dir == core.DIR_RTL: return true
+  if dir == core.DIR_LTR: return false
+  # Unicode UAX #9 P2/P3: first strong directional character determines base direction
+  for i in 0..<raw_len:
+    cls = bidi_class_of(g_cps_raw[i])
+    if cls == BC_R: return true
+    if cls == BC_L: return false
   return false
 
-shape_and_bidi_raw(raw_len: int, dir: int) -> int:
-  if raw_len == 0:
+reverse_visual_range(a_in: int, b_in: int) -> void:
+  var a = a_in
+  var b = b_in
+  while a < b:
+    tmp = g_cps_visual[a]
+    g_cps_visual[a] = g_cps_visual[b]
+    g_cps_visual[b] = tmp
+    a = a + 1
+    b = b - 1
+
+# Full Unicode UAX #9 BiDi resolution & reordering on g_cps_shaped[0..n) -> g_cps_visual[0..n)
+run_bidi_on_shaped(n: int, base_rtl: bool) -> int:
+  if n <= 0:
     return 0
+  base_cls = if base_rtl: BC_R else: BC_L
 
-  var is_rtl = false
-  if dir == core.DIR_RTL:
-    is_rtl = true
-  else if dir == core.DIR_AUTO:
-    for i in 0..<raw_len:
-      if is_rtl_cp(g_cps_raw[i]):
-        is_rtl = true
-        break
+  # Step 1: Initial BiDi classes
+  for i in 0..<n:
+    g_bidi_cls[i] = bidi_class_of(g_cps_shaped[i])
 
-  shaped_len = shape_raw(raw_len)
-  if not is_rtl:
-    for i in 0..<shaped_len:
-      g_cps_visual[i] = g_cps_shaped[i]
-    return shaped_len
+  # Step 2: Weak rules (W4, W5, W6)
+  # - W4: CS (., :, /, ,) between two EN -> EN; also '.' / '_' between L and L/EN (e.g. ui.style, v0.5) -> L
+  for i in 0..<n:
+    if g_bidi_cls[i] == BC_CS:
+      prev_c = if i > 0: g_bidi_cls[i - 1] else: BC_N
+      next_c = if i + 1 < n: g_bidi_cls[i + 1] else: BC_N
+      if prev_c == BC_EN and next_c == BC_EN:
+        g_bidi_cls[i] = BC_EN
+      else if (g_cps_shaped[i] == 0x2E or g_cps_shaped[i] == 0x5F) and prev_c == BC_L and (next_c == BC_L or next_c == BC_EN):
+        g_bidi_cls[i] = BC_L
+      else:
+        g_bidi_cls[i] = BC_N
+    else if g_bidi_cls[i] == BC_ES:
+      next_c = if i + 1 < n: g_bidi_cls[i + 1] else: BC_N
+      prev_c = if i > 0: g_bidi_cls[i - 1] else: BC_N
+      if next_c == BC_EN and prev_c != BC_EN:
+        g_bidi_cls[i] = BC_EN
+      else:
+        g_bidi_cls[i] = BC_N
 
-  # Reverse for RTL base direction, then un-reverse embedded LTR runs (numbers, Latin words, CJK)
-  for i in 0..<shaped_len:
-    var ch = g_cps_shaped[shaped_len - 1 - i]
-    if ch == 0x28: ch = 0x29
-    else if ch == 0x29: ch = 0x28
-    g_cps_visual[i] = ch
+  # - W5: ET (%, $, °) adjacent to EN -> EN
+  for i in 0..<n:
+    if g_bidi_cls[i] == BC_ET:
+      prev_c = if i > 0: g_bidi_cls[i - 1] else: BC_N
+      next_c = if i + 1 < n: g_bidi_cls[i + 1] else: BC_N
+      if prev_c == BC_EN or next_c == BC_EN:
+        g_bidi_cls[i] = BC_EN
+      else:
+        g_bidi_cls[i] = BC_N
 
+  # Step 3: Neutral rules (N1, N2)
+  # Treat EN as R for outer neutral boundaries in RTL context, EXCEPT between L and EN (like "Tajawal 46px" -> L!)
   var i = 0
-  while i < shaped_len:
-    if is_ltr_token_cp(g_cps_visual[i]):
+  while i < n:
+    if g_bidi_cls[i] == BC_N:
       start = i
-      while i < shaped_len and (is_ltr_token_cp(g_cps_visual[i]) or (g_cps_visual[i] == 0x20 and i + 1 < shaped_len and is_ltr_token_cp(g_cps_visual[i + 1]))):
+      while i < n and g_bidi_cls[i] == BC_N:
         i = i + 1
-      var end = i - 1
-      while end > start and g_cps_visual[end] == 0x20:
-        end = end - 1
-      var a = start
-      var b = end
-      while a < b:
-        tmp = g_cps_visual[a]
-        g_cps_visual[a] = g_cps_visual[b]
-        g_cps_visual[b] = tmp
-        a = a + 1
-        b = b - 1
+      end = i
+      prev_raw = if start > 0: g_bidi_cls[start - 1] else: base_cls
+      next_raw = if end < n: g_bidi_cls[end] else: base_cls
+      var resolved = base_cls
+      if prev_raw == BC_L and (next_raw == BC_L or next_raw == BC_EN):
+        resolved = BC_L
+      else if prev_raw == BC_EN and next_raw == BC_L:
+        resolved = BC_L
+      else if prev_raw == BC_R and next_raw == BC_R:
+        resolved = BC_R
+      else if prev_raw == BC_R and next_raw == BC_EN:
+        resolved = BC_R
+      else if prev_raw == BC_EN and next_raw == BC_R:
+        resolved = BC_R
+      else if prev_raw == BC_EN and next_raw == BC_EN:
+        resolved = base_cls
+      for k in start..<end:
+        g_bidi_cls[k] = resolved
     else:
       i = i + 1
-  return shaped_len
+
+  # Step 4: Assign embedding levels (I1/I2)
+  var max_lvl = 0
+  for k in 0..<n:
+    cls = g_bidi_cls[k]
+    var lvl = 0
+    if base_rtl:
+      if cls == BC_L or cls == BC_EN: lvl = 2
+      else:                           lvl = 1
+    else:
+      if cls == BC_R: lvl = 1
+      else:           lvl = 0
+    g_bidi_lvl[k] = lvl
+    if lvl > max_lvl: max_lvl = lvl
+    # Mirror paired brackets at odd embedding levels (UAX #9 L4)
+    ch = g_cps_shaped[k]
+    g_cps_visual[k] = if (lvl % 2) == 1: mirror_cp(ch) else: ch
+
+  # Step 5: Reorder runs from max_lvl down to 1 (UAX #9 L2)
+  var lv = max_lvl
+  while lv >= 1:
+    var p = 0
+    while p < n:
+      if g_bidi_lvl[p] >= lv:
+        st = p
+        while p < n and g_bidi_lvl[p] >= lv:
+          p = p + 1
+        reverse_visual_range(st, p - 1)
+      else:
+        p = p + 1
+    lv = lv - 1
+
+  return n
 
 public shape_and_bidi_ptr(p: Ptr<u8>, byte_len: int, dir: int) -> int:
   raw_len = decode_utf8_ptr_to_raw(p, byte_len)
-  return shape_and_bidi_raw(raw_len, dir)
+  if raw_len == 0:
+    return 0
+  base_rtl = detect_base_rtl(raw_len, dir)
+  shaped_len = shape_slice(0, raw_len)
+  return run_bidi_on_shaped(shaped_len, base_rtl)
 
 public shape_and_bidi(s: String, dir: int) -> int:
   raw_len = decode_utf8_to_raw(s)
-  return shape_and_bidi_raw(raw_len, dir)
+  if raw_len == 0:
+    return 0
+  base_rtl = detect_base_rtl(raw_len, dir)
+  shaped_len = shape_slice(0, raw_len)
+  return run_bidi_on_shaped(shaped_len, base_rtl)
 
 public visual_cp_at(idx: int) -> int = g_cps_visual[idx]
 
@@ -328,3 +502,137 @@ public measure_text_width_ptr(p: Ptr<u8>, byte_len: int, font_size: double, dir:
 public measure_text_width(s: String, font_size: double, dir: int) -> double:
   n = shape_and_bidi(s, dir)
   return measure_visual_width(n, font_size)
+
+# =========================================================================
+# True Multi-Line Word-Wrapping Paragraph Layout Engine
+# =========================================================================
+public value class ParagraphMetrics:
+  lines: int = 1
+  width: double = 0.0
+  height: double = 0.0
+  base_rtl: bool = false
+
+measure_raw_slice_width(start: int, slice_len: int, font_size: double, base_rtl: bool) -> double:
+  if slice_len <= 0:
+    return 0.0
+  sl = shape_slice(start, slice_len)
+  scale = font_size / ATLAS_BASE_PX
+  var w = 0.0
+  for i in 0..<sl:
+    gm = lookup_glyph(g_cps_shaped[i])
+    w = w + gm.adv * scale
+  return w
+
+public layout_paragraph_ptr(p: Ptr<u8>, byte_len: int, font_size: double, max_w: double, max_lines: int, line_height: double, dir: int) -> ParagraphMetrics:
+  raw_len = decode_utf8_ptr_to_raw(p, byte_len)
+  g_para_lines = 0
+  g_para_rtl = detect_base_rtl(raw_len, dir)
+  lh = font_size * (if line_height > 0.5: line_height else: 1.42)
+  if raw_len == 0:
+    return ParagraphMetrics(lines: 1, width: 0.0, height: lh, base_rtl: g_para_rtl)
+
+  limit = if max_lines > 0 and max_lines < MAX_LINES: max_lines else: MAX_LINES
+  eff_max_w = if max_w > 24.0: max_w else: 99999.0
+
+  var pos = 0
+  var max_seen_w = 0.0
+  while pos < raw_len and g_para_lines < limit:
+    # Skip leading spaces on wrapped continuation lines
+    if g_para_lines > 0:
+      while pos < raw_len and g_cps_raw[pos] == 0x20:
+        pos = pos + 1
+      if pos >= raw_len:
+        break
+
+    line_st = pos
+    var best_end = pos
+    var best_w = 0.0
+    var scan = pos
+    var hit_nl = false
+
+    # Advance word-by-word to find the widest fitting line
+    while scan < raw_len:
+      if g_cps_raw[scan] == 0x0A:
+        hit_nl = true
+        break
+      var word_end = scan
+      while word_end < raw_len and g_cps_raw[word_end] != 0x20 and g_cps_raw[word_end] != 0x0A:
+        word_end = word_end + 1
+      cand_w = measure_raw_slice_width(line_st, word_end - line_st, font_size, g_para_rtl)
+      if cand_w <= eff_max_w + 0.5 or best_end == line_st:
+        # Fits — or first word on line; if single word overflows, char-break it!
+        if cand_w > eff_max_w + 0.5 and best_end == line_st:
+          var ce = line_st + 1
+          while ce < word_end:
+            cw = measure_raw_slice_width(line_st, ce - line_st, font_size, g_para_rtl)
+            if cw > eff_max_w:
+              ce = ce - 1
+              break
+            ce = ce + 1
+          if ce <= line_st: ce = line_st + 1
+          best_end = ce
+          best_w = measure_raw_slice_width(line_st, best_end - line_st, font_size, g_para_rtl)
+          break
+        best_end = word_end
+        best_w = cand_w
+        scan = word_end
+        while scan < raw_len and g_cps_raw[scan] == 0x20:
+          scan = scan + 1
+      else:
+        break
+
+    # Trim trailing spaces on line
+    while best_end > line_st and g_cps_raw[best_end - 1] == 0x20:
+      best_end = best_end - 1
+    best_w = measure_raw_slice_width(line_st, best_end - line_st, font_size, g_para_rtl)
+
+    # Check if this is the final allowed line and more text remains -> ellipsis!
+    var next_pos = best_end
+    if hit_nl and next_pos < raw_len and g_cps_raw[next_pos] == 0x0A:
+      next_pos = next_pos + 1
+    while next_pos < raw_len and g_cps_raw[next_pos] == 0x20:
+      next_pos = next_pos + 1
+    var ellip = false
+    if g_para_lines + 1 == limit and next_pos < raw_len:
+      ellip = true
+      ellip_w = lookup_glyph(0x2026).adv * (font_size / ATLAS_BASE_PX)
+      while best_end > line_st and (best_w + ellip_w) > eff_max_w:
+        best_end = best_end - 1
+        best_w = measure_raw_slice_width(line_st, best_end - line_st, font_size, g_para_rtl)
+      best_w = best_w + ellip_w
+
+    idx = g_para_lines
+    g_line_start[idx] = line_st
+    g_line_len[idx] = best_end - line_st
+    g_line_w[idx] = best_w
+    g_line_ellip[idx] = ellip
+    g_para_lines = g_para_lines + 1
+    if best_w > max_seen_w: max_seen_w = best_w
+    pos = next_pos
+
+  if g_para_lines == 0:
+    g_para_lines = 1
+    g_line_start[0] = 0
+    g_line_len[0] = 0
+    g_line_w[0] = 0.0
+    g_line_ellip[0] = false
+
+  return ParagraphMetrics(
+    lines: g_para_lines,
+    width: max_seen_w,
+    height: (g_para_lines to double) * lh,
+    base_rtl: g_para_rtl
+  )
+
+public para_line_count() -> int = g_para_lines
+public para_line_width(idx: int) -> double = g_line_w[idx]
+public para_base_rtl() -> bool = g_para_rtl
+
+public shape_para_line(idx: int) -> int:
+  st = g_line_start[idx]
+  ln = g_line_len[idx]
+  var sl = shape_slice(st, ln)
+  if g_line_ellip[idx] and sl < 1020:
+    g_cps_shaped[sl] = 0x2026
+    sl = sl + 1
+  return run_bidi_on_shaped(sl, g_para_rtl)

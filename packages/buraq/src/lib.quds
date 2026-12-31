@@ -1,22 +1,86 @@
-# buraq — Clean, Expressive, 100% Customizable Cross-Platform GPU UI Framework
-# Zero parent IDs, zero action constants, 100% customizable styles, 46px Tajawal HiDPI,
-# Inertial ScrollView, Smooth Spring Dark<->Light Morph & Multi-Activity Transparent Overlay!
+# buraq — Clean, Expressive, 100% Customizable Cross-Platform GPU UI Framework (v0.5)
+# True-SDF Typography (Tajawal + 32 Vector Icons) • Unicode UAX #9 BiDi • Word Wrapping
+# Complete Declarative Widget Catalog • Inertial Elastic ScrollView • Real-Time Multi-Activity Sync
 
 use buraq_core as core
 use buraq_paint as paint
 use buraq_layout as layout
 use buraq_platform as plat
 
-# Re-exported Style & Surface Types/Constants
+# =========================================================================
+# Constants: Button Variants, Alignments, Weights, Surfaces & 32 Vector Icons
+# =========================================================================
 public const BTN_PRIMARY: int   = layout.BTN_PRIMARY
+public const BTN_ELEVATED: int  = layout.BTN_ELEVATED
 public const BTN_SECONDARY: int = layout.BTN_SECONDARY
+public const BTN_TONAL: int     = layout.BTN_TONAL
 public const BTN_ACCENT: int    = layout.BTN_ACCENT
+public const BTN_FILLED: int    = layout.BTN_FILLED
 public const BTN_GHOST: int     = layout.BTN_GHOST
+public const BTN_TEXT: int      = layout.BTN_TEXT
+public const BTN_OUTLINED: int  = layout.BTN_OUTLINED
 
-public const SURFACE_MAIN: int    = core.SURFACE_MAIN
-public const SURFACE_OVERLAY: int = core.SURFACE_OVERLAY
+public const MAIN_START: int         = layout.MAIN_START
+public const MAIN_CENTER: int        = layout.MAIN_CENTER
+public const MAIN_END: int           = layout.MAIN_END
+public const MAIN_SPACE_BETWEEN: int = layout.MAIN_SPACE_BETWEEN
+public const MAIN_SPACE_AROUND: int  = layout.MAIN_SPACE_AROUND
+public const MAIN_SPACE_EVENLY: int  = layout.MAIN_SPACE_EVENLY
 
-# Colors & Theme Customization
+public const CROSS_START: int        = layout.CROSS_START
+public const CROSS_CENTER: int       = layout.CROSS_CENTER
+public const CROSS_END: int          = layout.CROSS_END
+public const CROSS_STRETCH: int      = layout.CROSS_STRETCH
+
+public const ALIGN_START: int        = paint.ALIGN_START
+public const ALIGN_CENTER: int       = paint.ALIGN_CENTER
+public const ALIGN_END: int          = paint.ALIGN_END
+
+public const WEIGHT_LIGHT: int       = paint.WEIGHT_LIGHT
+public const WEIGHT_REGULAR: int     = paint.WEIGHT_REGULAR
+public const WEIGHT_MEDIUM: int      = paint.WEIGHT_MEDIUM
+public const WEIGHT_BOLD: int        = paint.WEIGHT_BOLD
+
+public const SURFACE_MAIN: int       = core.SURFACE_MAIN
+public const SURFACE_OVERLAY: int    = core.SURFACE_OVERLAY
+
+# 32 Crisp True-SDF Geometric Vector UI Icons
+public const IC_HOME: int          = paint.IC_HOME
+public const IC_TASKS: int         = paint.IC_TASKS
+public const IC_LAYERS: int        = paint.IC_LAYERS
+public const IC_PALETTE: int       = paint.IC_PALETTE
+public const IC_SUN: int           = paint.IC_SUN
+public const IC_MOON: int          = paint.IC_MOON
+public const IC_GLOBE: int         = paint.IC_GLOBE
+public const IC_PLAY: int          = paint.IC_PLAY
+public const IC_PAUSE: int         = paint.IC_PAUSE
+public const IC_REFRESH: int       = paint.IC_REFRESH
+public const IC_PLUS: int          = paint.IC_PLUS
+public const IC_MINUS: int         = paint.IC_MINUS
+public const IC_CLOSE: int         = paint.IC_CLOSE
+public const IC_CHECK: int         = paint.IC_CHECK
+public const IC_BOLT: int          = paint.IC_BOLT
+public const IC_STAR: int          = paint.IC_STAR
+public const IC_SETTINGS: int      = paint.IC_SETTINGS
+public const IC_SEARCH: int        = paint.IC_SEARCH
+public const IC_BELL: int          = paint.IC_BELL
+public const IC_HEART: int         = paint.IC_HEART
+public const IC_INFO: int          = paint.IC_INFO
+public const IC_TRASH: int         = paint.IC_TRASH
+public const IC_CHEVRON_LEFT: int  = paint.IC_CHEVRON_LEFT
+public const IC_CHEVRON_RIGHT: int = paint.IC_CHEVRON_RIGHT
+public const IC_MENU: int          = paint.IC_MENU
+public const IC_SLIDERS: int       = paint.IC_SLIDERS
+public const IC_CLOCK: int         = paint.IC_CLOCK
+public const IC_USER: int          = paint.IC_USER
+public const IC_SPARKLE: int       = paint.IC_SPARKLE
+public const IC_SWAP: int          = paint.IC_SWAP
+public const IC_FILTER: int        = paint.IC_FILTER
+public const IC_SEND: int          = paint.IC_SEND
+
+# =========================================================================
+# Colors, BoxStyle & Theme Customization
+# =========================================================================
 public rgba(r: int, g: int, b: int, a: int) -> u32 = core.rgba(r, g, b, a)
 public rgb(r: int, g: int, b: int) -> u32 = core.rgb(r, g, b)
 public color_lerp(a: u32, b: u32, t: double) -> u32 = core.color_lerp(a, b, t)
@@ -31,6 +95,7 @@ public style(
   shadow_blur: double = -1.0,
   padding: double = -1.0,
   gap: double = -1.0,
+  width: double = 0.0,
   height: double = 0.0,
   flex: double = 0.0
 ) -> layout.BoxStyle:
@@ -38,7 +103,7 @@ public style(
     bg: bg, bg2: bg2, fg: fg,
     border_color: border_color, border_width: border_width,
     radius: radius, shadow_blur: shadow_blur,
-    padding: padding, gap: gap, height: height, flex: flex
+    padding: padding, gap: gap, width: width, height: height, flex: flex
   )
 
 public dark_theme() -> layout.Theme = layout.theme_dark()
@@ -80,64 +145,130 @@ public close_overlay_activity() -> void:
   plat.platform_close_overlay()
 
 # =========================================================================
-# Modern Scoped Declarative UI API (Zero Parent IDs, Direct-Click Booleans!)
+# Declarative Scoped Layout & Structural Widgets
 # =========================================================================
 public begin_screen(rtl: bool = true, dark: bool = true, padding: double = 14.0, gap: double = 12.0) -> void:
   layout.s_begin_screen(rtl, dark, padding, gap)
 
-public begin_sheet(rtl: bool = true, dark: bool = true, max_w: double = 580.0, padding: double = 18.0, gap: double = 11.0, radius: double = 22.0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+public begin_scaffold(rtl: bool = true, dark: bool = true, padding: double = 14.0, gap: double = 12.0) -> void:
+  layout.s_begin_scaffold(rtl, dark, padding, gap)
+
+public end_scaffold_body() -> void:
+  layout.s_end_scaffold_body()
+
+public begin_sheet(rtl: bool = true, dark: bool = true, max_w: double = 580.0, padding: double = 18.0, gap: double = 11.0, radius: double = 24.0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
   return layout.s_begin_sheet(rtl, dark, max_w, padding, gap, radius, box)
 
-public begin_col(padding: double = 0.0, gap: double = 12.0, flex: double = 0.0) -> void:
-  layout.s_begin_col(padding, gap, flex)
+public begin_dialog(max_w: double = 420.0, padding: double = 22.0, gap: double = 12.0, radius: double = 24.0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_begin_dialog(max_w, padding, gap, radius, box)
 
-public begin_row(padding: double = 0.0, gap: double = 10.0, flex: double = 0.0) -> void:
-  layout.s_begin_row(padding, gap, flex)
+public begin_stack(flex: double = 0.0) -> void:
+  layout.s_begin_stack(flex)
 
-public begin_wrap(gap: double = 8.0, run_gap: double = 8.0) -> void:
-  layout.s_begin_wrap(gap, run_gap)
+public begin_col(padding: double = 0.0, gap: double = 12.0, flex: double = 0.0, main_align: int = MAIN_START, cross_align: int = CROSS_STRETCH) -> void:
+  layout.s_begin_col(padding, gap, flex, main_align, cross_align)
+
+public begin_row(padding: double = 0.0, gap: double = 10.0, flex: double = 0.0, main_align: int = MAIN_START, cross_align: int = CROSS_CENTER) -> void:
+  layout.s_begin_row(padding, gap, flex, main_align, cross_align)
+
+public begin_wrap(gap: double = 8.0, run_gap: double = 8.0, alignment: int = MAIN_START) -> void:
+  layout.s_begin_wrap(gap, run_gap, alignment)
+
+public begin_grid(columns: int = 2, spacing: double = 12.0, run_spacing: double = 12.0) -> void:
+  layout.s_begin_grid(columns, spacing, run_spacing)
 
 public begin_scroll(padding: double = 2.0, gap: double = 14.0, flex: double = 1.0, slot: int = 0) -> void:
   layout.s_begin_scroll(padding, gap, flex, slot)
 
-public begin_card(padding: double = 16.0, gap: double = 11.0, radius: double = 18.0, flex: double = 0.0, box: layout.BoxStyle = layout.BoxStyle()) -> void:
+public begin_card(padding: double = 16.0, gap: double = 11.0, radius: double = 20.0, flex: double = 0.0, box: layout.BoxStyle = layout.BoxStyle()) -> void:
   layout.s_begin_card(padding, gap, radius, flex, box)
+
+public begin_container(padding: double = 14.0, gap: double = 10.0, radius: double = 16.0, flex: double = 0.0, box: layout.BoxStyle = layout.BoxStyle()) -> void:
+  layout.s_begin_container(padding, gap, radius, flex, box)
 
 public end() -> void:
   layout.end_scope()
 
-public label(txt: String, size: double = 16.0, muted: bool = false, color: u32 = 0 to u32) -> void:
-  layout.s_label(txt, size, muted, color)
+# =========================================================================
+# Typography, Icons, Avatars, Badges & Progress Widgets
+# =========================================================================
+public label(txt: String, size: double = 15.5, muted: bool = false, color: u32 = 0 to u32, weight: int = 0, max_lines: int = 0, align: int = ALIGN_START, line_height: double = 1.42) -> void:
+  layout.s_label(txt, size, muted, color, weight, max_lines, align, line_height)
 
-public pill(txt: String, bg: u32 = 0 to u32, fg: u32 = 0 to u32, radius: double = 999.0) -> void:
-  layout.s_badge(txt, bg, fg, radius)
+public icon(icon_cp: int, size: double = 22.0, color: u32 = 0 to u32, weight: int = WEIGHT_MEDIUM) -> void:
+  layout.s_icon(icon_cp, size, color, weight)
 
-public btn(txt: String, variant: int = BTN_PRIMARY, flex: double = 0.0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
-  return layout.s_button(txt, variant, flex, box)
+public avatar(txt: String = "", icon_cp: int = 0, size: double = 42.0, bg: u32 = 0 to u32, fg: u32 = 0 to u32, online: bool = false) -> void:
+  layout.s_avatar(txt, icon_cp, size, bg, fg, online)
 
-public filter_chip(txt: String, selected: bool, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
-  return layout.s_chip(txt, selected, box)
+public pill(txt: String, bg: u32 = 0 to u32, fg: u32 = 0 to u32, radius: double = 999.0, icon_cp: int = 0) -> void:
+  layout.s_badge(txt, bg, fg, radius, icon_cp)
 
-public check_tile(txt: String, checked: bool, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
-  return layout.s_checkbox(txt, checked, box)
-
-public switch_tile(txt: String, checked: bool, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
-  return layout.s_switch(txt, checked, box)
-
-public nav_tab(icon: String, txt: String, selected: bool, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
-  return layout.s_nav_tab(icon, txt, selected, box)
-
-public progress(ratio: double, color: u32 = 0 to u32, color2: u32 = 0 to u32, height: double = 11.0, slot: int = 0) -> void:
+public progress(ratio: double, color: u32 = 0 to u32, color2: u32 = 0 to u32, height: double = 10.0, slot: int = 0) -> void:
   layout.s_progress(ratio, color, color2, height, slot)
 
-public line(color: u32 = 0 to u32) -> void:
-  layout.s_divider(color)
+public circular_progress(ratio: double, size: double = 58.0, stroke: double = 6.0, color: u32 = 0 to u32, track_color: u32 = 0 to u32, label: String = "", slot: int = 0) -> void:
+  layout.s_circular_progress(ratio, size, stroke, color, track_color, label, slot)
+
+public line(color: u32 = 0 to u32, thickness: double = 1.0) -> void:
+  layout.s_divider(color, thickness)
 
 public gap(size: double = 8.0) -> void:
   layout.s_spacer(size, 0.0)
 
 public expand() -> void:
   layout.s_expand()
+
+# =========================================================================
+# Interactive Buttons, Tiles, Sliders, Navigation & Overlays
+# =========================================================================
+public btn(txt: String, variant: int = BTN_PRIMARY, flex: double = 0.0, icon_cp: int = 0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_button(txt, variant, flex, icon_cp, box)
+
+public elevated_btn(txt: String, flex: double = 0.0, icon_cp: int = 0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_button(txt, BTN_ELEVATED, flex, icon_cp, box)
+
+public filled_btn(txt: String, flex: double = 0.0, icon_cp: int = 0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_button(txt, BTN_FILLED, flex, icon_cp, box)
+
+public tonal_btn(txt: String, flex: double = 0.0, icon_cp: int = 0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_button(txt, BTN_TONAL, flex, icon_cp, box)
+
+public outlined_btn(txt: String, flex: double = 0.0, icon_cp: int = 0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_button(txt, BTN_OUTLINED, flex, icon_cp, box)
+
+public text_btn(txt: String, flex: double = 0.0, icon_cp: int = 0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_button(txt, BTN_TEXT, flex, icon_cp, box)
+
+public icon_btn(icon_cp: int, size: double = 42.0, variant: int = BTN_SECONDARY, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_icon_button(icon_cp, size, variant, box)
+
+public fab(icon_cp: int, label: String = "", box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_fab(icon_cp, label, box)
+
+public filter_chip(txt: String, selected: bool, icon_cp: int = 0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_chip(txt, selected, icon_cp, box)
+
+public list_tile(title: String, subtitle: String = "", icon_cp: int = 0, trailing: String = "", box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_list_tile(title, subtitle, icon_cp, trailing, box)
+
+public check_tile(txt: String, checked: bool, subtitle: String = "", box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_checkbox(txt, checked, subtitle, box)
+
+public switch_tile(txt: String, checked: bool, subtitle: String = "", box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_switch(txt, checked, subtitle, box)
+
+public radio_tile(txt: String, selected: bool, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_radio(txt, selected, box)
+
+public slider(label: String, val: double, min_v: double = 0.0, max_v: double = 100.0, slot: int = 0, color: u32 = 0 to u32) -> double:
+  return layout.s_slider(label, val, min_v, max_v, slot, color)
+
+public nav_tab(label: String, selected: bool, icon_cp: int = 0, badge_dot: bool = false, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_nav_tab("", label, selected, icon_cp, badge_dot, box)
+
+public snack_bar(message: String, action_label: String = "", icon_cp: int = IC_INFO, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_snackbar(message, action_label, icon_cp, box)
 
 # =========================================================================
 # App Runner (Simple Scoped Mode + Classic Mode)

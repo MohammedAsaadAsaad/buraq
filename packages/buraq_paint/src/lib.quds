@@ -1,15 +1,58 @@
-# buraq_paint — 120 FPS SDF Instanced Batching GPU Painter
-# Batches up to 4096 rounded rects, soft shadows, borders, rings, and multi-script glyphs into 1 GPU draw call!
+# buraq_paint — GPU Instanced Vector SDF Painter, True-SDF Typography, Vector Icons & Circular Progress
+# 100% Pure Quds — Zero C files, single-pass instanced GPU rendering across GL3 / GLES3 / WebGL2!
 
 use buraq_core as core
 use buraq_rhi as rhi
 use text as txt
 
-const MAX_INSTANCES: int = 4096
+# Re-export Text / Alignment / Weight / Vector Icon constants
+public const ALIGN_START: int  = txt.ALIGN_START
+public const ALIGN_CENTER: int = txt.ALIGN_CENTER
+public const ALIGN_END: int    = txt.ALIGN_END
+
+public const WEIGHT_LIGHT: int   = txt.WEIGHT_LIGHT
+public const WEIGHT_REGULAR: int = txt.WEIGHT_REGULAR
+public const WEIGHT_MEDIUM: int  = txt.WEIGHT_MEDIUM
+public const WEIGHT_BOLD: int    = txt.WEIGHT_BOLD
+
+public const IC_HOME: int          = txt.IC_HOME
+public const IC_TASKS: int         = txt.IC_TASKS
+public const IC_LAYERS: int        = txt.IC_LAYERS
+public const IC_PALETTE: int       = txt.IC_PALETTE
+public const IC_SUN: int           = txt.IC_SUN
+public const IC_MOON: int          = txt.IC_MOON
+public const IC_GLOBE: int         = txt.IC_GLOBE
+public const IC_PLAY: int          = txt.IC_PLAY
+public const IC_PAUSE: int         = txt.IC_PAUSE
+public const IC_REFRESH: int       = txt.IC_REFRESH
+public const IC_PLUS: int          = txt.IC_PLUS
+public const IC_MINUS: int         = txt.IC_MINUS
+public const IC_CLOSE: int         = txt.IC_CLOSE
+public const IC_CHECK: int         = txt.IC_CHECK
+public const IC_BOLT: int          = txt.IC_BOLT
+public const IC_STAR: int          = txt.IC_STAR
+public const IC_SETTINGS: int      = txt.IC_SETTINGS
+public const IC_SEARCH: int        = txt.IC_SEARCH
+public const IC_BELL: int          = txt.IC_BELL
+public const IC_HEART: int         = txt.IC_HEART
+public const IC_INFO: int          = txt.IC_INFO
+public const IC_TRASH: int         = txt.IC_TRASH
+public const IC_CHEVRON_LEFT: int  = txt.IC_CHEVRON_LEFT
+public const IC_CHEVRON_RIGHT: int = txt.IC_CHEVRON_RIGHT
+public const IC_MENU: int          = txt.IC_MENU
+public const IC_SLIDERS: int       = txt.IC_SLIDERS
+public const IC_CLOCK: int         = txt.IC_CLOCK
+public const IC_USER: int          = txt.IC_USER
+public const IC_SPARKLE: int       = txt.IC_SPARKLE
+public const IC_SWAP: int          = txt.IC_SWAP
+public const IC_FILTER: int        = txt.IC_FILTER
+public const IC_SEND: int          = txt.IC_SEND
+
+const MAX_INSTANCES: int = 8192
 const FLOATS_PER_INST: int = 20
 
-static var g_inst_buf: [f32; 81920] = [0.0 to f32; 81920]
-static var g_inst_count: int = 0
+static var g_buf: [f32; 163840] = [0.0 to f32; 163840]
+static var g_count: int = 0
 static var g_fb_w: int = 1080
 static var g_fb_h: int = 720
 static var g_log_w: int = 1080
@@ -17,6 +60,12 @@ static var g_log_h: int = 720
 static var g_dpr: double = 1.0
 static var g_draw_calls: int = 0
 static var g_total_instances: int = 0
+
+static var g_clip_depth: int = 0
+static var g_clip_x: [double; 16] = [0.0; 16]
+static var g_clip_y: [double; 16] = [0.0; 16]
+static var g_clip_r: [double; 16] = [0.0; 16]
+static var g_clip_b: [double; 16] = [0.0; 16]
 
 public set_surface_slot(slot: int) -> void:
   rhi.set_surface_slot(slot)
@@ -33,9 +82,11 @@ public begin_frame(fb_w: int, fb_h: int, bg_rgba: u32) -> void:
   g_log_h = ((core.viewport_h() + 0.5) to int)
   if g_log_w <= 0: g_log_w = g_fb_w
   if g_log_h <= 0: g_log_h = g_fb_h
-  g_inst_count = 0
+  g_count = 0
   g_draw_calls = 0
   g_total_instances = 0
+  g_clip_depth = 0
+  rhi.clear_scissor()
   rhi.begin_frame(
     g_fb_w to i32, g_fb_h to i32,
     core.color_r(bg_rgba) to f32,
@@ -52,95 +103,135 @@ public begin_overlay_frame(fb_w: int, fb_h: int) -> void:
   g_log_h = ((core.viewport_h() + 0.5) to int)
   if g_log_w <= 0: g_log_w = g_fb_w
   if g_log_h <= 0: g_log_h = g_fb_h
-  g_inst_count = 0
+  g_count = 0
+  g_clip_depth = 0
+  rhi.clear_scissor()
   rhi.begin_overlay_pass(g_fb_w to i32, g_fb_h to i32)
 
 public flush() -> void:
-  if g_inst_count > 0:
-    unsafe:
-      rhi.draw_instances(g_inst_buf.asPtr(), g_inst_count to i32, g_log_w to i32, g_log_h to i32)
-    g_draw_calls = g_draw_calls + 1
-    g_total_instances = g_total_instances + g_inst_count
-    g_inst_count = 0
+  if g_count <= 0:
+    return
+  unsafe:
+    rhi.draw_instances(g_buf.asPtr(), g_count to i32, g_log_w to i32, g_log_h to i32)
+  g_draw_calls = g_draw_calls + 1
+  g_total_instances = g_total_instances + g_count
+  g_count = 0
+
+apply_top_clip() -> void:
+  if g_clip_depth <= 0:
+    rhi.clear_scissor()
+    return
+  idx = g_clip_depth - 1
+  px = (g_clip_x[idx] * g_dpr) to i32
+  py = (g_clip_y[idx] * g_dpr) to i32
+  pw = ((g_clip_r[idx] - g_clip_x[idx]) * g_dpr + 0.5) to i32
+  ph = ((g_clip_b[idx] - g_clip_y[idx]) * g_dpr + 0.5) to i32
+  rhi.set_scissor(px, py, pw, ph, g_fb_h to i32)
+
+public push_clip(x: double, y: double, w: double, h: double) -> void:
+  flush()
+  var x0 = x
+  var y0 = y
+  var x1 = x + w
+  var y1 = y + h
+  if g_clip_depth > 0:
+    p = g_clip_depth - 1
+    if g_clip_x[p] > x0: x0 = g_clip_x[p]
+    if g_clip_y[p] > y0: y0 = g_clip_y[p]
+    if g_clip_r[p] < x1: x1 = g_clip_r[p]
+    if g_clip_b[p] < y1: y1 = g_clip_b[p]
+  if g_clip_depth < 16:
+    g_clip_x[g_clip_depth] = x0
+    g_clip_y[g_clip_depth] = y0
+    g_clip_r[g_clip_depth] = x1
+    g_clip_b[g_clip_depth] = y1
+    g_clip_depth = g_clip_depth + 1
+  apply_top_clip()
+
+public pop_clip() -> void:
+  flush()
+  if g_clip_depth > 0:
+    g_clip_depth = g_clip_depth - 1
+  apply_top_clip()
 
 public frame_draw_calls() -> int = g_draw_calls
 public frame_instances() -> int = g_total_instances
 
-public push_clip(x: double, y: double, w: double, h: double) -> void:
-  flush()
-  px = (x * g_dpr) to i32
-  py = (y * g_dpr) to i32
-  pw = (w * g_dpr + 0.5) to i32
-  ph = (h * g_dpr + 0.5) to i32
-  rhi.set_scissor(px, py, pw, ph, g_fb_h to i32)
-
-public pop_clip() -> void:
-  flush()
-  rhi.clear_scissor()
-
 push_instance(
   x: double, y: double, w: double, h: double,
   c1: u32, c2: u32,
-  radius: double, param2: double, mode: double, extra: double,
+  p0: double, p1: double, mode: double, p3: double,
   u0: double, v0: double, u1: double, v1: double
 ) -> void:
-  if g_inst_count >= MAX_INSTANCES:
+  if g_count >= MAX_INSTANCES:
     flush()
-  base = g_inst_count * FLOATS_PER_INST
-  g_inst_buf[base + 0] = x to f32
-  g_inst_buf[base + 1] = y to f32
-  g_inst_buf[base + 2] = w to f32
-  g_inst_buf[base + 3] = h to f32
-
-  g_inst_buf[base + 4] = core.color_r(c1) to f32
-  g_inst_buf[base + 5] = core.color_g(c1) to f32
-  g_inst_buf[base + 6] = core.color_b(c1) to f32
-  g_inst_buf[base + 7] = core.color_a(c1) to f32
-
-  g_inst_buf[base + 8] = core.color_r(c2) to f32
-  g_inst_buf[base + 9] = core.color_g(c2) to f32
-  g_inst_buf[base + 10] = core.color_b(c2) to f32
-  g_inst_buf[base + 11] = core.color_a(c2) to f32
-
-  g_inst_buf[base + 12] = radius to f32
-  g_inst_buf[base + 13] = param2 to f32
-  g_inst_buf[base + 14] = mode to f32
-  g_inst_buf[base + 15] = extra to f32
-
-  g_inst_buf[base + 16] = u0 to f32
-  g_inst_buf[base + 17] = v0 to f32
-  g_inst_buf[base + 18] = u1 to f32
-  g_inst_buf[base + 19] = v1 to f32
-
-  g_inst_count = g_inst_count + 1
+  base = g_count * FLOATS_PER_INST
+  g_buf[base + 0]  = x to f32
+  g_buf[base + 1]  = y to f32
+  g_buf[base + 2]  = w to f32
+  g_buf[base + 3]  = h to f32
+  g_buf[base + 4]  = core.color_r(c1) to f32
+  g_buf[base + 5]  = core.color_g(c1) to f32
+  g_buf[base + 6]  = core.color_b(c1) to f32
+  g_buf[base + 7]  = core.color_a(c1) to f32
+  g_buf[base + 8]  = core.color_r(c2) to f32
+  g_buf[base + 9]  = core.color_g(c2) to f32
+  g_buf[base + 10] = core.color_b(c2) to f32
+  g_buf[base + 11] = core.color_a(c2) to f32
+  g_buf[base + 12] = p0 to f32
+  g_buf[base + 13] = p1 to f32
+  g_buf[base + 14] = mode to f32
+  g_buf[base + 15] = p3 to f32
+  g_buf[base + 16] = u0 to f32
+  g_buf[base + 17] = v0 to f32
+  g_buf[base + 18] = u1 to f32
+  g_buf[base + 19] = v1 to f32
+  g_count = g_count + 1
 
 public draw_rect(x: double, y: double, w: double, h: double, radius: double, color: u32) -> void:
-  push_instance(x, y, w, h, color, color, radius, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0)
+  push_instance(x, y, w, h, color, color, radius, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 
-public draw_gradient_rect(x: double, y: double, w: double, h: double, radius: double, top_col: u32, bot_col: u32, border_w: double) -> void:
-  push_instance(x, y, w, h, top_col, bot_col, radius, border_w, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0)
+public draw_gradient_rect(x: double, y: double, w: double, h: double, radius: double, top_color: u32, bottom_color: u32, border_w: double = 0.0) -> void:
+  push_instance(x, y, w, h, top_color, bottom_color, radius, border_w, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 
 public draw_shadow(x: double, y: double, w: double, h: double, radius: double, blur: double, color: u32) -> void:
-  push_instance(x, y, w, h, color, color, radius, blur, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0)
+  pad = blur * 1.5
+  push_instance(x - pad, y - pad, w + pad * 2.0, h + pad * 2.0, color, color, radius + pad * 0.35, blur, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 
 public draw_border(x: double, y: double, w: double, h: double, radius: double, border_w: double, color: u32) -> void:
-  push_instance(x, y, w, h, color, color, radius, border_w, 2.0, 0.0, 0.0, 0.0, 1.0, 1.0)
+  push_instance(x, y, w, h, color, color, radius, border_w, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 
-public draw_circle(cx: double, cy: double, radius: double, color: u32) -> void:
-  push_instance(cx - radius, cy - radius, radius * 2.0, radius * 2.0, color, color, radius, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0)
+public draw_circle(cx: double, cy: double, r: double, color: u32) -> void:
+  draw_rect(cx - r, cy - r, r * 2.0, r * 2.0, r, color)
 
-public measure_text_ptr(p: Ptr<u8>, byte_len: int, font_size: double, dir: int) -> double:
-  return txt.measure_text_width_ptr(p, byte_len, font_size, dir)
+public draw_circular_progress(x: double, y: double, size: double, ratio: double, stroke_w: double, active_col: u32, track_col: u32, start_angle: double = -1.5707963) -> void:
+  push_instance(x, y, size, size, active_col, track_col, core.clamp_f64(ratio, 0.0, 1.0), stroke_w, 4.0, start_angle, 0.0, 0.0, 0.0, 0.0)
 
-public measure_text(s: String, font_size: double, dir: int) -> double:
-  return txt.measure_text_width(s, font_size, dir)
+public draw_icon(x: double, y: double, size: double, icon_cp: int, color: u32, weight: int = 500) -> void:
+  gm = txt.lookup_glyph(icon_cp)
+  if not gm.found or gm.w <= 0 or gm.h <= 0:
+    return
+  inv_w = 1.0 / (txt.ATLAS_W to double)
+  inv_h = 1.0 / (txt.ATLAS_H to double)
+  u0 = (gm.x to double) * inv_w
+  v0 = (gm.y to double) * inv_h
+  u1 = ((gm.x + gm.w) to double) * inv_w
+  v1 = ((gm.y + gm.h) to double) * inv_h
+  bias = txt.weight_to_sdf_bias(weight)
+  push_instance(x, y, size, size, color, color, bias, 0.0, 3.0, 0.0, u0, v0, u1, v1)
 
-draw_visual_run(x: double, y: double, n: int, font_size: double, color: u32) -> void:
-  if n == 0:
+public measure_text_ptr(p: Ptr<u8>, byte_len: int, font_size: double, dir: int) -> double = txt.measure_text_width_ptr(p, byte_len, font_size, dir)
+public measure_text(s: String, font_size: double, dir: int) -> double = txt.measure_text_width(s, font_size, dir)
+
+public measure_paragraph_ptr(p: Ptr<u8>, byte_len: int, font_size: double, max_w: double, max_lines: int, line_height: double, dir: int) -> txt.ParagraphMetrics = txt.layout_paragraph_ptr(p, byte_len, font_size, max_w, max_lines, line_height, dir)
+
+draw_visual_run(x: double, y: double, n: int, font_size: double, color: u32, weight: int = 500) -> void:
+  if n <= 0:
     return
   scale = font_size / txt.ATLAS_BASE_PX
   inv_w = 1.0 / (txt.ATLAS_W to double)
   inv_h = 1.0 / (txt.ATLAS_H to double)
+  bias = txt.weight_to_sdf_bias(weight)
   var pen_x = x
   for i in 0..<n:
     cp = txt.visual_cp_at(i)
@@ -154,28 +245,45 @@ draw_visual_run(x: double, y: double, n: int, font_size: double, color: u32) -> 
       v0 = (gm.y to double) * inv_h
       u1 = ((gm.x + gm.w) to double) * inv_w
       v1 = ((gm.y + gm.h) to double) * inv_h
-      push_instance(gx, gy, gw, gh, color, color, 0.0, 0.0, 3.0, 0.0, u0, v0, u1, v1)
+      push_instance(gx, gy, gw, gh, color, color, bias, 0.0, 3.0, 0.0, u0, v0, u1, v1)
     pen_x = pen_x + gm.adv * scale
 
-public draw_text_ptr(x: double, y: double, p: Ptr<u8>, byte_len: int, font_size: double, color: u32, dir: int) -> void:
+public draw_paragraph_ptr(x: double, y: double, w: double, p: Ptr<u8>, byte_len: int, font_size: double, color: u32, max_lines: int, line_height: double, text_align: int, dir: int, weight: int = 500) -> void:
+  pm = txt.layout_paragraph_ptr(p, byte_len, font_size, w, max_lines, line_height, dir)
+  lh = font_size * (if line_height > 0.5: line_height else: 1.42)
+  cnt = txt.para_line_count()
+  for li in 0..<cnt:
+    lw = txt.para_line_width(li)
+    vis_n = txt.shape_para_line(li)
+    var lx = x
+    if text_align == ALIGN_CENTER:
+      lx = x + (w - lw) * 0.5
+    else if text_align == ALIGN_END:
+      lx = if pm.base_rtl: x else: (x + w - lw)
+    else:
+      lx = if pm.base_rtl: (x + w - lw) else: x
+    ly = y + (li to double) * lh
+    draw_visual_run(lx, ly, vis_n, font_size, color, weight)
+
+public draw_text_ptr(x: double, y: double, p: Ptr<u8>, byte_len: int, font_size: double, color: u32, dir: int, weight: int = 500) -> void:
   n = txt.shape_and_bidi_ptr(p, byte_len, dir)
-  draw_visual_run(x, y, n, font_size, color)
+  draw_visual_run(x, y, n, font_size, color, weight)
 
-public draw_text(x: double, y: double, s: String, font_size: double, color: u32, dir: int) -> void:
+public draw_text(x: double, y: double, s: String, font_size: double, color: u32, dir: int, weight: int = 500) -> void:
   n = txt.shape_and_bidi(s, dir)
-  draw_visual_run(x, y, n, font_size, color)
+  draw_visual_run(x, y, n, font_size, color, weight)
 
-public draw_text_centered_ptr(x: double, y: double, w: double, h: double, p: Ptr<u8>, byte_len: int, font_size: double, color: u32, dir: int) -> void:
+public draw_text_centered_ptr(x: double, y: double, w: double, h: double, p: Ptr<u8>, byte_len: int, font_size: double, color: u32, dir: int, weight: int = 500) -> void:
   tw = measure_text_ptr(p, byte_len, font_size, dir)
   tx = x + (w - tw) * 0.5
   ty = y + (h - font_size * 1.15) * 0.5
-  draw_text_ptr(tx, ty, p, byte_len, font_size, color, dir)
+  draw_text_ptr(tx, ty, p, byte_len, font_size, color, dir, weight)
 
-public draw_text_centered(x: double, y: double, w: double, h: double, s: String, font_size: double, color: u32, dir: int) -> void:
+public draw_text_centered(x: double, y: double, w: double, h: double, s: String, font_size: double, color: u32, dir: int, weight: int = 500) -> void:
   tw = measure_text(s, font_size, dir)
   tx = x + (w - tw) * 0.5
   ty = y + (h - font_size * 1.15) * 0.5
-  draw_text(tx, ty, s, font_size, color, dir)
+  draw_text(tx, ty, s, font_size, color, dir, weight)
 
 public read_framebuffer_rgba(w: int, h: int, dst: Ptr<u8>) -> void:
   rhi.read_rgba(w to i32, h to i32, dst)
