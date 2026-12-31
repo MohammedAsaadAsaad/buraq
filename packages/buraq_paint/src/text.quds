@@ -6,11 +6,11 @@ use buraq_core as core
 const ATLAS_RLE = embed_bytes("../assets/buraq_atlas.rle")
 const GLYPHS_BIN = embed_bytes("../assets/buraq_glyphs.bin")
 
-public const ATLAS_W: int = 768
+public const ATLAS_W: int = 1024
 public const ATLAS_H: int = 512
-public const ATLAS_BASE_PX: double = 40.0
+public const ATLAS_BASE_PX: double = 46.0
 
-static var g_atlas_pixels: [u8; 393216] = [0 to u8; 393216]
+static var g_atlas_pixels: [u8; 524288] = [0 to u8; 524288]
 static var g_atlas_decoded: bool = false
 
 public value class GlyphMetric:
@@ -28,11 +28,11 @@ public ensure_atlas_decoded() -> Ptr<u8>:
     var out_i = 0
     var i = 0
     n = ATLAS_RLE.length
-    while i + 1 < n and out_i < 393216:
+    while i + 1 < n and out_i < 524288:
       cnt = ATLAS_RLE[i] to int
       val = ATLAS_RLE[i + 1]
       var k = 0
-      while k < cnt and out_i < 393216:
+      while k < cnt and out_i < 524288:
         g_atlas_pixels[out_i] = val
         out_i = out_i + 1
         k = k + 1

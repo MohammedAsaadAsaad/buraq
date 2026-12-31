@@ -22,8 +22,9 @@ void main() {
     float radius = min(vParams.x, min(halfSz.x, halfSz.y));
 
     if (mode == 3) {
-        // Multi-script anti-aliased GPU Glyph Atlas text
-        float alpha = texture(uAtlas, vUv).r;
+        // Multi-script anti-aliased GPU Glyph Atlas text (supersampled 46px Tajawal)
+        float rawA = texture(uAtlas, vUv).r;
+        float alpha = pow(clamp(rawA, 0.0, 1.0), 0.88);
         float outA = alpha * vColor.a;
         if (outA < 0.004) discard;
         FragColor = vec4(vColor.rgb * outA, outA);

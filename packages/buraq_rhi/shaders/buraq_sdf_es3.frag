@@ -23,7 +23,8 @@ void main() {
     float radius = min(vParams.x, min(halfSz.x, halfSz.y));
 
     if (mode == 3) {
-        float alpha = texture(uAtlas, vUv).r;
+        float rawA = texture(uAtlas, vUv).r;
+        float alpha = pow(clamp(rawA, 0.0, 1.0), 0.88);
         float outA = alpha * vColor.a;
         if (outA < 0.004) discard;
         FragColor = vec4(vColor.rgb * outA, outA);

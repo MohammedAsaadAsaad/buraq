@@ -1,29 +1,53 @@
-# buraq — Unified 100% Pure Quds Responsive Cross-Platform GPU UI Framework
-# Logical dp coordinates, SafeArea, MediaQuery breakpoints, ScrollView, Wrap, BottomNav,
-# Tajawal HiDPI typography, Smooth Animated Dark<->Light Morph, & Multi-Activity Transparent Overlay.
+# buraq — Clean, Expressive, 100% Customizable Cross-Platform GPU UI Framework
+# Zero parent IDs, zero action constants, 100% customizable styles, 46px Tajawal HiDPI,
+# Inertial ScrollView, Smooth Spring Dark<->Light Morph & Multi-Activity Transparent Overlay!
 
 use buraq_core as core
 use buraq_paint as paint
 use buraq_layout as layout
 use buraq_platform as plat
 
-# Re-exported style & surface constants
+# Re-exported Style & Surface Types/Constants
 public const BTN_PRIMARY: int   = layout.BTN_PRIMARY
 public const BTN_SECONDARY: int = layout.BTN_SECONDARY
 public const BTN_ACCENT: int    = layout.BTN_ACCENT
 public const BTN_GHOST: int     = layout.BTN_GHOST
 
-public const DIR_AUTO: int = core.DIR_AUTO
-public const DIR_LTR: int  = core.DIR_LTR
-public const DIR_RTL: int  = core.DIR_RTL
-
 public const SURFACE_MAIN: int    = core.SURFACE_MAIN
 public const SURFACE_OVERLAY: int = core.SURFACE_OVERLAY
 
-# Colors & Smooth Interpolation
+# Colors & Theme Customization
 public rgba(r: int, g: int, b: int, a: int) -> u32 = core.rgba(r, g, b, a)
 public rgb(r: int, g: int, b: int) -> u32 = core.rgb(r, g, b)
 public color_lerp(a: u32, b: u32, t: double) -> u32 = core.color_lerp(a, b, t)
+
+public style(
+  bg: u32 = 0 to u32,
+  bg2: u32 = 0 to u32,
+  fg: u32 = 0 to u32,
+  border_color: u32 = 0 to u32,
+  border_width: double = -1.0,
+  radius: double = -1.0,
+  shadow_blur: double = -1.0,
+  padding: double = -1.0,
+  gap: double = -1.0,
+  height: double = 0.0,
+  flex: double = 0.0
+) -> layout.BoxStyle:
+  return layout.BoxStyle(
+    bg: bg, bg2: bg2, fg: fg,
+    border_color: border_color, border_width: border_width,
+    radius: radius, shadow_blur: shadow_blur,
+    padding: padding, gap: gap, height: height, flex: flex
+  )
+
+public dark_theme() -> layout.Theme = layout.theme_dark()
+public light_theme() -> layout.Theme = layout.theme_light()
+public theme() -> layout.Theme = layout.current_theme()
+public set_dark_theme(th: layout.Theme) -> void:
+  layout.set_dark_theme(th)
+public set_light_theme(th: layout.Theme) -> void:
+  layout.set_light_theme(th)
 
 # Responsive MediaQuery & Breakpoints (Logical dp)
 public viewport_w() -> double = core.viewport_w()
@@ -36,16 +60,118 @@ public is_medium() -> bool = core.is_medium()
 public is_expanded() -> bool = core.is_expanded()
 public is_portrait() -> bool = core.is_portrait()
 
-# Reactive Signals & Shared Store
+# Multi-Activity & Transparent Overlay Control
+public is_overlay() -> bool = (core.active_surface_id() == core.SURFACE_OVERLAY)
+public surface_id() -> int = core.active_surface_id()
+public surface_count() -> int = core.app_surface_count()
+public overlay_is_open() -> bool = core.overlay_is_open()
+
+public set_overlay_activity(cls_name: String) -> void:
+  core.set_overlay_class_name(cls_name)
+public set_overlay_activity_class(cls_name: String) -> void:
+  core.set_overlay_class_name(cls_name)
+public open_overlay() -> void:
+  plat.platform_open_overlay()
+public open_overlay_activity() -> void:
+  plat.platform_open_overlay()
+public close_overlay() -> void:
+  plat.platform_close_overlay()
+public close_overlay_activity() -> void:
+  plat.platform_close_overlay()
+
+# =========================================================================
+# Modern Scoped Declarative UI API (Zero Parent IDs, Direct-Click Booleans!)
+# =========================================================================
+public begin_screen(rtl: bool = true, dark: bool = true, padding: double = 14.0, gap: double = 12.0) -> void:
+  layout.s_begin_screen(rtl, dark, padding, gap)
+
+public begin_sheet(rtl: bool = true, dark: bool = true, max_w: double = 580.0, padding: double = 18.0, gap: double = 11.0, radius: double = 22.0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_begin_sheet(rtl, dark, max_w, padding, gap, radius, box)
+
+public begin_col(padding: double = 0.0, gap: double = 12.0, flex: double = 0.0) -> void:
+  layout.s_begin_col(padding, gap, flex)
+
+public begin_row(padding: double = 0.0, gap: double = 10.0, flex: double = 0.0) -> void:
+  layout.s_begin_row(padding, gap, flex)
+
+public begin_wrap(gap: double = 8.0, run_gap: double = 8.0) -> void:
+  layout.s_begin_wrap(gap, run_gap)
+
+public begin_scroll(padding: double = 2.0, gap: double = 14.0, flex: double = 1.0, slot: int = 0) -> void:
+  layout.s_begin_scroll(padding, gap, flex, slot)
+
+public begin_card(padding: double = 16.0, gap: double = 11.0, radius: double = 18.0, flex: double = 0.0, box: layout.BoxStyle = layout.BoxStyle()) -> void:
+  layout.s_begin_card(padding, gap, radius, flex, box)
+
+public end() -> void:
+  layout.end_scope()
+
+public label(txt: String, size: double = 16.0, muted: bool = false, color: u32 = 0 to u32) -> void:
+  layout.s_label(txt, size, muted, color)
+
+public pill(txt: String, bg: u32 = 0 to u32, fg: u32 = 0 to u32, radius: double = 999.0) -> void:
+  layout.s_badge(txt, bg, fg, radius)
+
+public btn(txt: String, variant: int = BTN_PRIMARY, flex: double = 0.0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_button(txt, variant, flex, box)
+
+public filter_chip(txt: String, selected: bool, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_chip(txt, selected, box)
+
+public check_tile(txt: String, checked: bool, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_checkbox(txt, checked, box)
+
+public switch_tile(txt: String, checked: bool, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_switch(txt, checked, box)
+
+public nav_tab(icon: String, txt: String, selected: bool, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_nav_tab(icon, txt, selected, box)
+
+public progress(ratio: double, color: u32 = 0 to u32, color2: u32 = 0 to u32, height: double = 11.0, slot: int = 0) -> void:
+  layout.s_progress(ratio, color, color2, height, slot)
+
+public line(color: u32 = 0 to u32) -> void:
+  layout.s_divider(color)
+
+public gap(size: double = 8.0) -> void:
+  layout.s_spacer(size, 0.0)
+
+public expand() -> void:
+  layout.s_expand()
+
+# =========================================================================
+# App Runner (Simple Scoped Mode + Classic Mode)
+# =========================================================================
+static var g_simple_build: CFn<() -> void> = null
+
+simple_build_adapter(w: i32, h: i32) -> i32:
+  if g_simple_build != null:
+    unsafe:
+      g_simple_build()
+  return layout.scoped_root_id() to i32
+
+public app_run(
+  title: String,
+  on_build: CFn<() -> void>,
+  on_tick: CFn<(f32) -> void> = null,
+  width: int = 1080,
+  height: int = 700
+) -> void:
+  g_simple_build = on_build
+  if on_tick != null:
+    core.service_register(on_tick)
+  unsafe:
+    plat.platform_run(title, width, height, fn_ptr(simple_build_adapter), null)
+
+# =========================================================================
+# Classic Low-Level API (100% Backward Compatible with buraq_showcase)
+# =========================================================================
 public signal_get_int(slot: int) -> int = core.signal_get_int(slot)
 public signal_set_int(slot: int, val: int) -> void:
   core.signal_set_int(slot, val)
-
 public signal_get_f64(slot: int) -> double = core.signal_get_f64(slot)
 public signal_set_f64(slot: int, val: double) -> void:
   core.signal_set_f64(slot, val)
-
-# Built-in Lightweight Router
 public router_current() -> int = core.router_current()
 public router_depth() -> int = core.router_depth()
 public router_set(page_id: int) -> void:
@@ -53,25 +179,7 @@ public router_set(page_id: int) -> void:
 public router_push(page_id: int) -> void:
   core.router_push(page_id)
 public router_pop() -> bool = core.router_pop()
-
-# Multi-Activity & Transparent Overlay Control
-public surface_id() -> int = core.active_surface_id()
-public surface_count() -> int = core.app_surface_count()
-public overlay_is_open() -> bool = core.overlay_is_open()
-
-public set_overlay_activity_class(cls_name: String) -> void:
-  core.set_overlay_class_name(cls_name)
-
-public open_overlay_activity() -> void:
-  plat.platform_open_overlay()
-
-public close_overlay_activity() -> void:
-  plat.platform_close_overlay()
-
-# Background Services
 public service_register(tick_fn: CFn<(f32) -> void>) -> int = core.service_register(tick_fn)
-
-# Telemetry, Theme Morph & Platform Info
 public backend_name() -> String = plat.platform_backend_name()
 public env_int(name: String, default_val: int) -> int = plat.platform_get_env_int(name, default_val)
 public frame_draw_calls() -> int = paint.frame_draw_calls()
@@ -79,62 +187,26 @@ public frame_instances() -> int = paint.frame_instances()
 public tree_node_count() -> int = layout.tree_node_count()
 public theme_t() -> double = layout.tree_theme_t()
 
-# Declarative Responsive Widget Tree Builders
 public begin_tree(rtl: bool = false, dark: bool = true, transparent_bg: bool = false) -> void:
   layout.tree_begin(rtl, dark, transparent_bg)
+public safe_col(parent: int, padding: double = 16.0, gap: double = 12.0) -> int = layout.safe_col(parent, padding, gap)
+public col(parent: int, padding: double = 0.0, gap: double = 12.0, flex: double = 0.0) -> int = layout.col(parent, padding, gap, flex)
+public scroll_col(parent: int, padding: double = 0.0, gap: double = 12.0, flex: double = 1.0, slot: int = 0) -> int = layout.scroll_col(parent, padding, gap, flex, slot)
+public row(parent: int, padding: double = 0.0, gap: double = 12.0, flex: double = 0.0) -> int = layout.row(parent, padding, gap, flex)
+public wrap(parent: int, gap: double = 8.0, run_gap: double = 8.0) -> int = layout.wrap(parent, gap, run_gap)
+public card(parent: int, padding: double = 16.0, gap: double = 12.0, radius: double = 16.0, flex: double = 0.0) -> int = layout.card(parent, padding, gap, radius, flex)
+public overlay_sheet(parent: int, max_w: double = 540.0, padding: double = 20.0, gap: double = 12.0, radius: double = 22.0, dismiss_action: int = 0) -> int = layout.overlay_sheet(parent, max_w, padding, gap, radius, dismiss_action)
+public text(parent: int, label: String, font_size: double = 16.0, muted: bool = false, color: u32 = 0 to u32) -> int = layout.text(parent, label, font_size, muted, color)
+public button(parent: int, label: String, action_id: int, variant: int = BTN_PRIMARY, flex: double = 0.0) -> int = layout.button(parent, label, action_id, variant, flex)
+public nav_item(parent: int, icon: String, label: String, action_id: int, selected: bool) -> int = layout.nav_item(parent, icon, label, action_id, selected)
+public chip(parent: int, label: String, action_id: int, selected: bool) -> int = layout.chip(parent, label, action_id, selected)
+public checkbox_row(parent: int, label: String, action_id: int, checked: bool) -> int = layout.checkbox_row(parent, label, action_id, checked)
+public badge(parent: int, label: String, bg: u32, fg: u32) -> int = layout.badge(parent, label, bg, fg)
+public toggle_switch(parent: int, label: String, action_id: int, checked: bool) -> int = layout.toggle_switch(parent, label, action_id, checked)
+public progress_bar(parent: int, ratio: double, color: u32 = 0 to u32, slot: int = 0) -> int = layout.progress_bar(parent, ratio, color, slot)
+public divider(parent: int) -> int = layout.divider(parent)
+public spacer(parent: int, size: double = 8.0, flex: double = 0.0) -> int = layout.spacer(parent, size, flex)
 
-public safe_col(parent: int, padding: double = 16.0, gap: double = 12.0) -> int:
-  return layout.safe_col(parent, padding, gap)
-
-public col(parent: int, padding: double = 0.0, gap: double = 12.0, flex: double = 0.0) -> int:
-  return layout.col(parent, padding, gap, flex)
-
-public scroll_col(parent: int, padding: double = 0.0, gap: double = 12.0, flex: double = 1.0, slot: int = 0) -> int:
-  return layout.scroll_col(parent, padding, gap, flex, slot)
-
-public row(parent: int, padding: double = 0.0, gap: double = 12.0, flex: double = 0.0) -> int:
-  return layout.row(parent, padding, gap, flex)
-
-public wrap(parent: int, gap: double = 8.0, run_gap: double = 8.0) -> int:
-  return layout.wrap(parent, gap, run_gap)
-
-public card(parent: int, padding: double = 16.0, gap: double = 12.0, radius: double = 16.0, flex: double = 0.0) -> int:
-  return layout.card(parent, padding, gap, radius, flex)
-
-public overlay_sheet(parent: int, max_w: double = 540.0, padding: double = 20.0, gap: double = 12.0, radius: double = 22.0, dismiss_action: int = 0) -> int:
-  return layout.overlay_sheet(parent, max_w, padding, gap, radius, dismiss_action)
-
-public text(parent: int, label: String, font_size: double = 16.0, muted: bool = false, color: u32 = 0 to u32) -> int:
-  return layout.text(parent, label, font_size, muted, color)
-
-public button(parent: int, label: String, action_id: int, variant: int = BTN_PRIMARY, flex: double = 0.0) -> int:
-  return layout.button(parent, label, action_id, variant, flex)
-
-public nav_item(parent: int, icon: String, label: String, action_id: int, selected: bool) -> int:
-  return layout.nav_item(parent, icon, label, action_id, selected)
-
-public chip(parent: int, label: String, action_id: int, selected: bool) -> int:
-  return layout.chip(parent, label, action_id, selected)
-
-public checkbox_row(parent: int, label: String, action_id: int, checked: bool) -> int:
-  return layout.checkbox_row(parent, label, action_id, checked)
-
-public badge(parent: int, label: String, bg: u32, fg: u32) -> int:
-  return layout.badge(parent, label, bg, fg)
-
-public toggle_switch(parent: int, label: String, action_id: int, checked: bool) -> int:
-  return layout.toggle_switch(parent, label, action_id, checked)
-
-public progress_bar(parent: int, ratio: double, color: u32 = 0 to u32, slot: int = 0) -> int:
-  return layout.progress_bar(parent, ratio, color, slot)
-
-public divider(parent: int) -> int:
-  return layout.divider(parent)
-
-public spacer(parent: int, size: double = 8.0, flex: double = 0.0) -> int:
-  return layout.spacer(parent, size, flex)
-
-# Unified 4-Platform Application Runner
 public run(
   title: String,
   width: int = 1080,
