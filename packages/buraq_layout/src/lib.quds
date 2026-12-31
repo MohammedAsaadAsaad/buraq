@@ -38,6 +38,7 @@ public const NK_SLIDER: int      = 24
 public const NK_CIRCULAR: int    = 25
 public const NK_DIALOG: int      = 26
 public const NK_SNACKBAR: int    = 27
+public const NK_IMAGE: int       = 28
 
 # Button Variants (Classic + Extended)
 public const BTN_PRIMARY: int    = 0
@@ -959,6 +960,19 @@ public s_snackbar(message: String, action_label: String = "", icon_cp: int = 0, 
   apply_style(id, style)
   return was_auto_clicked(act)
 
+public s_image(slot: int, width: double = 0.0, height: double = 140.0, radius: double = 16.0, border_color: u32 = 0 to u32, border_width: double = 0.0, flex: double = 0.0) -> void:
+  id = alloc_node(NK_IMAGE, cur_parent())
+  if id >= 0:
+    var n = g_nodes[id]
+    n.action_id = slot
+    n.fixed_w = width
+    n.fixed_h = if height > 0.0: height else: 120.0
+    n.radius = if radius >= 0.0: radius else: 0.0
+    n.border_color = border_color
+    n.border_w = border_width
+    n.flex = flex
+    g_nodes[id] = n
+
 public s_divider(color: u32 = 0 to u32, thickness: double = 1.0) -> void:
   id = divider(cur_parent())
   if id >= 0:
@@ -995,6 +1009,17 @@ measure_node(id: int, avail_w: double) -> void:
     pm = paint.measure_paragraph_ptr(tp, n.text_len, n.font_size, avail_w, n.max_lines, n.line_height, dir)
     n.meas_w = if pm.width < avail_w: pm.width else: avail_w
     n.meas_h = pm.height
+  else if n.kind == NK_IMAGE:
+    if n.fixed_w > 0.0:
+      if n.fixed_w > avail_w and avail_w > 16.0:
+        n.meas_w = avail_w
+        n.meas_h = n.fixed_h * (avail_w / n.fixed_w)
+      else:
+        n.meas_w = n.fixed_w
+        n.meas_h = n.fixed_h
+    else:
+      n.meas_w = avail_w
+      n.meas_h = n.fixed_h
   else if n.kind == NK_ICON or n.kind == NK_AVATAR or n.kind == NK_CIRCULAR:
     n.meas_w = n.fixed_w
     n.meas_h = n.fixed_h
@@ -2015,6 +2040,12 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
       paint.draw_icon(ix, n.y + (n.h - 20.0) * 0.5, 20.0, n.icon_cp, th.accent_hi, paint.WEIGHT_MEDIUM)
       tx0 = if g_rtl: (n.x + 16.0) else: (n.x + 42.0)
     paint.draw_paragraph_ptr(tx0, n.y + (n.h - 19.0) * 0.5, n.w - 56.0, tp, n.text_len, n.font_size, fg, 1, 1.35, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
+
+  else if n.kind == NK_IMAGE:
+    paint.draw_image(n.action_id, n.x, n.y, n.w, n.h, n.radius, 0 to u32)
+    if n.border_w > 0.05:
+      bc = if n.border_color != (0 to u32): n.border_color else: th.surface_border
+      paint.draw_border(n.x, n.y, n.w, n.h, n.radius, n.border_w, bc)
 
   else if n.kind == NK_DIVIDER:
     paint.draw_rect(n.x, n.y, n.w, n.h, 0.0, if n.color != (0 to u32): n.color else: th.divider)

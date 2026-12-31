@@ -1,0 +1,9 @@
+[package]
+name = "buraq_assets"
+version = "0.1.0"
+edition = "2026"
+description = "100% Pure Quds Compile-Time Asset Loader & Image Decoder (.bimg, .bmp, .tga, text, fonts) for Buraq"
+
+[dependencies]
+buraq_core = { path = "../buraq_core" }
+buraq_paint = { path = "../buraq_paint" }

@@ -210,6 +210,12 @@ public progress(ratio: double, color: u32 = 0 to u32, color2: u32 = 0 to u32, he
 public circular_progress(ratio: double, size: double = 58.0, stroke: double = 6.0, color: u32 = 0 to u32, track_color: u32 = 0 to u32, label: String = "", slot: int = 0) -> void:
   layout.s_circular_progress(ratio, size, stroke, color, track_color, label, slot)
 
+public upload_image_rgba(slot: int, rgba: Ptr<u8>, width: int, height: int) -> void:
+  paint.upload_image_rgba(slot, rgba, width, height)
+
+public image(slot: int, width: double = 0.0, height: double = 140.0, radius: double = 16.0, border_color: u32 = 0 to u32, border_width: double = 0.0, flex: double = 0.0) -> void:
+  layout.s_image(slot, width, height, radius, border_color, border_width, flex)
+
 public line(color: u32 = 0 to u32, thickness: double = 1.0) -> void:
   layout.s_divider(color, thickness)
 

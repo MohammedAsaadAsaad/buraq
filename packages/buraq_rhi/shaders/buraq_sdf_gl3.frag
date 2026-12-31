@@ -8,6 +8,7 @@ in vec4 vParams;
 in vec2 vUv;
 
 uniform sampler2D uAtlas;
+uniform sampler2D uImage;
 
 out vec4 FragColor;
 
@@ -21,8 +22,22 @@ void main() {
     vec2 halfSz = vSize * 0.5;
     float radius = min(vParams.x, min(halfSz.x, halfSz.y));
 
+    if (mode == 5) {
+        // GPU Embedded Image Asset with crisp SDF rounded-corner clipping!
+        float dist = sdRoundedBox(vLocalPos, halfSz, radius);
+        float aa = max(fwidth(dist), 0.35);
+        float mask = 1.0 - smoothstep(-aa, aa, dist);
+        if (mask < 0.004) discard;
+        vec4 tex = texture(uImage, vUv);
+        vec4 col = tex * vColor;
+        float outA = col.a * mask;
+        if (outA < 0.004) discard;
+        FragColor = vec4(col.rgb * outA, outA);
+        return;
+    }
+
     if (mode == 3) {
-        // Crisp 42px supersampled FreeType Tajawal + 32 Geometric Vector Icons
+        // Crisp 44px Pure OpenType Tajawal + 32 Geometric Vector Icons
         float rawA = texture(uAtlas, vUv).r;
         float gamma = (vParams.x > 0.2) ? vParams.x : 0.88;
         float alpha = pow(clamp(rawA, 0.0, 1.0), gamma);

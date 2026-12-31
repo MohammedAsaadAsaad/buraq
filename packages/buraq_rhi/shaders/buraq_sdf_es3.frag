@@ -9,6 +9,7 @@ in vec4 vParams;
 in vec2 vUv;
 
 uniform sampler2D uAtlas;
+uniform sampler2D uImage;
 
 out vec4 FragColor;
 
@@ -21,6 +22,19 @@ void main() {
     int mode = int(vParams.z + 0.5);
     vec2 halfSz = vSize * 0.5;
     float radius = min(vParams.x, min(halfSz.x, halfSz.y));
+
+    if (mode == 5) {
+        float dist = sdRoundedBox(vLocalPos, halfSz, radius);
+        float aa = max(fwidth(dist), 0.35);
+        float mask = 1.0 - smoothstep(-aa, aa, dist);
+        if (mask < 0.004) discard;
+        vec4 tex = texture(uImage, vUv);
+        vec4 col = tex * vColor;
+        float outA = col.a * mask;
+        if (outA < 0.004) discard;
+        FragColor = vec4(col.rgb * outA, outA);
+        return;
+    }
 
     if (mode == 3) {
         float rawA = texture(uAtlas, vUv).r;

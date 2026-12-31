@@ -24,3 +24,9 @@ public begin_overlay_pass(w: i32, h: i32) -> void:
 
 public read_rgba(w: i32, h: i32, dst: Ptr<u8>) -> void:
   impl.read_rgba(w, h, dst)
+
+public upload_image_rgba(slot: int, rgba: Ptr<u8>, w: i32, h: i32) -> void:
+  impl.upload_image_rgba(slot, rgba, w, h)
+
+public bind_image_slot(slot: int) -> void:
+  impl.bind_image_slot(slot)

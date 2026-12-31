@@ -8,7 +8,7 @@ const GLYPHS_BIN = embed_bytes("../assets/buraq_glyphs.bin")
 
 public const ATLAS_W: int = 1024
 public const ATLAS_H: int = 512
-public const ATLAS_BASE_PX: double = 42.0
+public const ATLAS_BASE_PX: double = 44.0
 
 # Text Alignment
 public const ALIGN_START: int  = 0
@@ -22,11 +22,11 @@ public const WEIGHT_MEDIUM: int  = 500
 public const WEIGHT_BOLD: int    = 700
 
 public weight_to_sdf_bias(weight: int) -> double:
-  if weight >= 700: return 0.76
-  if weight >= 600: return 0.83
-  if weight <= 300: return 1.04
-  if weight <= 400: return 0.94
-  return 0.88
+  if weight >= 700: return 0.78
+  if weight >= 600: return 0.88
+  if weight <= 300: return 1.12
+  if weight <= 400: return 1.04
+  return 1.00
 
 # 32 Crisp Material-Style Vector UI Icons baked in True SDF Atlas
 public const IC_HOME: int          = 0xE000
@@ -407,6 +407,44 @@ run_bidi_on_shaped(n: int, base_rtl: bool) -> int:
       else:
         g_bidi_cls[i] = BC_N
 
+  # Step 2.5: Unicode UAX #9 N0 — Paired Bracket Resolution (e.g. "(Tajawal)", "[v0.7]", "(عربي)")
+  for o in 0..<n:
+    och = g_cps_shaped[o]
+    var close_ch = 0
+    if och == 0x28: close_ch = 0x29
+    else if och == 0x5B: close_ch = 0x5D
+    else if och == 0x7B: close_ch = 0x7D
+    if close_ch != 0 and g_bidi_cls[o] == BC_N:
+      var depth = 0
+      var match_idx = -1
+      var j = o + 1
+      while j < n:
+        c = g_cps_shaped[j]
+        if c == och:
+          depth = depth + 1
+        else if c == close_ch:
+          if depth == 0:
+            match_idx = j
+            break
+          depth = depth - 1
+        j = j + 1
+      if match_idx > o:
+        var has_base = false
+        var has_opp = false
+        opp_cls = if base_rtl: BC_L else: BC_R
+        for k in (o + 1)..<match_idx:
+          kc = g_bidi_cls[k]
+          if kc == base_cls:
+            has_base = true
+          else if kc == opp_cls or (base_rtl and kc == BC_EN):
+            has_opp = true
+        if has_base:
+          g_bidi_cls[o] = base_cls
+          g_bidi_cls[match_idx] = base_cls
+        else if has_opp:
+          g_bidi_cls[o] = opp_cls
+          g_bidi_cls[match_idx] = opp_cls
+
   # Step 3: Neutral rules (N1, N2)
   # Treat EN as R for outer neutral boundaries in RTL context, EXCEPT between L and EN (like "Tajawal 46px" -> L!)
   var i = 0
@@ -418,8 +456,9 @@ run_bidi_on_shaped(n: int, base_rtl: bool) -> int:
       end = i
       prev_raw = if start > 0: g_bidi_cls[start - 1] else: base_cls
       next_raw = if end < n: g_bidi_cls[end] else: base_cls
+      prev_is_close = if start > 0: (g_cps_shaped[start - 1] == 0x29 or g_cps_shaped[start - 1] == 0x5D) else: false
       var resolved = base_cls
-      if prev_raw == BC_L and (next_raw == BC_L or next_raw == BC_EN):
+      if prev_raw == BC_L and (next_raw == BC_L or (next_raw == BC_EN and not prev_is_close)):
         resolved = BC_L
       else if prev_raw == BC_EN and next_raw == BC_L:
         resolved = BC_L

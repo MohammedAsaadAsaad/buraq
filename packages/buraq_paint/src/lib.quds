@@ -220,6 +220,18 @@ public draw_icon(x: double, y: double, size: double, icon_cp: int, color: u32, w
   bias = txt.weight_to_sdf_bias(weight)
   push_instance(x, y, size, size, color, color, bias, 0.0, 3.0, 0.0, u0, v0, u1, v1)
 
+public upload_image_rgba(slot: int, rgba: Ptr<u8>, w: int, h: int) -> void:
+  rhi.upload_image_rgba(slot, rgba, w to i32, h to i32)
+
+public draw_image(slot: int, x: double, y: double, w: double, h: double, radius: double = 0.0, tint: u32 = 0 to u32) -> void:
+  if w <= 0.5 or h <= 0.5:
+    return
+  flush()
+  rhi.bind_image_slot(slot)
+  c = if tint != (0 to u32): tint else: core.rgba(255, 255, 255, 255)
+  push_instance(x, y, w, h, c, c, radius, 0.0, 5.0, 0.0, 0.0, 0.0, 1.0, 1.0)
+  flush()
+
 public measure_text_ptr(p: Ptr<u8>, byte_len: int, font_size: double, dir: int) -> double = txt.measure_text_width_ptr(p, byte_len, font_size, dir)
 public measure_text(s: String, font_size: double, dir: int) -> double = txt.measure_text_width(s, font_size, dir)
 

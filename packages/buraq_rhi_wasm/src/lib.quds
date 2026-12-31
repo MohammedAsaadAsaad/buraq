@@ -10,6 +10,8 @@ extern "C":
   buraq_wgl_set_scissor(x: i32, y: i32, w: i32, h: i32, fb_h: i32) -> void
   buraq_wgl_clear_scissor() -> void
   buraq_wgl_draw_instances(data: Ptr<f32>, count: i32, fb_w: i32, fb_h: i32) -> void
+  buraq_wgl_upload_image(slot: i32, rgba: Ptr<u8>, w: i32, h: i32) -> void
+  buraq_wgl_bind_image(slot: i32) -> void
 
 public init_gpu(loader: CFn<(Ptr<u8>) -> Ptr<void>>, atlas_r8: Ptr<u8>, atlas_w: i32, atlas_h: i32) -> bool:
   var ok: i32 = 0 to i32
@@ -47,3 +49,13 @@ public begin_overlay_pass(w: i32, h: i32) -> void:
 
 public read_rgba(w: i32, h: i32, dst: Ptr<u8>) -> void:
   return
+
+public upload_image_rgba(slot: int, rgba: Ptr<u8>, w: i32, h: i32) -> void:
+  if rgba == null or w <= (0 to i32) or h <= (0 to i32):
+    return
+  unsafe:
+    buraq_wgl_upload_image((slot % 8) to i32, rgba, w, h)
+
+public bind_image_slot(slot: int) -> void:
+  unsafe:
+    buraq_wgl_bind_image((slot % 8) to i32)

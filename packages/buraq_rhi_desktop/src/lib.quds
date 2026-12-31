@@ -15,6 +15,7 @@ const GL_FLOAT: u32               = 0x1406 to u32
 const GL_RED: u32                 = 0x1903 to u32
 const GL_RGBA: u32                = 0x1908 to u32
 const GL_LINEAR: i32              = 0x2601 to i32
+const GL_LINEAR_MIPMAP_LINEAR: i32 = 0x2703 to i32
 const GL_TEXTURE_MAG_FILTER: u32  = 0x2800 to u32
 const GL_TEXTURE_MIN_FILTER: u32  = 0x2801 to u32
 const GL_TEXTURE_WRAP_S: u32      = 0x2802 to u32
@@ -22,6 +23,7 @@ const GL_TEXTURE_WRAP_T: u32      = 0x2803 to u32
 const GL_CLAMP_TO_EDGE: i32       = 0x812F to i32
 const GL_R8: i32                  = 0x8229 to i32
 const GL_TEXTURE0: u32            = 0x84C0 to u32
+const GL_TEXTURE1: u32            = 0x84C1 to u32
 const GL_ARRAY_BUFFER: u32        = 0x8892 to u32
 const GL_DYNAMIC_DRAW: u32        = 0x88E8 to u32
 const GL_FRAGMENT_SHADER: u32     = 0x8B30 to u32
@@ -49,6 +51,7 @@ static var glBindTexture: CFn<stdcall (u32, u32) -> void> = null
 static var glActiveTexture: CFn<stdcall (u32) -> void> = null
 static var glTexParameteri: CFn<stdcall (u32, u32, i32) -> void> = null
 static var glTexImage2D: CFn<stdcall (u32, i32, i32, i32, i32, i32, u32, u32, Ptr<void>) -> void> = null
+static var glGenerateMipmap: CFn<stdcall (u32) -> void> = null
 
 static var glCreateShader: CFn<stdcall (u32) -> u32> = null
 static var glShaderSource: CFn<stdcall (u32, i32, Ptr<Ptr<u8>>, Ptr<i32>) -> void> = null
@@ -82,6 +85,9 @@ static var g_vbo: u32 = 0 to u32
 static var g_atlas_tex: u32 = 0 to u32
 static var g_u_viewport: i32 = -1 to i32
 static var g_u_atlas: i32 = -1 to i32
+static var g_u_image: i32 = -1 to i32
+static var g_img_tex: [u32; 8] = [0 to u32; 8]
+static var g_bound_img: int = 0
 
 compile_sh(stype: u32, src: String) -> u32:
   unsafe:
@@ -120,6 +126,7 @@ public init_gpu(loader: CFn<(Ptr<u8>) -> Ptr<void>>, atlas_r8: Ptr<u8>, atlas_w:
     glActiveTexture = loader("glActiveTexture".asCStr()) to CFn<stdcall (u32) -> void>
     glTexParameteri = loader("glTexParameteri".asCStr()) to CFn<stdcall (u32, u32, i32) -> void>
     glTexImage2D = loader("glTexImage2D".asCStr()) to CFn<stdcall (u32, i32, i32, i32, i32, i32, u32, u32, Ptr<void>) -> void>
+    glGenerateMipmap = loader("glGenerateMipmap".asCStr()) to CFn<stdcall (u32) -> void>
 
     glCreateShader = loader("glCreateShader".asCStr()) to CFn<stdcall (u32) -> u32>
     glShaderSource = loader("glShaderSource".asCStr()) to CFn<stdcall (u32, i32, Ptr<Ptr<u8>>, Ptr<i32>) -> void>
@@ -169,6 +176,7 @@ public init_gpu(loader: CFn<(Ptr<u8>) -> Ptr<void>>, atlas_r8: Ptr<u8>, atlas_w:
 
     g_u_viewport = glGetUniformLocation(g_prog, "uViewport".asCStr())
     g_u_atlas = glGetUniformLocation(g_prog, "uAtlas".asCStr())
+    g_u_image = glGetUniformLocation(g_prog, "uImage".asCStr())
 
     # Setup instanced VAO + dynamic VBO (5 x vec4 = 80 bytes per SDF/Glyph instance)
     var vao: u32 = 0 to u32
@@ -186,18 +194,20 @@ public init_gpu(loader: CFn<(Ptr<u8>) -> Ptr<void>>, atlas_r8: Ptr<u8>, atlas_w:
       glVertexAttribDivisor(loc to u32, 1 to u32)
     glBindVertexArray(0 to u32)
 
-    # Upload Multi-Script R8 Font Atlas texture
+    # Upload Pure OpenType Tajawal R8 Font Atlas + Trilinear Mipmaps (crisp at 11px..96px!)
     var tex: u32 = 0 to u32
     glGenTextures(1 to i32, addr_of(tex))
     g_atlas_tex = tex
     glActiveTexture(GL_TEXTURE0)
     glBindTexture(GL_TEXTURE_2D, g_atlas_tex)
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1 to i32)
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, if glGenerateMipmap != null: GL_LINEAR_MIPMAP_LINEAR else: GL_LINEAR)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
     glTexImage2D(GL_TEXTURE_2D, 0 to i32, GL_R8, atlas_w, atlas_h, 0 to i32, GL_RED, GL_UNSIGNED_BYTE, atlas_r8 to Ptr<void>)
+    if glGenerateMipmap != null:
+      glGenerateMipmap(GL_TEXTURE_2D)
 
     # Premultiplied Alpha blending (pixel-identical across all RHI backends)
     glEnable(GL_BLEND)
@@ -229,6 +239,10 @@ public draw_instances(data: Ptr<f32>, count: i32, fb_w: i32, fb_h: i32) -> void:
     glActiveTexture(GL_TEXTURE0)
     glBindTexture(GL_TEXTURE_2D, g_atlas_tex)
     glUniform1i(g_u_atlas, 0 to i32)
+    if g_u_image >= (0 to i32):
+      glActiveTexture(GL_TEXTURE1)
+      glBindTexture(GL_TEXTURE_2D, g_img_tex[g_bound_img % 8])
+      glUniform1i(g_u_image, 1 to i32)
     glBindVertexArray(g_vao)
     glBindBuffer(GL_ARRAY_BUFFER, g_vbo)
     glBufferData(GL_ARRAY_BUFFER, ((count to int) * 80) to isize, data to Ptr<void>, GL_DYNAMIC_DRAW)
@@ -248,3 +262,26 @@ public read_rgba(w: i32, h: i32, dst: Ptr<u8>) -> void:
     glFinish()
     glPixelStorei(GL_PACK_ALIGNMENT, 1 to i32)
     glReadPixels(0 to i32, 0 to i32, w, h, GL_RGBA, GL_UNSIGNED_BYTE, dst to Ptr<void>)
+
+public upload_image_rgba(slot: int, rgba: Ptr<u8>, w: i32, h: i32) -> void:
+  if rgba == null or w <= (0 to i32) or h <= (0 to i32) or g_prog == (0 to u32):
+    return
+  idx = slot % 8
+  unsafe:
+    var tex = g_img_tex[idx]
+    if tex == (0 to u32):
+      glGenTextures(1 to i32, addr_of(tex))
+      g_img_tex[idx] = tex
+    glActiveTexture(GL_TEXTURE1)
+    glBindTexture(GL_TEXTURE_2D, tex)
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1 to i32)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, if glGenerateMipmap != null: GL_LINEAR_MIPMAP_LINEAR else: GL_LINEAR)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+    glTexImage2D(GL_TEXTURE_2D, 0 to i32, GL_RGBA to i32, w, h, 0 to i32, GL_RGBA, GL_UNSIGNED_BYTE, rgba to Ptr<void>)
+    if glGenerateMipmap != null:
+      glGenerateMipmap(GL_TEXTURE_2D)
+
+public bind_image_slot(slot: int) -> void:
+  g_bound_img = slot % 8
