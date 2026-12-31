@@ -1,8 +1,68 @@
-# buraq_material — Authentic Material Design 3 UI Kit for Buraq (100% Pure Quds)
-# Expressive M3 Tonal Palette, Pill Buttons, 24dp Surface Cards, Squircle FAB & Pill NavigationBar
+# buraq_material — Complete Material Design 3 Component & Widget System for Buraq (100% Pure Quds)
+# Full M3 Tonal Surface Roles • Pill Buttons • SegmentedButton • Outlined/Filled TextField + Context Menu
+# Authentic M3 NavigationBar (64x32dp icon pill) • Morphing Switch • Elevated/Filled/Outlined Cards
+# Inverse-Surface SnackBar • 28dp AlertDialog & ModalBottomSheet with 100% Drag/Touch Monopoly
 
 use buraq as ui
 use buraq_layout as layout
+
+# Re-export Typography, Alignment, Decoration & 32 Vector Icons for single-import ergonomics
+public const MAIN_START: int         = ui.MAIN_START
+public const MAIN_CENTER: int        = ui.MAIN_CENTER
+public const MAIN_END: int           = ui.MAIN_END
+public const MAIN_SPACE_BETWEEN: int = ui.MAIN_SPACE_BETWEEN
+public const CROSS_START: int        = ui.CROSS_START
+public const CROSS_CENTER: int       = ui.CROSS_CENTER
+public const CROSS_END: int          = ui.CROSS_END
+public const CROSS_STRETCH: int      = ui.CROSS_STRETCH
+
+public const ALIGN_START: int        = ui.ALIGN_START
+public const ALIGN_CENTER: int       = ui.ALIGN_CENTER
+public const ALIGN_END: int          = ui.ALIGN_END
+
+public const WEIGHT_LIGHT: int       = ui.WEIGHT_LIGHT
+public const WEIGHT_REGULAR: int     = ui.WEIGHT_REGULAR
+public const WEIGHT_MEDIUM: int      = ui.WEIGHT_MEDIUM
+public const WEIGHT_SEMIBOLD: int    = ui.WEIGHT_SEMIBOLD
+public const WEIGHT_BOLD: int        = ui.WEIGHT_BOLD
+
+public const DECOR_NONE: int         = ui.DECOR_NONE
+public const DECOR_UNDERLINE: int    = ui.DECOR_UNDERLINE
+public const DECOR_LINE_THROUGH: int = ui.DECOR_LINE_THROUGH
+public const DECOR_OVERLINE: int     = ui.DECOR_OVERLINE
+
+public const IC_HOME: int          = ui.IC_HOME
+public const IC_TASKS: int         = ui.IC_TASKS
+public const IC_LAYERS: int        = ui.IC_LAYERS
+public const IC_PALETTE: int       = ui.IC_PALETTE
+public const IC_SUN: int           = ui.IC_SUN
+public const IC_MOON: int          = ui.IC_MOON
+public const IC_GLOBE: int         = ui.IC_GLOBE
+public const IC_PLAY: int          = ui.IC_PLAY
+public const IC_PAUSE: int         = ui.IC_PAUSE
+public const IC_REFRESH: int       = ui.IC_REFRESH
+public const IC_PLUS: int          = ui.IC_PLUS
+public const IC_MINUS: int         = ui.IC_MINUS
+public const IC_CLOSE: int         = ui.IC_CLOSE
+public const IC_CHECK: int         = ui.IC_CHECK
+public const IC_BOLT: int          = ui.IC_BOLT
+public const IC_STAR: int          = ui.IC_STAR
+public const IC_SETTINGS: int      = ui.IC_SETTINGS
+public const IC_SEARCH: int        = ui.IC_SEARCH
+public const IC_BELL: int          = ui.IC_BELL
+public const IC_HEART: int         = ui.IC_HEART
+public const IC_INFO: int          = ui.IC_INFO
+public const IC_TRASH: int         = ui.IC_TRASH
+public const IC_CHEVRON_LEFT: int  = ui.IC_CHEVRON_LEFT
+public const IC_CHEVRON_RIGHT: int = ui.IC_CHEVRON_RIGHT
+public const IC_MENU: int          = ui.IC_MENU
+public const IC_SLIDERS: int       = ui.IC_SLIDERS
+public const IC_CLOCK: int         = ui.IC_CLOCK
+public const IC_USER: int          = ui.IC_USER
+public const IC_SPARKLE: int       = ui.IC_SPARKLE
+public const IC_SWAP: int          = ui.IC_SWAP
+public const IC_FILTER: int        = ui.IC_FILTER
+public const IC_SEND: int          = ui.IC_SEND
 
 static var g_m3_inited: bool = false
 
@@ -10,42 +70,42 @@ public apply_theme() -> void:
   if g_m3_inited:
     return
   g_m3_inited = true
-  # Authentic Material 3 Light (Indigo/Violet Tonal) & Dark Schemes
+  # Authentic Material 3 Light (Tonal Violet/Indigo) & Dark ColorSchemes
   ui.set_light_theme(layout.Theme(
     dark: false,
-    bg: ui.rgb(254, 247, 255),            # M3 Surface (#FEF7FF)
-    surface: ui.rgb(243, 237, 247),       # M3 Surface Container (#F3EDF7)
-    surface_hi: ui.rgb(247, 242, 250),    # M3 Surface Container Low (#F7F2FA)
-    surface_border: ui.rgba(121, 116, 126, 48), # M3 Outline Variant
-    text: ui.rgb(29, 27, 32),             # M3 On Surface (#1D1B20)
-    text_muted: ui.rgb(73, 69, 79),       # M3 On Surface Variant (#49454F)
-    primary: ui.rgb(103, 80, 164),        # M3 Primary (#6750A4)
-    primary_hi: ui.rgb(122, 98, 184),
-    primary_text: ui.rgb(255, 255, 255),
+    bg: ui.rgb(254, 247, 255),                  # M3 Surface (#FEF7FF)
+    surface: ui.rgb(243, 237, 247),             # M3 Surface Container (#F3EDF7)
+    surface_hi: ui.rgb(247, 242, 250),          # M3 Surface Container Low (#F7F2FA)
+    surface_border: ui.rgba(121, 116, 126, 60), # M3 Outline Variant
+    text: ui.rgb(29, 27, 32),                   # M3 On Surface (#1D1B20)
+    text_muted: ui.rgb(73, 69, 79),             # M3 On Surface Variant (#49454F)
+    primary: ui.rgb(103, 80, 164),              # M3 Primary (#6750A4)
+    primary_hi: ui.rgb(118, 94, 180),
+    primary_text: ui.rgb(255, 255, 255),        # M3 On Primary
     accent: ui.rgb(103, 80, 164),
     accent_hi: ui.rgb(122, 98, 184),
-    secondary: ui.rgb(232, 222, 248),     # M3 Secondary Container (#E8DEF8)
+    secondary: ui.rgb(232, 222, 248),           # M3 Secondary Container (#E8DEF8)
     secondary_hi: ui.rgb(220, 208, 242),
-    divider: ui.rgba(121, 116, 126, 44),
-    elev_shadow: ui.rgba(29, 27, 32, 16),
+    divider: ui.rgba(121, 116, 126, 46),
+    elev_shadow: ui.rgba(29, 27, 32, 20),
     success: ui.rgb(24, 134, 78),
     warning: ui.rgb(186, 112, 14),
     error: ui.rgb(179, 38, 30)
   ))
   ui.set_dark_theme(layout.Theme(
     dark: true,
-    bg: ui.rgb(20, 18, 24),               # M3 Dark Surface (#141218)
-    surface: ui.rgb(33, 31, 38),          # M3 Dark Surface Container (#211F26)
-    surface_hi: ui.rgb(43, 41, 48),       # M3 Dark Surface Container High (#2B2930)
-    surface_border: ui.rgba(147, 143, 153, 52),
-    text: ui.rgb(230, 224, 233),          # M3 Dark On Surface (#E6E0E9)
-    text_muted: ui.rgb(202, 196, 208),
-    primary: ui.rgb(208, 188, 255),       # M3 Dark Primary (#D0BCFF)
+    bg: ui.rgb(20, 18, 24),                     # M3 Dark Surface (#141218)
+    surface: ui.rgb(33, 31, 38),                # M3 Dark Surface Container (#211F26)
+    surface_hi: ui.rgb(43, 41, 48),             # M3 Dark Surface Container High (#2B2930)
+    surface_border: ui.rgba(147, 143, 153, 56), # M3 Dark Outline Variant
+    text: ui.rgb(230, 224, 233),                # M3 Dark On Surface (#E6E0E9)
+    text_muted: ui.rgb(202, 196, 208),          # M3 Dark On Surface Variant (#CAC4D0)
+    primary: ui.rgb(208, 188, 255),             # M3 Dark Primary (#D0BCFF)
     primary_hi: ui.rgb(222, 206, 255),
-    primary_text: ui.rgb(56, 30, 114),    # M3 On Primary Dark (#381E72)
+    primary_text: ui.rgb(56, 30, 114),          # M3 Dark On Primary (#381E72)
     accent: ui.rgb(208, 188, 255),
     accent_hi: ui.rgb(222, 206, 255),
-    secondary: ui.rgb(74, 68, 88),        # M3 Dark Secondary Container (#4A4458)
+    secondary: ui.rgb(74, 68, 88),              # M3 Dark Secondary Container (#4A4458)
     secondary_hi: ui.rgb(92, 84, 110),
     divider: ui.rgba(147, 143, 153, 42),
     elev_shadow: ui.rgba(0, 0, 0, 96),
@@ -54,9 +114,33 @@ public apply_theme() -> void:
     error: ui.rgb(242, 184, 181)
   ))
 
+# =========================================================================
+# App Lifecycle, MediaQuery & Multi-Activity Helpers (Zero Boilerplate!)
+# =========================================================================
+public run(title: String, on_build: CFn<() -> void>, on_tick: CFn<(f32) -> void> = null, width: int = 1080, height: int = 720) -> void:
+  apply_theme()
+  ui.app_run(title, on_build: on_build, on_tick: on_tick, width: width, height: height)
+
+public set_overlay_activity(cls_name: String) -> void:
+  ui.set_overlay_activity(cls_name)
+public open_overlay() -> void:
+  ui.open_overlay()
+public close_overlay() -> void:
+  ui.close_overlay()
+public is_overlay() -> bool = ui.is_overlay()
+public overlay_is_open() -> bool = ui.overlay_is_open()
+public is_compact() -> bool = ui.is_compact()
+public is_expanded() -> bool = ui.is_expanded()
+public env_int(name: String, default_val: int) -> int = ui.env_int(name, default_val)
+public tr(rtl: bool, ar: String, en: String) -> String = ui.tr(rtl, ar, en)
+public format_mmss(sec: int) -> String = ui.format_mmss(sec)
+
+# =========================================================================
+# Scaffold, TopAppBar, Scroll, Layout Containers & NavigationBar
+# =========================================================================
 public begin_scaffold(rtl: bool = true, dark: bool = false) -> void:
   apply_theme()
-  ui.begin_scaffold(rtl: rtl, dark: dark, padding: 14.0, gap: 12.0)
+  ui.begin_scaffold(rtl: rtl, dark: dark, padding: if ui.is_compact(): 12.0 else: 16.0, gap: 12.0)
 
 public end_body() -> void:
   ui.end_scaffold_body()
@@ -67,56 +151,237 @@ public end() -> void:
 public begin_app_bar() -> void:
   th = ui.theme()
   st = ui.style(bg: th.bg, bg2: th.bg, border_width: 0.0, shadow_blur: 0.0, radius: 0.0)
-  ui.begin_card(padding: 6.0, gap: 8.0, box: st)
+  ui.begin_card(padding: 4.0, gap: 8.0, box: st)
   ui.begin_row(gap: 10.0)
 
 public end_app_bar() -> void:
   ui.end()
   ui.end()
 
+public begin_scroll(slot: int = 0) -> void:
+  ui.begin_scroll(padding: 2.0, gap: 12.0, flex: 1.0, slot: slot)
+
+public begin_row(gap: double = 10.0, flex: double = 0.0, main_align: int = MAIN_START, cross_align: int = CROSS_CENTER) -> void:
+  ui.begin_row(gap: gap, flex: flex, main_align: main_align, cross_align: cross_align)
+
+public begin_col(gap: double = 10.0, flex: double = 0.0, main_align: int = MAIN_START, cross_align: int = CROSS_STRETCH) -> void:
+  ui.begin_col(gap: gap, flex: flex, main_align: main_align, cross_align: cross_align)
+
+public begin_wrap(gap: double = 8.0, run_gap: double = 8.0) -> void:
+  ui.begin_wrap(gap: gap, run_gap: run_gap)
+
+public begin_grid(columns: int = 2, spacing: double = 12.0) -> void:
+  ui.begin_grid(columns: columns, spacing: spacing, run_spacing: spacing)
+
+# =========================================================================
+# Material 3 Cards (ElevatedCard, FilledCard, OutlinedCard)
+# =========================================================================
 public begin_card(elevated: bool = false, padding: double = 16.0, gap: double = 10.0, flex: double = 0.0) -> void:
   th = ui.theme()
-  st = if elevated: ui.style(bg: th.surface_hi, bg2: th.surface_hi, border_width: 0.0, radius: 24.0, shadow_blur: 5.0) else: ui.style(bg: th.surface, bg2: th.surface, border_color: th.surface_border, border_width: 0.8, radius: 24.0, shadow_blur: 0.0)
+  st = if elevated: ui.style(bg: th.surface_hi, bg2: th.surface_hi, border_width: 0.0, radius: 20.0, shadow_blur: 5.0) else: ui.style(bg: th.surface, bg2: th.surface, border_color: th.surface_border, border_width: 0.8, radius: 20.0, shadow_blur: 0.0)
   ui.begin_card(padding: padding, gap: gap, flex: flex, box: st)
 
+public begin_elevated_card(padding: double = 16.0, gap: double = 10.0, flex: double = 0.0) -> void:
+  begin_card(elevated: true, padding: padding, gap: gap, flex: flex)
+
+public begin_filled_card(padding: double = 16.0, gap: double = 10.0, flex: double = 0.0) -> void:
+  th = ui.theme()
+  st = ui.style(bg: th.surface, bg2: th.surface, border_width: 0.0, radius: 20.0, shadow_blur: 0.0)
+  ui.begin_card(padding: padding, gap: gap, flex: flex, box: st)
+
+public begin_outlined_card(padding: double = 16.0, gap: double = 10.0, flex: double = 0.0) -> void:
+  th = ui.theme()
+  st = ui.style(bg: th.bg, bg2: th.bg, border_color: th.surface_border, border_width: 1.0, radius: 20.0, shadow_blur: 0.0)
+  ui.begin_card(padding: padding, gap: gap, flex: flex, box: st)
+
+# =========================================================================
+# Material 3 Buttons (Filled, Tonal, Elevated, Outlined, Text, Icon, FAB, Segmented)
+# =========================================================================
 public filled_button(txt: String, icon_cp: int = 0, flex: double = 0.0) -> bool:
   th = ui.theme()
-  st = ui.style(bg: th.primary, bg2: th.primary, fg: th.primary_text, radius: 999.0, shadow_blur: 0.0, height: 44.0)
+  st = ui.style(bg: th.primary, bg2: th.primary, fg: th.primary_text, radius: 999.0, shadow_blur: 0.0, height: 42.0)
   return ui.btn(txt, variant: ui.BTN_PRIMARY, flex: flex, icon_cp: icon_cp, box: st)
 
 public tonal_button(txt: String, icon_cp: int = 0, flex: double = 0.0) -> bool:
   th = ui.theme()
-  st = ui.style(bg: th.secondary, bg2: th.secondary, fg: th.text, border_width: 0.0, radius: 999.0, shadow_blur: 0.0, height: 44.0)
+  st = ui.style(bg: th.secondary, bg2: th.secondary, fg: th.text, border_width: 0.0, radius: 999.0, shadow_blur: 0.0, height: 42.0)
   return ui.btn(txt, variant: ui.BTN_SECONDARY, flex: flex, icon_cp: icon_cp, box: st)
+
+public elevated_button(txt: String, icon_cp: int = 0, flex: double = 0.0) -> bool:
+  th = ui.theme()
+  st = ui.style(bg: th.surface_hi, bg2: th.surface_hi, fg: th.primary, border_width: 0.0, radius: 999.0, shadow_blur: 4.0, height: 42.0)
+  return ui.btn(txt, variant: ui.BTN_PRIMARY, flex: flex, icon_cp: icon_cp, box: st)
 
 public outlined_button(txt: String, icon_cp: int = 0, flex: double = 0.0) -> bool:
   th = ui.theme()
-  st = ui.style(fg: th.primary, border_color: th.surface_border, border_width: 1.2, radius: 999.0, shadow_blur: 0.0, height: 44.0)
+  st = ui.style(fg: th.primary, border_color: th.surface_border, border_width: 1.2, radius: 999.0, shadow_blur: 0.0, height: 42.0)
   return ui.outlined_btn(txt, flex: flex, icon_cp: icon_cp, box: st)
+
+public text_button(txt: String, icon_cp: int = 0, flex: double = 0.0) -> bool:
+  th = ui.theme()
+  st = ui.style(fg: th.primary, border_width: 0.0, radius: 999.0, shadow_blur: 0.0, height: 40.0)
+  return ui.text_btn(txt, flex: flex, icon_cp: icon_cp, box: st)
+
+public icon_button(icon_cp: int, tonal: bool = false) -> bool:
+  th = ui.theme()
+  st = if tonal: ui.style(bg: th.secondary, fg: th.text, border_width: 0.0, radius: 20.0, shadow_blur: 0.0) else: ui.style(bg: th.bg, fg: th.text_muted, border_width: 0.0, radius: 20.0, shadow_blur: 0.0)
+  return ui.icon_btn(icon_cp, size: 40.0, variant: if tonal: ui.BTN_SECONDARY else: ui.BTN_GHOST, box: st)
 
 public fab(icon_cp: int, label: String = "") -> bool:
   th = ui.theme()
   bg = if th.dark: ui.rgb(79, 55, 139) else: ui.rgb(234, 221, 255)
   fg = if th.dark: ui.rgb(234, 221, 255) else: ui.rgb(33, 0, 93)
-  st = ui.style(bg: bg, bg2: bg, fg: fg, radius: 16.0, shadow_blur: 8.0)
+  st = ui.style(bg: bg, bg2: bg, fg: fg, radius: 16.0, shadow_blur: 6.0)
   return ui.fab(icon_cp, label: label, box: st)
 
+public begin_segmented_bar() -> void:
+  th = ui.theme()
+  st = ui.style(bg: th.bg, bg2: th.bg, border_color: th.surface_border, border_width: 1.1, radius: 999.0, shadow_blur: 0.0)
+  ui.begin_card(padding: 3.0, gap: 0.0, box: st)
+  ui.begin_row(gap: 3.0)
+
+public segment(txt: String, selected: bool, icon_cp: int = 0) -> bool:
+  th = ui.theme()
+  st = if selected: ui.style(bg: th.secondary, bg2: th.secondary, fg: th.text, border_width: 0.0, radius: 999.0, shadow_blur: 0.0, height: 36.0) else: ui.style(bg: th.bg, bg2: th.bg, fg: th.text_muted, border_width: 0.0, radius: 999.0, shadow_blur: 0.0, height: 36.0)
+  return ui.btn(txt, variant: if selected: ui.BTN_SECONDARY else: ui.BTN_GHOST, flex: 1.0, icon_cp: if selected: ui.IC_CHECK else: icon_cp, box: st)
+
+public end_segmented_bar() -> void:
+  ui.end()
+  ui.end()
+
+# =========================================================================
+# Material 3 TextFields (Outlined & Filled) + Context Menu Accessors
+# =========================================================================
+public outlined_text_field(slot: int, label: String = "", placeholder: String = "", icon_cp: int = 0) -> bool:
+  return ui.text_field(slot, label: label, placeholder: placeholder, outlined: true, icon_cp: icon_cp)
+
+public filled_text_field(slot: int, label: String = "", placeholder: String = "", icon_cp: int = 0) -> bool:
+  return ui.text_field(slot, label: label, placeholder: placeholder, outlined: false, icon_cp: icon_cp)
+
+public text_value(slot: int) -> String = ui.text_field_value(slot)
+public set_text(slot: int, s: String) -> void:
+  ui.text_field_set(slot, s)
+public clear_text(slot: int) -> void:
+  ui.text_field_clear(slot)
+public text_is_empty(slot: int) -> bool = ui.text_field_is_empty(slot)
+public open_text_menu(slot: int) -> void:
+  ui.text_field_open_menu(slot)
+
+# =========================================================================
+# Material 3 Chips, Badges, Controls, Progress, Tiles & Typography Scale
+# =========================================================================
 public chip(txt: String, selected: bool, icon_cp: int = 0) -> bool:
   th = ui.theme()
-  st = if selected: ui.style(bg: th.secondary, fg: th.text, border_width: 0.0, radius: 10.0) else: ui.style(bg: th.bg, fg: th.text_muted, border_color: th.surface_border, border_width: 1.0, radius: 10.0)
+  st = if selected: ui.style(bg: th.secondary, fg: th.text, border_width: 0.0, radius: 8.0) else: ui.style(bg: th.bg, fg: th.text_muted, border_color: th.surface_border, border_width: 1.0, radius: 8.0)
   return ui.filter_chip(txt, selected, icon_cp: icon_cp, box: st)
 
+public badge(txt: String, icon_cp: int = 0) -> void:
+  th = ui.theme()
+  ui.pill(txt, bg: th.secondary, fg: th.primary, radius: 999.0, icon_cp: icon_cp)
+
+public switch_tile(txt: String, checked: bool, subtitle: String = "") -> bool:
+  return ui.switch_tile(txt, checked, subtitle: subtitle)
+
+public checkbox_tile(txt: String, checked: bool, subtitle: String = "") -> bool:
+  th = ui.theme()
+  st = ui.style(bg: th.surface_hi, border_color: th.surface_border, border_width: 0.0, radius: 12.0)
+  return ui.check_tile(txt, checked, subtitle: subtitle, box: st)
+
+public radio_tile(txt: String, selected: bool) -> bool:
+  th = ui.theme()
+  st = ui.style(bg: if selected: th.secondary else: th.surface_hi, border_color: if selected: th.primary else: th.surface_border, border_width: 1.0, radius: 12.0)
+  return ui.radio_tile(txt, selected, box: st)
+
+public list_tile(title: String, subtitle: String = "", icon_cp: int = 0) -> bool:
+  th = ui.theme()
+  st = ui.style(bg: th.surface_hi, border_width: 0.0, radius: 14.0)
+  return ui.list_tile(title, subtitle: subtitle, icon_cp: icon_cp, box: st)
+
+public slider(label: String, val: double, min_v: double = 0.0, max_v: double = 100.0, slot: int = 0) -> double:
+  th = ui.theme()
+  return ui.slider(label, val, min_v: min_v, max_v: max_v, slot: slot, color: th.primary)
+
+public linear_progress(ratio: double, slot: int = 0) -> void:
+  th = ui.theme()
+  ui.progress(ratio, color: th.primary, color2: th.primary, height: 6.0, slot: slot)
+
+public circular_progress(ratio: double, size: double = 58.0, label: String = "", slot: int = 0) -> void:
+  th = ui.theme()
+  ui.circular_progress(ratio, size: size, stroke: 5.0, color: th.primary, track_color: th.secondary, label: label, slot: slot)
+
+public avatar(txt: String = "", icon_cp: int = 0, size: double = 40.0, online: bool = false) -> void:
+  th = ui.theme()
+  ui.avatar(txt: txt, icon_cp: icon_cp, size: size, bg: th.primary, fg: th.primary_text, online: online)
+
+public image(slot: int, width: double = 0.0, height: double = 112.0, radius: double = 16.0) -> void:
+  ui.image(slot, width: width, height: height, radius: radius, border_width: 0.0)
+
+public divider() -> void:
+  ui.line()
+
+public expand() -> void:
+  ui.expand()
+
+public icon(icon_cp: int, size: double = 22.0, primary: bool = false) -> void:
+  th = ui.theme()
+  ui.icon(icon_cp, size: size, color: if primary: th.primary else: th.text_muted)
+
+# Material 3 Typography Scale (Full Letter/Word Spacing, Line Height & Decoration Control!)
+public headline(txt: String, letter_spacing: double = 0.0, word_spacing: double = 0.0) -> void:
+  ui.label(txt, size: 22.0, weight: ui.WEIGHT_BOLD, line_height: 1.32, letter_spacing: letter_spacing, word_spacing: word_spacing)
+
+public title(txt: String, letter_spacing: double = 0.0, word_spacing: double = 0.0) -> void:
+  ui.label(txt, size: 17.5, weight: ui.WEIGHT_SEMIBOLD, line_height: 1.36, letter_spacing: letter_spacing, word_spacing: word_spacing)
+
+public body(txt: String, muted: bool = false, letter_spacing: double = 0.0, word_spacing: double = 0.0, line_height: double = 1.44, decoration: int = 0) -> void:
+  ui.label(txt, size: 14.5, muted: muted, weight: ui.WEIGHT_REGULAR, line_height: line_height, letter_spacing: letter_spacing, word_spacing: word_spacing, decoration: decoration)
+
+public caption(txt: String, letter_spacing: double = 0.0) -> void:
+  ui.label(txt, size: 12.5, muted: true, weight: ui.WEIGHT_REGULAR, line_height: 1.38, letter_spacing: letter_spacing)
+
+public label(txt: String, size: double = 15.0, muted: bool = false, weight: int = WEIGHT_REGULAR, letter_spacing: double = 0.0, word_spacing: double = 0.0, line_height: double = 1.42, decoration: int = 0) -> void:
+  ui.label(txt, size: size, muted: muted, weight: weight, line_height: line_height, letter_spacing: letter_spacing, word_spacing: word_spacing, decoration: decoration)
+
+# =========================================================================
+# Material 3 NavigationBar, AlertDialog, ModalBottomSheet & SnackBar
+# =========================================================================
 public begin_nav_bar() -> void:
   th = ui.theme()
-  st = ui.style(bg: th.surface, bg2: th.surface, border_width: 0.0, radius: 22.0, shadow_blur: 0.0)
-  ui.begin_card(padding: 6.0, gap: 0.0, box: st)
-  ui.begin_row(gap: 4.0)
+  st = ui.style(bg: th.surface, bg2: th.surface, border_width: 0.0, radius: 18.0, shadow_blur: 0.0)
+  ui.begin_card(padding: 4.0, gap: 0.0, box: st)
+  ui.begin_row(gap: 2.0)
 
 public nav_destination(label: String, selected: bool, icon_cp: int, badge_dot: bool = false) -> bool:
   th = ui.theme()
+  # border_width: 0.0 activates the authentic M3 64x32dp icon-only pill indicator!
   st = ui.style(bg: th.secondary, fg: if selected: th.primary else: th.text_muted, border_width: 0.0, radius: 16.0)
   return ui.nav_tab(label, selected, icon_cp: icon_cp, badge_dot: badge_dot, box: st)
 
 public end_nav_bar() -> void:
   ui.end()
   ui.end()
+
+public begin_alert_dialog(max_w: double = 360.0) -> bool:
+  th = ui.theme()
+  # Authentic M3 Dialog: SurfaceContainerHigh, 28dp corners, subtle elevation, zero neon border!
+  dlg_bg = if th.dark: ui.rgb(43, 41, 48) else: ui.rgb(236, 230, 240)
+  st = ui.style(bg: dlg_bg, bg2: dlg_bg, border_width: 0.0, radius: 28.0, shadow_blur: 14.0)
+  return ui.begin_dialog(max_w: max_w, padding: 24.0, gap: 14.0, radius: 28.0, box: st)
+
+public begin_modal_bottom_sheet(max_w: double = 560.0) -> bool:
+  th = ui.theme()
+  sh_bg = if th.dark: ui.rgb(33, 31, 38) else: ui.rgb(247, 242, 250)
+  st = ui.style(bg: sh_bg, bg2: sh_bg, border_width: 0.0, radius: 28.0, shadow_blur: 14.0)
+  return ui.begin_modal_sheet(max_w: max_w, padding: 20.0, gap: 12.0, radius: 28.0, box: st)
+
+public begin_overlay_sheet(rtl: bool = true, dark: bool = false, max_w: double = 560.0) -> bool:
+  apply_theme()
+  th = ui.theme()
+  sh_bg = if dark: ui.rgb(33, 31, 38) else: ui.rgb(247, 242, 250)
+  st = ui.style(bg: sh_bg, bg2: sh_bg, border_width: 0.0, radius: 28.0, shadow_blur: 16.0)
+  return ui.begin_sheet(rtl: rtl, dark: dark, max_w: max_w, padding: 20.0, gap: 12.0, radius: 28.0, box: st)
+
+public show_snackbar(msg: String, action_label: String = "") -> void:
+  ui.show_snackbar(msg, action_label: action_label, duration: 3.8)
+
+public snackbar_action_pressed() -> bool = ui.snackbar_action_pressed()

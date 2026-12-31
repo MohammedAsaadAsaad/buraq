@@ -15,11 +15,51 @@ public const ALIGN_START: int  = 0
 public const ALIGN_CENTER: int = 1
 public const ALIGN_END: int    = 2
 
+# Text Decorations
+public const DECOR_NONE: int         = 0
+public const DECOR_UNDERLINE: int    = 1
+public const DECOR_LINE_THROUGH: int = 2
+public const DECOR_OVERLINE: int     = 3
+
 # Font Weights (Crisp coverage gamma — zero corner distortion!)
-public const WEIGHT_LIGHT: int   = 300
-public const WEIGHT_REGULAR: int = 400
-public const WEIGHT_MEDIUM: int  = 500
-public const WEIGHT_BOLD: int    = 700
+public const WEIGHT_LIGHT: int    = 300
+public const WEIGHT_REGULAR: int  = 400
+public const WEIGHT_MEDIUM: int   = 500
+public const WEIGHT_SEMIBOLD: int = 600
+public const WEIGHT_BOLD: int     = 700
+
+public value class TextStyle:
+  size: double = 15.0
+  weight: int = 400
+  color: u32 = 0 to u32
+  letter_spacing: double = 0.0
+  word_spacing: double = 0.0
+  line_height: double = 1.42
+  align: int = 0
+  max_lines: int = 0
+  decoration: int = 0
+
+static var g_letter_sp: double = 0.0
+static var g_word_sp: double = 0.0
+
+public set_spacing(letter_sp: double, word_sp: double) -> void:
+  g_letter_sp = letter_sp
+  g_word_sp = word_sp
+
+is_arabic_connected_visual(cp: int) -> bool:
+  # Contextual Arabic presentation forms (U+FE80..U+FEFC):
+  # Keep cursive Arabic letters connected unless isolated/space!
+  return cp >= 0xFE80 and cp <= 0xFEFC
+
+public glyph_extra_advance(cp: int, next_cp: int) -> double:
+  var extra = 0.0
+  if cp == 0x20:
+    extra = extra + g_word_sp
+  if g_letter_sp != 0.0 and next_cp != 0:
+    # Apply letter_spacing cleanly everywhere except between two cursive-joined Arabic glyphs
+    if not (is_arabic_connected_visual(cp) and is_arabic_connected_visual(next_cp)):
+      extra = extra + g_letter_sp
+  return extra
 
 public weight_to_sdf_bias(weight: int) -> double:
   if weight >= 700: return 0.78
@@ -530,8 +570,10 @@ measure_visual_width(n: int, font_size: double) -> double:
   scale = font_size / ATLAS_BASE_PX
   var w = 0.0
   for i in 0..<n:
-    gm = lookup_glyph(g_cps_visual[i])
-    w = w + gm.adv * scale
+    cp = g_cps_visual[i]
+    nxt = if i + 1 < n: g_cps_visual[i + 1] else: 0
+    gm = lookup_glyph(cp)
+    w = w + gm.adv * scale + glyph_extra_advance(cp, nxt)
   return w
 
 public measure_text_width_ptr(p: Ptr<u8>, byte_len: int, font_size: double, dir: int) -> double:
@@ -558,8 +600,10 @@ measure_raw_slice_width(start: int, slice_len: int, font_size: double, base_rtl:
   scale = font_size / ATLAS_BASE_PX
   var w = 0.0
   for i in 0..<sl:
-    gm = lookup_glyph(g_cps_shaped[i])
-    w = w + gm.adv * scale
+    cp = g_cps_shaped[i]
+    nxt = if i + 1 < sl: g_cps_shaped[i + 1] else: 0
+    gm = lookup_glyph(cp)
+    w = w + gm.adv * scale + glyph_extra_advance(cp, nxt)
   return w
 
 public layout_paragraph_ptr(p: Ptr<u8>, byte_len: int, font_size: double, max_w: double, max_lines: int, line_height: double, dir: int) -> ParagraphMetrics:

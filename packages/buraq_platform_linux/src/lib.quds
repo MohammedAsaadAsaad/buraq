@@ -192,6 +192,8 @@ poll_events() -> bool:
     return false
   g_inp.just_pressed = false
   g_inp.just_released = false
+  g_inp.right_click = false
+  g_inp.scroll_y = 0.0
   g_inp.key_code = 0
   unsafe:
     while XPending(g_dpy) > (0 to c_int):
@@ -199,20 +201,49 @@ poll_events() -> bool:
       XNextEvent(g_dpy, addr_of(ev))
       et = ev.ev_type to int
       if et == 2:
-        ks = XLookupKeysym(addr_of(ev) to Ptr<void>, 0 to c_int) to int
+        state = ((ev.raw.asPtr().offset(80)) to Ptr<u32>).read() to int
+        shift = (state & 1) != 0
+        ctrl  = (state & 4) != 0
+        ks = XLookupKeysym(addr_of(ev) to Ptr<void>, if shift: (1 to c_int) else: (0 to c_int)) to int
         g_inp.key_code = ks
         if ks == 0xFF1B:
           g_running = false
+        else if ks == 0xFF08:
+          core.text_input_backspace()
+        else if ks == 0xFF0D or ks == 0xFF8D:
+          core.text_input_enter()
+        else if ctrl and (ks == 99 or ks == 67):
+          core.text_input_shortcut(core.SHORTCUT_COPY)
+        else if ctrl and (ks == 120 or ks == 88):
+          core.text_input_shortcut(core.SHORTCUT_CUT)
+        else if ctrl and (ks == 118 or ks == 86):
+          core.text_input_shortcut(core.SHORTCUT_PASTE)
+        else if ctrl and (ks == 97 or ks == 65):
+          core.text_input_shortcut(core.SHORTCUT_SELECT_ALL)
+        else if ks >= 32 and ks <= 126:
+          core.text_input_push_codepoint(ks)
+        else if (ks & 0x01000000) != 0:
+          core.text_input_push_codepoint(ks & 0x00FFFFFF)
       else if et == 4:
+        btn = ((ev.raw.asPtr().offset(84)) to Ptr<u32>).read() to int
         g_inp.mx = ((ev.raw.asPtr().offset(64)) to Ptr<i32>).read() to double
         g_inp.my = ((ev.raw.asPtr().offset(68)) to Ptr<i32>).read() to double
-        g_inp.down = true
-        g_inp.just_pressed = true
+        if btn == 4:
+          g_inp.scroll_y = g_inp.scroll_y + 1.0
+        else if btn == 5:
+          g_inp.scroll_y = g_inp.scroll_y - 1.0
+        else if btn == 3:
+          g_inp.right_click = true
+        else:
+          g_inp.down = true
+          g_inp.just_pressed = true
       else if et == 5:
+        btn = ((ev.raw.asPtr().offset(84)) to Ptr<u32>).read() to int
         g_inp.mx = ((ev.raw.asPtr().offset(64)) to Ptr<i32>).read() to double
         g_inp.my = ((ev.raw.asPtr().offset(68)) to Ptr<i32>).read() to double
-        g_inp.down = false
-        g_inp.just_released = true
+        if btn == 1:
+          g_inp.down = false
+          g_inp.just_released = true
       else if et == 6:
         g_inp.mx = ((ev.raw.asPtr().offset(64)) to Ptr<i32>).read() to double
         g_inp.my = ((ev.raw.asPtr().offset(68)) to Ptr<i32>).read() to double

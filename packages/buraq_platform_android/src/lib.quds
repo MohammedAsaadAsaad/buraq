@@ -460,7 +460,14 @@ render_thread_main(arg: Ptr<void>) -> Ptr<void>:
           empty_inp = core.InputState()
           root_id = g_on_build(log_w, log_h) to int
           layout.tree_run_frame(root_id, w to int, h to int, empty_inp, 0.0)
+      ime_req = core.ime_take_request()
+      clip_out = core.clipboard_take_sync_out()
       unlock_render()
+
+      if ime_req != 0:
+        jni_set_soft_keyboard(act_ptr, ime_req > 0)
+      if clip_out:
+        jni_set_android_clipboard(act_ptr)
 
       eglSwapBuffers(dpy, surf)
 
@@ -669,9 +676,154 @@ jni_is_overlay_activity(act_ptr: Ptr<ANativeActivity>) -> bool:
       exc_clear(env)
   return is_ov
 
+# =========================================================================
+# 100% Pure-Quds JNI Soft Keyboard (IME) & Android ClipboardManager Bridge
+# Byte-verified against Android NDK 27 <jni.h> (arm64-v8a & x86_64)
+# =========================================================================
+value class JNINativeMethod:
+  name: Ptr<u8> = null
+  signature: Ptr<u8> = null
+  fn_ptr: Ptr<void> = null
+
+jni_native_commit_utf8(env: Ptr<void>, thiz: Ptr<void>, jbytes: Ptr<void>) -> void:
+  if env == null or jbytes == null:
+    return
+  unsafe:
+    env_tbl = (env to Ptr<Ptr<u8>>).read()
+    get_len = ((env_tbl.offset(1368)) to Ptr<CFn<(Ptr<void>, Ptr<void>) -> i32>>).read()
+    get_els = ((env_tbl.offset(1472)) to Ptr<CFn<(Ptr<void>, Ptr<void>, Ptr<u8>) -> Ptr<u8>>>).read()
+    rel_els = ((env_tbl.offset(1536)) to Ptr<CFn<(Ptr<void>, Ptr<void>, Ptr<u8>, i32) -> void>>).read()
+    n = get_len(env, jbytes) to int
+    if n > 0:
+      els = get_els(env, jbytes, null)
+      if els != null:
+        lock_render()
+        core.text_input_push_utf8(els, n)
+        unlock_render()
+        rel_els(env, jbytes, els, 2 to i32)
+
+jni_native_key_action(env: Ptr<void>, thiz: Ptr<void>, action: i32) -> void:
+  a = action to int
+  lock_render()
+  if a == 1: core.text_input_backspace()
+  else if a == 2: core.text_input_enter()
+  unlock_render()
+
+jni_native_sync_clipboard_in(env: Ptr<void>, thiz: Ptr<void>, jbytes: Ptr<void>) -> void:
+  if env == null or jbytes == null:
+    return
+  unsafe:
+    env_tbl = (env to Ptr<Ptr<u8>>).read()
+    get_len = ((env_tbl.offset(1368)) to Ptr<CFn<(Ptr<void>, Ptr<void>) -> i32>>).read()
+    get_els = ((env_tbl.offset(1472)) to Ptr<CFn<(Ptr<void>, Ptr<void>, Ptr<u8>) -> Ptr<u8>>>).read()
+    rel_els = ((env_tbl.offset(1536)) to Ptr<CFn<(Ptr<void>, Ptr<void>, Ptr<u8>, i32) -> void>>).read()
+    n = get_len(env, jbytes) to int
+    if n > 0:
+      els = get_els(env, jbytes, null)
+      if els != null:
+        lock_render()
+        core.clipboard_set_utf8(els, n, true)
+        unlock_render()
+        rel_els(env, jbytes, els, 2 to i32)
+
+jni_register_ime_natives(act_ptr: Ptr<ANativeActivity>) -> void:
+  if act_ptr == null:
+    return
+  unsafe:
+    act = act_ptr.read()
+    env = act.env
+    if env == null or act.clazz == null:
+      return
+    env_tbl = (env to Ptr<Ptr<u8>>).read()
+    exc_clear = ((env_tbl.offset(136)) to Ptr<CFn<(Ptr<void>) -> void>>).read()
+    del_ref = ((env_tbl.offset(184)) to Ptr<CFn<(Ptr<void>, Ptr<void>) -> void>>).read()
+    get_obj_cls = ((env_tbl.offset(248)) to Ptr<CFn<(Ptr<void>, Ptr<void>) -> Ptr<void>>>).read()
+    reg_natives = ((env_tbl.offset(1720)) to Ptr<CFn<(Ptr<void>, Ptr<void>, Ptr<JNINativeMethod>, i32) -> i32>>).read()
+    exc_chk = ((env_tbl.offset(1824)) to Ptr<CFn<(Ptr<void>) -> u8>>).read()
+    act_cls = get_obj_cls(env, act.clazz)
+    if act_cls != null:
+      var methods: [JNINativeMethod; 3] = [
+        JNINativeMethod(name: "nativeCommitUtf8".asCStr(), signature: "([B)V".asCStr(), fn_ptr: fn_ptr(jni_native_commit_utf8) to Ptr<void>),
+        JNINativeMethod(name: "nativeKeyAction".asCStr(), signature: "(I)V".asCStr(), fn_ptr: fn_ptr(jni_native_key_action) to Ptr<void>),
+        JNINativeMethod(name: "nativeSyncClipboardIn".asCStr(), signature: "([B)V".asCStr(), fn_ptr: fn_ptr(jni_native_sync_clipboard_in) to Ptr<void>)
+      ]
+      reg_natives(env, act_cls, methods.asPtr(), 3 to i32)
+      if exc_chk(env) != (0 to u8):
+        exc_clear(env)
+      del_ref(env, act_cls)
+
+jni_set_soft_keyboard(act_ptr: Ptr<ANativeActivity>, show: bool) -> void:
+  if act_ptr == null:
+    return
+  unsafe:
+    act = act_ptr.read()
+    vm = act.vm
+    if vm == null or act.clazz == null:
+      return
+    vm_tbl = (vm to Ptr<Ptr<u8>>).read()
+    attach_fn = ((vm_tbl.offset(32)) to Ptr<CFn<(Ptr<void>, Ptr<Ptr<void>>, Ptr<void>) -> i32>>).read()
+    detach_fn = ((vm_tbl.offset(40)) to Ptr<CFn<(Ptr<void>) -> i32>>).read()
+    var env: Ptr<void> = null
+    if attach_fn(vm, addr_of(env), null) != (0 to i32) or env == null:
+      return
+    env_tbl = (env to Ptr<Ptr<u8>>).read()
+    exc_clear = ((env_tbl.offset(136)) to Ptr<CFn<(Ptr<void>) -> void>>).read()
+    del_ref = ((env_tbl.offset(184)) to Ptr<CFn<(Ptr<void>, Ptr<void>) -> void>>).read()
+    get_obj_cls = ((env_tbl.offset(248)) to Ptr<CFn<(Ptr<void>, Ptr<void>) -> Ptr<void>>>).read()
+    get_mid = ((env_tbl.offset(264)) to Ptr<CFn<(Ptr<void>, Ptr<void>, Ptr<u8>, Ptr<u8>) -> Ptr<void>>>).read()
+    call_void_a = ((env_tbl.offset(504)) to Ptr<CFn<(Ptr<void>, Ptr<void>, Ptr<void>, Ptr<u64>) -> void>>).read()
+    exc_chk = ((env_tbl.offset(1824)) to Ptr<CFn<(Ptr<void>) -> u8>>).read()
+    act_cls = get_obj_cls(env, act.clazz)
+    if act_cls != null:
+      mid = get_mid(env, act_cls, "buraqSetKeyboard".asCStr(), "(Z)V".asCStr())
+      if mid != null:
+        var args: [u64; 1] = [if show: (1 to u64) else: (0 to u64)]
+        call_void_a(env, act.clazz, mid, args.asPtr())
+      del_ref(env, act_cls)
+    if exc_chk(env) != (0 to u8):
+      exc_clear(env)
+    detach_fn(vm)
+
+jni_set_android_clipboard(act_ptr: Ptr<ANativeActivity>) -> void:
+  if act_ptr == null:
+    return
+  unsafe:
+    act = act_ptr.read()
+    vm = act.vm
+    if vm == null or act.clazz == null:
+      return
+    vm_tbl = (vm to Ptr<Ptr<u8>>).read()
+    attach_fn = ((vm_tbl.offset(32)) to Ptr<CFn<(Ptr<void>, Ptr<Ptr<void>>, Ptr<void>) -> i32>>).read()
+    detach_fn = ((vm_tbl.offset(40)) to Ptr<CFn<(Ptr<void>) -> i32>>).read()
+    var env: Ptr<void> = null
+    if attach_fn(vm, addr_of(env), null) != (0 to i32) or env == null:
+      return
+    env_tbl = (env to Ptr<Ptr<u8>>).read()
+    exc_clear = ((env_tbl.offset(136)) to Ptr<CFn<(Ptr<void>) -> void>>).read()
+    del_ref = ((env_tbl.offset(184)) to Ptr<CFn<(Ptr<void>, Ptr<void>) -> void>>).read()
+    get_obj_cls = ((env_tbl.offset(248)) to Ptr<CFn<(Ptr<void>, Ptr<void>) -> Ptr<void>>>).read()
+    get_mid = ((env_tbl.offset(264)) to Ptr<CFn<(Ptr<void>, Ptr<void>, Ptr<u8>, Ptr<u8>) -> Ptr<void>>>).read()
+    call_void_a = ((env_tbl.offset(504)) to Ptr<CFn<(Ptr<void>, Ptr<void>, Ptr<void>, Ptr<u64>) -> void>>).read()
+    new_str = ((env_tbl.offset(1336)) to Ptr<CFn<(Ptr<void>, Ptr<u8>) -> Ptr<void>>>).read()
+    exc_chk = ((env_tbl.offset(1824)) to Ptr<CFn<(Ptr<void>) -> u8>>).read()
+    act_cls = get_obj_cls(env, act.clazz)
+    if act_cls != null:
+      mid = get_mid(env, act_cls, "buraqSetClipboard".asCStr(), "(Ljava/lang/String;)V".asCStr())
+      if mid != null:
+        jtxt = new_str(env, core.clipboard_ptr())
+        if jtxt != null:
+          var args: [u64; 1] = [(jtxt to usize) to u64]
+          call_void_a(env, act.clazz, mid, args.asPtr())
+          del_ref(env, jtxt)
+      del_ref(env, act_cls)
+    if exc_chk(env) != (0 to u8):
+      exc_clear(env)
+    detach_fn(vm)
+
 @export("ANativeActivity_onCreate")
 public ANativeActivity_onCreate(activity: Ptr<ANativeActivity>, savedState: Ptr<void>, savedStateSize: usize) -> void:
   ensure_mutexes()
+  jni_register_ime_natives(activity)
   ov_by_cls = jni_is_overlay_activity(activity)
   lock_state()
   var slot = 0

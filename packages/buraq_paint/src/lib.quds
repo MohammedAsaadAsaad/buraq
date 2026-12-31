@@ -10,10 +10,16 @@ public const ALIGN_START: int  = txt.ALIGN_START
 public const ALIGN_CENTER: int = txt.ALIGN_CENTER
 public const ALIGN_END: int    = txt.ALIGN_END
 
-public const WEIGHT_LIGHT: int   = txt.WEIGHT_LIGHT
-public const WEIGHT_REGULAR: int = txt.WEIGHT_REGULAR
-public const WEIGHT_MEDIUM: int  = txt.WEIGHT_MEDIUM
-public const WEIGHT_BOLD: int    = txt.WEIGHT_BOLD
+public const WEIGHT_LIGHT: int    = txt.WEIGHT_LIGHT
+public const WEIGHT_REGULAR: int  = txt.WEIGHT_REGULAR
+public const WEIGHT_MEDIUM: int   = txt.WEIGHT_MEDIUM
+public const WEIGHT_SEMIBOLD: int = txt.WEIGHT_SEMIBOLD
+public const WEIGHT_BOLD: int     = txt.WEIGHT_BOLD
+
+public const DECOR_NONE: int         = txt.DECOR_NONE
+public const DECOR_UNDERLINE: int    = txt.DECOR_UNDERLINE
+public const DECOR_LINE_THROUGH: int = txt.DECOR_LINE_THROUGH
+public const DECOR_OVERLINE: int     = txt.DECOR_OVERLINE
 
 public const IC_HOME: int          = txt.IC_HOME
 public const IC_TASKS: int         = txt.IC_TASKS
@@ -232,10 +238,17 @@ public draw_image(slot: int, x: double, y: double, w: double, h: double, radius:
   push_instance(x, y, w, h, c, c, radius, 0.0, 5.0, 0.0, 0.0, 0.0, 1.0, 1.0)
   flush()
 
+public set_text_spacing(letter_sp: double, word_sp: double) -> void:
+  txt.set_spacing(letter_sp, word_sp)
+
 public measure_text_ptr(p: Ptr<u8>, byte_len: int, font_size: double, dir: int) -> double = txt.measure_text_width_ptr(p, byte_len, font_size, dir)
 public measure_text(s: String, font_size: double, dir: int) -> double = txt.measure_text_width(s, font_size, dir)
 
-public measure_paragraph_ptr(p: Ptr<u8>, byte_len: int, font_size: double, max_w: double, max_lines: int, line_height: double, dir: int) -> txt.ParagraphMetrics = txt.layout_paragraph_ptr(p, byte_len, font_size, max_w, max_lines, line_height, dir)
+public measure_paragraph_ptr(p: Ptr<u8>, byte_len: int, font_size: double, max_w: double, max_lines: int, line_height: double, dir: int, letter_sp: double = 0.0, word_sp: double = 0.0) -> txt.ParagraphMetrics:
+  txt.set_spacing(letter_sp, word_sp)
+  pm = txt.layout_paragraph_ptr(p, byte_len, font_size, max_w, max_lines, line_height, dir)
+  txt.set_spacing(0.0, 0.0)
+  return pm
 
 draw_visual_run(x: double, y: double, n: int, font_size: double, color: u32, weight: int = 500) -> void:
   if n <= 0:
@@ -247,6 +260,7 @@ draw_visual_run(x: double, y: double, n: int, font_size: double, color: u32, wei
   var pen_x = x
   for i in 0..<n:
     cp = txt.visual_cp_at(i)
+    nxt = if i + 1 < n: txt.visual_cp_at(i + 1) else: 0
     gm = txt.lookup_glyph(cp)
     if gm.found and gm.w > 0 and gm.h > 0:
       gx = pen_x + (gm.bx to double) * scale
@@ -258,9 +272,10 @@ draw_visual_run(x: double, y: double, n: int, font_size: double, color: u32, wei
       u1 = ((gm.x + gm.w) to double) * inv_w
       v1 = ((gm.y + gm.h) to double) * inv_h
       push_instance(gx, gy, gw, gh, color, color, bias, 0.0, 3.0, 0.0, u0, v0, u1, v1)
-    pen_x = pen_x + gm.adv * scale
+    pen_x = pen_x + gm.adv * scale + txt.glyph_extra_advance(cp, nxt)
 
-public draw_paragraph_ptr(x: double, y: double, w: double, p: Ptr<u8>, byte_len: int, font_size: double, color: u32, max_lines: int, line_height: double, text_align: int, dir: int, weight: int = 500) -> void:
+public draw_paragraph_ptr(x: double, y: double, w: double, p: Ptr<u8>, byte_len: int, font_size: double, color: u32, max_lines: int, line_height: double, text_align: int, dir: int, weight: int = 500, letter_sp: double = 0.0, word_sp: double = 0.0, decoration: int = 0) -> void:
+  txt.set_spacing(letter_sp, word_sp)
   pm = txt.layout_paragraph_ptr(p, byte_len, font_size, w, max_lines, line_height, dir)
   lh = font_size * (if line_height > 0.5: line_height else: 1.42)
   cnt = txt.para_line_count()
@@ -276,6 +291,13 @@ public draw_paragraph_ptr(x: double, y: double, w: double, p: Ptr<u8>, byte_len:
       lx = if pm.base_rtl: (x + w - lw) else: x
     ly = y + (li to double) * lh
     draw_visual_run(lx, ly, vis_n, font_size, color, weight)
+    if decoration != DECOR_NONE and lw > 1.0:
+      thick = if font_size >= 20.0: 1.8 else: 1.2
+      var dy = ly + font_size * 1.12
+      if decoration == DECOR_LINE_THROUGH: dy = ly + font_size * 0.56
+      else if decoration == DECOR_OVERLINE: dy = ly + font_size * 0.08
+      draw_rect(lx, dy, lw, thick, thick * 0.5, color)
+  txt.set_spacing(0.0, 0.0)
 
 public draw_text_ptr(x: double, y: double, p: Ptr<u8>, byte_len: int, font_size: double, color: u32, dir: int, weight: int = 500) -> void:
   n = txt.shape_and_bidi_ptr(p, byte_len, dir)

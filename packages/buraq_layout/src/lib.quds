@@ -36,9 +36,11 @@ public const NK_LIST_TILE: int   = 22
 public const NK_RADIO: int       = 23
 public const NK_SLIDER: int      = 24
 public const NK_CIRCULAR: int    = 25
-public const NK_DIALOG: int      = 26
-public const NK_SNACKBAR: int    = 27
-public const NK_IMAGE: int       = 28
+public const NK_DIALOG: int       = 26
+public const NK_SNACKBAR: int     = 27
+public const NK_IMAGE: int        = 28
+public const NK_TEXT_FIELD: int   = 29
+public const NK_CONTEXT_MENU: int = 30
 
 # Button Variants (Classic + Extended)
 public const BTN_PRIMARY: int    = 0
@@ -220,6 +222,9 @@ value class Node:
   font_size: double = 16.0
   font_weight: int = 500
   line_height: double = 1.42
+  letter_spacing: double = 0.0
+  word_spacing: double = 0.0
+  text_decor: int = 0
   max_lines: int = 0
   text_align: int = 0
   main_align: int = 0
@@ -287,6 +292,30 @@ static var g_sheet_dragging: bool = false
 static var g_scroll_offsets: [double; 8] = [0.0; 8]
 static var g_scroll_vel: [double; 8] = [0.0; 8]
 static var g_spin_phase: double = 0.0
+
+# Built-in Auto-Managed Material 3 SnackBar Controller
+static var g_sb_msg: [u8; 256] = [0 to u8; 256]
+static var g_sb_msg_len: int = 0
+static var g_sb_act: [u8; 64] = [0 to u8; 64]
+static var g_sb_act_len: int = 0
+static var g_sb_ttl: double = 0.0
+static var g_sb_action_clicked: bool = false
+
+# Built-in UTF-8 TextField Pool (8 independent fields x 512 bytes) + Floating Context Menu
+const TF_SLOTS: int = 8
+const TF_CAP: int   = 512
+static var g_tf_buf: [u8; 4096] = [0 to u8; 4096]
+static var g_tf_len: [int; 8] = [0; 8]
+static var g_tf_sel_all: [bool; 8] = [false; 8]
+static var g_tf_focused: int = -1
+static var g_tf_submitted: int = -1
+static var g_tf_blink: double = 0.0
+static var g_tf_menu_slot: int = -1
+static var g_tf_menu_x: double = 0.0
+static var g_tf_menu_y: double = 0.0
+static var g_tf_menu_hover: int = -1
+static var g_press_hold_t: double = 0.0
+static var g_long_press_fired: bool = false
 
 spring_value(slot: int, target: double, dt: double) -> double:
   idx = slot % 32
@@ -634,6 +663,10 @@ public s_begin_scaffold(rtl: bool = true, dark: bool = true, padding: double = 1
 
 public s_end_scaffold_body() -> void:
   end_scope()
+  if g_sb_ttl > 0.0 and g_sb_msg_len > 0:
+    mount_managed_snackbar()
+  if g_tf_menu_slot >= 0:
+    mount_context_menu()
 
 public s_begin_sheet(rtl: bool = true, dark: bool = true, max_w: double = 580.0, padding: double = 18.0, gap: double = 11.0, radius: double = 24.0, style: BoxStyle = BoxStyle()) -> bool:
   tree_begin(rtl, dark, true)
@@ -643,7 +676,18 @@ public s_begin_sheet(rtl: bool = true, dark: bool = true, max_w: double = 580.0,
   push_parent(id)
   return was_auto_clicked(act)
 
-public s_begin_dialog(max_w: double = 420.0, padding: double = 22.0, gap: double = 12.0, radius: double = 24.0, style: BoxStyle = BoxStyle()) -> bool:
+public s_begin_modal_sheet(max_w: double = 580.0, padding: double = 20.0, gap: double = 12.0, radius: double = 28.0, style: BoxStyle = BoxStyle()) -> bool:
+  act = next_auto_id()
+  id = overlay_sheet(cur_parent(), max_w: max_w, padding: padding, gap: gap, radius: radius, dismiss_action: act)
+  if id >= 0:
+    var n = g_nodes[id]
+    n.stack_pos = POS_FILL
+    g_nodes[id] = n
+  apply_style(id, style)
+  push_parent(id)
+  return was_auto_clicked(act)
+
+public s_begin_dialog(max_w: double = 420.0, padding: double = 24.0, gap: double = 14.0, radius: double = 28.0, style: BoxStyle = BoxStyle()) -> bool:
   act = next_auto_id()
   id = alloc_node(NK_DIALOG, cur_parent())
   if id >= 0:
@@ -720,7 +764,7 @@ public s_begin_container(padding: double = 14.0, gap: double = 10.0, radius: dou
   apply_style(id, style)
   push_parent(id)
 
-public s_label(label: String, size: double = 15.5, muted: bool = false, color: u32 = 0 to u32, weight: int = 0, max_lines: int = 0, align: int = 0, line_height: double = 1.42) -> void:
+public s_label(label: String, size: double = 15.5, muted: bool = false, color: u32 = 0 to u32, weight: int = 0, max_lines: int = 0, align: int = 0, line_height: double = 1.42, letter_spacing: double = 0.0, word_spacing: double = 0.0, decoration: int = 0) -> void:
   id = text(cur_parent(), label, font_size: size, muted: muted, color: color)
   if id >= 0:
     var n = g_nodes[id]
@@ -728,6 +772,9 @@ public s_label(label: String, size: double = 15.5, muted: bool = false, color: u
     n.max_lines = max_lines
     n.text_align = align
     n.line_height = line_height
+    n.letter_spacing = letter_spacing
+    n.word_spacing = word_spacing
+    n.text_decor = decoration
     g_nodes[id] = n
 
 public s_icon(icon_cp: int, size: double = 22.0, color: u32 = 0 to u32, weight: int = 500) -> void:
@@ -941,6 +988,199 @@ public s_circular_progress(ratio: double, size: double = 58.0, stroke: double = 
       n.text_len = label.byteLength
     g_nodes[id] = n
 
+public snackbar_show(message: String, action_label: String = "", duration: double = 3.8) -> void:
+  var ml = message.byteLength
+  if ml > 254: ml = 254
+  unsafe:
+    p = message.asCStr()
+    for i in 0..<ml: g_sb_msg[i] = p.offset(i).read()
+    g_sb_msg[ml] = 0 to u8
+  g_sb_msg_len = ml
+  var al = action_label.byteLength
+  if al > 62: al = 62
+  unsafe:
+    ap = action_label.asCStr()
+    for i in 0..<al: g_sb_act[i] = ap.offset(i).read()
+    g_sb_act[al] = 0 to u8
+  g_sb_act_len = al
+  g_sb_ttl = if duration > 0.5: duration else: 3.5
+  g_sb_action_clicked = false
+
+public snackbar_dismiss() -> void:
+  g_sb_ttl = 0.0
+
+public snackbar_visible() -> bool = (g_sb_ttl > 0.0 and g_sb_msg_len > 0)
+
+public snackbar_take_action() -> bool:
+  v = g_sb_action_clicked
+  g_sb_action_clicked = false
+  return v
+
+mount_managed_snackbar() -> void:
+  if g_sb_msg_len <= 0:
+    return
+  act = next_auto_id()
+  id = alloc_node(NK_SNACKBAR, cur_parent())
+  if id >= 0:
+    var n = g_nodes[id]
+    unsafe:
+      n.text_off = arena_push(cstr_to_string(g_sb_msg.asPtr()))
+      n.text_len = g_sb_msg_len
+      if g_sb_act_len > 0:
+        n.text2_off = arena_push(cstr_to_string(g_sb_act.asPtr()))
+        n.text2_len = g_sb_act_len
+    n.action_id = act
+    n.font_size = 14.0
+    n.radius = 6.0
+    n.fixed_h = 50.0
+    n.stack_pos = POS_BOTTOM_CENTER
+    g_nodes[id] = n
+  if was_auto_clicked(act):
+    g_sb_ttl = 0.0
+    if g_sb_act_len > 0:
+      g_sb_action_clicked = true
+
+# =========================================================================
+# Built-in UTF-8 TextField Buffer Pool & Floating Context Menu
+# =========================================================================
+tf_buf_ptr(slot: int) -> Ptr<u8>:
+  idx = slot % TF_SLOTS
+  unsafe:
+    return g_tf_buf.asPtr().offset(idx * TF_CAP)
+
+public text_field_set(slot: int, s: String) -> void:
+  idx = slot % TF_SLOTS
+  base = idx * TF_CAP
+  var n = s.byteLength
+  if n > TF_CAP - 2: n = TF_CAP - 2
+  unsafe:
+    p = s.asCStr()
+    for i in 0..<n:
+      g_tf_buf[base + i] = p.offset(i).read()
+    g_tf_buf[base + n] = 0 to u8
+  g_tf_len[idx] = n
+  g_tf_sel_all[idx] = false
+
+public text_field_get(slot: int) -> String:
+  idx = slot % TF_SLOTS
+  if g_tf_len[idx] <= 0:
+    return ""
+  unsafe:
+    return cstr_to_string(tf_buf_ptr(idx))
+
+public text_field_clear(slot: int) -> void:
+  idx = slot % TF_SLOTS
+  g_tf_len[idx] = 0
+  g_tf_buf[idx * TF_CAP] = 0 to u8
+  g_tf_sel_all[idx] = false
+
+public text_field_is_empty(slot: int) -> bool = (g_tf_len[slot % TF_SLOTS] <= 0)
+
+public text_field_open_menu(slot: int) -> void:
+  g_tf_focused = slot % TF_SLOTS
+  g_tf_menu_slot = slot % TF_SLOTS
+
+tf_append_utf8(slot: int, p: Ptr<u8>, byte_len: int) -> void:
+  idx = slot % TF_SLOTS
+  if p == null or byte_len <= 0:
+    return
+  if g_tf_sel_all[idx]:
+    text_field_clear(idx)
+  base = idx * TF_CAP
+  var cur = g_tf_len[idx]
+  var i = 0
+  unsafe:
+    while i < byte_len and cur < TF_CAP - 2:
+      b = p.offset(i).read()
+      if b != (0 to u8):
+        g_tf_buf[base + cur] = b
+        cur = cur + 1
+      i = i + 1
+    g_tf_buf[base + cur] = 0 to u8
+  g_tf_len[idx] = cur
+  g_tf_sel_all[idx] = false
+
+tf_backspace(slot: int) -> void:
+  idx = slot % TF_SLOTS
+  if g_tf_sel_all[idx]:
+    text_field_clear(idx)
+    return
+  var cur = g_tf_len[idx]
+  if cur <= 0:
+    return
+  base = idx * TF_CAP
+  # Delete one full UTF-8 codepoint (skip continuation bytes 0x80..0xBF)
+  cur = cur - 1
+  while cur > 0 and ((g_tf_buf[base + cur] to int) & 0xC0) == 0x80:
+    cur = cur - 1
+  g_tf_buf[base + cur] = 0 to u8
+  g_tf_len[idx] = cur
+
+tf_exec_menu_action(slot: int, item_idx: int) -> void:
+  idx = slot % TF_SLOTS
+  if item_idx == 0:
+    # Cut (قص)
+    if g_tf_len[idx] > 0:
+      core.clipboard_set_utf8(tf_buf_ptr(idx), g_tf_len[idx], false)
+      text_field_clear(idx)
+      snackbar_show(if g_rtl: "تم قص النص إلى الحافظة" else: "Text cut to clipboard", if g_rtl: "إغلاق" else: "OK", 2.4)
+  else if item_idx == 1:
+    # Copy (نسخ)
+    if g_tf_len[idx] > 0:
+      core.clipboard_set_utf8(tf_buf_ptr(idx), g_tf_len[idx], false)
+      snackbar_show(if g_rtl: "تم نسخ النص إلى الحافظة" else: "Copied to clipboard", if g_rtl: "إغلاق" else: "OK", 2.4)
+  else if item_idx == 2:
+    # Paste (لصق)
+    cl = core.clipboard_len()
+    if cl > 0:
+      tf_append_utf8(idx, core.clipboard_ptr(), cl)
+      snackbar_show(if g_rtl: "تم اللصق من الحافظة" else: "Pasted from clipboard", "", 2.0)
+    else:
+      snackbar_show(if g_rtl: "الحافظة فارغة حالياً" else: "Clipboard is empty", "", 2.0)
+  else if item_idx == 3:
+    # Select All (تحديد الكل)
+    g_tf_sel_all[idx] = (g_tf_len[idx] > 0)
+  else if item_idx == 4:
+    # Clear (مسح)
+    text_field_clear(idx)
+  g_tf_menu_slot = -1
+
+mount_context_menu() -> void:
+  if g_tf_menu_slot < 0:
+    return
+  id = alloc_node(NK_CONTEXT_MENU, cur_parent())
+  if id >= 0:
+    var n = g_nodes[id]
+    n.variant = g_tf_menu_slot
+    n.stack_pos = POS_FILL
+    n.radius = 12.0
+    n.fixed_h = 46.0
+    g_nodes[id] = n
+
+public s_text_field(slot: int, label: String = "", placeholder: String = "", outlined: bool = true, icon_cp: int = 0, style: BoxStyle = BoxStyle()) -> bool:
+  idx = slot % TF_SLOTS
+  act = next_auto_id()
+  id = alloc_node(NK_TEXT_FIELD, cur_parent())
+  if id >= 0:
+    var n = g_nodes[id]
+    n.variant = idx
+    n.checked = outlined
+    n.text_off = arena_push(label)
+    n.text_len = label.byteLength
+    n.text2_off = arena_push(placeholder)
+    n.text2_len = placeholder.byteLength
+    n.icon_cp = icon_cp
+    n.action_id = act
+    n.font_size = 15.0
+    n.radius = if outlined: 12.0 else: 10.0
+    n.fixed_h = if label.byteLength > 0: 76.0 else: 56.0
+    g_nodes[id] = n
+  apply_style(id, style)
+  submitted = (g_tf_submitted == idx)
+  if submitted:
+    g_tf_submitted = -1
+  return submitted
+
 public s_snackbar(message: String, action_label: String = "", icon_cp: int = 0, style: BoxStyle = BoxStyle()) -> bool:
   act = next_auto_id()
   id = alloc_node(NK_SNACKBAR, cur_parent())
@@ -953,8 +1193,8 @@ public s_snackbar(message: String, action_label: String = "", icon_cp: int = 0, 
     n.icon_cp = icon_cp
     n.action_id = act
     n.font_size = 14.0
-    n.radius = 16.0
-    n.fixed_h = 52.0
+    n.radius = 6.0
+    n.fixed_h = 50.0
     n.stack_pos = POS_BOTTOM_CENTER
     g_nodes[id] = n
   apply_style(id, style)
@@ -1006,7 +1246,7 @@ measure_node(id: int, avail_w: double) -> void:
 
   if n.kind == NK_TEXT:
     tp = node_text_ptr(n)
-    pm = paint.measure_paragraph_ptr(tp, n.text_len, n.font_size, avail_w, n.max_lines, n.line_height, dir)
+    pm = paint.measure_paragraph_ptr(tp, n.text_len, n.font_size, avail_w, n.max_lines, n.line_height, dir, n.letter_spacing, n.word_spacing)
     n.meas_w = if pm.width < avail_w: pm.width else: avail_w
     n.meas_h = pm.height
   else if n.kind == NK_IMAGE:
@@ -1020,6 +1260,13 @@ measure_node(id: int, avail_w: double) -> void:
     else:
       n.meas_w = avail_w
       n.meas_h = n.fixed_h
+  else if n.kind == NK_TEXT_FIELD:
+    n.meas_w = if n.fixed_w > 0.0: n.fixed_w else: avail_w
+    n.meas_h = n.fixed_h
+  else if n.kind == NK_CONTEXT_MENU:
+    lim = avail_w - 20.0
+    n.meas_w = if lim < 340.0: lim else: 340.0
+    n.meas_h = n.fixed_h
   else if n.kind == NK_ICON or n.kind == NK_AVATAR or n.kind == NK_CIRCULAR:
     n.meas_w = n.fixed_w
     n.meas_h = n.fixed_h
@@ -1064,33 +1311,33 @@ measure_node(id: int, avail_w: double) -> void:
       tp2 = node_text2_ptr(n)
       pm2 = paint.measure_paragraph_ptr(tp2, n.text2_len, 12.5, if text_avail > 60.0: text_avail else: 60.0, 2, 1.30, dir)
       th_sum = th_sum + pm2.height + 2.0
-    var row_h = th_sum + 22.0
+    var row_h = th_sum + 24.0
     if row_h < n.fixed_h: row_h = n.fixed_h
     n.meas_w = avail_w
     n.meas_h = row_h
   else if n.kind == NK_SWITCH:
     tp = node_text_ptr(n)
-    text_avail = avail_w - 72.0
+    text_avail = avail_w - 76.0
     pm = paint.measure_paragraph_ptr(tp, n.text_len, n.font_size, if text_avail > 60.0: text_avail else: 60.0, 2, 1.32, dir)
     var th_sum = pm.height
     if n.text2_len > 0:
       tp2 = node_text2_ptr(n)
       pm2 = paint.measure_paragraph_ptr(tp2, n.text2_len, 12.5, if text_avail > 60.0: text_avail else: 60.0, 2, 1.30, dir)
       th_sum = th_sum + pm2.height + 2.0
-    var row_h = th_sum + 18.0
+    var row_h = th_sum + 22.0
     if row_h < n.fixed_h: row_h = n.fixed_h
     n.meas_w = avail_w
     n.meas_h = row_h
   else if n.kind == NK_LIST_TILE:
     tp = node_text_ptr(n)
-    text_avail = avail_w - (if n.icon_cp > 0: 76.0 else: 36.0)
-    pm = paint.measure_paragraph_ptr(tp, n.text_len, n.font_size, if text_avail > 60.0: text_avail else: 60.0, 2, 1.32, dir)
+    text_avail = avail_w - (if n.icon_cp > 0: 88.0 else: 48.0)
+    pm = paint.measure_paragraph_ptr(tp, n.text_len, n.font_size, if text_avail > 60.0: text_avail else: 60.0, 2, 1.34, dir)
     var th_sum = pm.height
     if n.text2_len > 0:
       tp2 = node_text2_ptr(n)
-      pm2 = paint.measure_paragraph_ptr(tp2, n.text2_len, 12.5, if text_avail > 60.0: text_avail else: 60.0, 2, 1.30, dir)
-      th_sum = th_sum + pm2.height + 3.0
-    var row_h = th_sum + 22.0
+      pm2 = paint.measure_paragraph_ptr(tp2, n.text2_len, 12.5, if text_avail > 60.0: text_avail else: 60.0, 2, 1.32, dir)
+      th_sum = th_sum + pm2.height + 4.0
+    var row_h = th_sum + 26.0
     if row_h < n.fixed_h: row_h = n.fixed_h
     n.meas_w = avail_w
     n.meas_h = row_h
@@ -1266,41 +1513,78 @@ layout_node(id: int, x: double, y: double, w: double, h: double, inp: core.Input
       ch = cn.next_sibling
     return
 
+  if n.kind == NK_CONTEXT_MENU:
+    mw = n.meas_w
+    mh = n.meas_h
+    var mx = g_tf_menu_x - mw * 0.5
+    if mx < 10.0: mx = 10.0
+    if mx + mw > w - 10.0: mx = w - mw - 10.0
+    var my = g_tf_menu_y - mh - 10.0
+    if my < core.safe_top() + 8.0:
+      my = g_tf_menu_y + 62.0
+    if my + mh > h - core.safe_bottom() - 12.0:
+      my = h - core.safe_bottom() - mh - 12.0
+    n.x = mx
+    n.y = my
+    n.w = mw
+    n.h = mh
+    g_nodes[id] = n
+    return
+
   n.x = x
   n.y = y
   n.w = w
   n.h = h
   g_nodes[id] = n
 
+  if n.kind == NK_TEXT_FIELD:
+    if g_tf_focused == n.variant or g_tf_menu_slot == n.variant:
+      g_tf_menu_x = x + w * 0.5
+      g_tf_menu_y = y
+
   if n.kind == NK_STACK:
+    # Modal Drag Monopoly: find topmost modal (Dialog / Sheet / ContextMenu)
+    var top_modal = -1
+    var scan = n.first_child
+    while scan >= 0:
+      sk = g_nodes[scan].kind
+      if sk == NK_DIALOG or sk == NK_SHEET or sk == NK_CONTEXT_MENU:
+        top_modal = scan
+      scan = g_nodes[scan].next_sibling
+
+    empty_inp = core.InputState()
+    var passed_modal = (top_modal < 0)
     var ch = n.first_child
     while ch >= 0:
+      if ch == top_modal:
+        passed_modal = true
+      ch_inp = if passed_modal: inp else: empty_inp
       cn = g_nodes[ch]
       if cn.stack_pos == POS_BOTTOM_END:
         cw = cn.meas_w
         ch_h = cn.meas_h
         # Respect RTL: END is left in RTL, right in LTR!
         cx = if g_rtl: (x + 18.0) else: (x + w - cw - 18.0)
-        cy = y + h - ch_h - core.safe_bottom() - 82.0
-        layout_node(ch, cx, cy, cw, ch_h, inp, dt)
+        cy = y + h - ch_h - core.safe_bottom() - 86.0
+        layout_node(ch, cx, cy, cw, ch_h, ch_inp, dt)
       else if cn.stack_pos == POS_BOTTOM_START:
         cw = cn.meas_w
         ch_h = cn.meas_h
         cx = if g_rtl: (x + w - cw - 18.0) else: (x + 18.0)
-        cy = y + h - ch_h - core.safe_bottom() - 82.0
-        layout_node(ch, cx, cy, cw, ch_h, inp, dt)
+        cy = y + h - ch_h - core.safe_bottom() - 86.0
+        layout_node(ch, cx, cy, cw, ch_h, ch_inp, dt)
       else if cn.stack_pos == POS_BOTTOM_CENTER:
         cw = cn.meas_w
         ch_h = cn.meas_h
         cx = x + (w - cw) * 0.5
-        cy = y + h - ch_h - core.safe_bottom() - 82.0
-        layout_node(ch, cx, cy, cw, ch_h, inp, dt)
+        cy = y + h - ch_h - core.safe_bottom() - 86.0
+        layout_node(ch, cx, cy, cw, ch_h, ch_inp, dt)
       else if cn.stack_pos == POS_CENTER:
         cw = cn.meas_w
         ch_h = cn.meas_h
-        layout_node(ch, x + (w - cw) * 0.5, y + (h - ch_h) * 0.5, cw, ch_h, inp, dt)
+        layout_node(ch, x + (w - cw) * 0.5, y + (h - ch_h) * 0.5, cw, ch_h, ch_inp, dt)
       else:
-        layout_node(ch, x, y, w, h, inp, dt)
+        layout_node(ch, x, y, w, h, ch_inp, dt)
       ch = cn.next_sibling
 
   else if n.kind == NK_GRID:
@@ -1561,6 +1845,55 @@ hit_test_node(id: int, inp: core.InputState, clip_x: double, clip_y: double, cli
   if inp.mx < clip_x or inp.mx > clip_r or inp.my < clip_y or inp.my > clip_b:
     return
 
+  if n.kind == NK_CONTEXT_MENU:
+    in_menu = inp.mx >= n.x and inp.mx <= (n.x + n.w) and inp.my >= n.y and inp.my <= (n.y + n.h)
+    if in_menu:
+      item_w = n.w / 5.0
+      var raw_idx = ((inp.mx - n.x) / item_w) to int
+      if raw_idx < 0: raw_idx = 0
+      if raw_idx > 4: raw_idx = 4
+      idx = if g_rtl: (4 - raw_idx) else: raw_idx
+      g_tf_menu_hover = idx
+      if inp.just_released and not inp.dragged:
+        tf_exec_menu_action(n.variant, idx)
+    else:
+      g_tf_menu_hover = -1
+      if inp.just_released and not inp.dragged:
+        g_tf_menu_slot = -1
+    return
+
+  if n.kind == NK_TEXT_FIELD:
+    slot = n.variant % TF_SLOTS
+    box_y = if n.text_len > 0: (n.y + 20.0) else: n.y
+    box_h = n.h - (if n.text_len > 0: 20.0 else: 0.0)
+    in_tf = inp.mx >= n.x and inp.mx <= (n.x + n.w) and inp.my >= box_y and inp.my <= (box_y + box_h)
+    if in_tf:
+      g_hovered_action = n.action_id
+      # Trailing Context Menu button (36dp wide) & Clear button (32dp wide)
+      menu_x = if g_rtl: (n.x + 6.0) else: (n.x + n.w - 38.0)
+      in_menu_btn = inp.mx >= menu_x and inp.mx <= (menu_x + 34.0)
+      clr_x = if g_rtl: (n.x + 40.0) else: (n.x + n.w - 72.0)
+      in_clr_btn = (g_tf_len[slot] > 0) and inp.mx >= clr_x and inp.mx <= (clr_x + 30.0)
+      if inp.right_click or (g_long_press_fired and inp.down):
+        g_tf_focused = slot
+        g_tf_menu_slot = slot
+        g_tf_menu_x = n.x + n.w * 0.5
+        g_tf_menu_y = box_y
+        g_long_press_fired = false
+        return
+      if inp.just_released and not inp.dragged:
+        g_tf_focused = slot
+        g_tf_menu_x = n.x + n.w * 0.5
+        g_tf_menu_y = box_y
+        if in_menu_btn:
+          g_tf_menu_slot = slot
+        else if in_clr_btn:
+          text_field_clear(slot)
+        else:
+          g_tf_sel_all[slot] = false
+          core.ime_request_show()
+    return
+
   if n.kind == NK_SHEET or n.kind == NK_DIALOG:
     in_box = inp.mx >= n.x and inp.mx <= (n.x + n.w) and inp.my >= n.y and inp.my <= (n.y + n.h)
     if not in_box:
@@ -1587,6 +1920,21 @@ hit_test_node(id: int, inp: core.InputState, clip_x: double, clip_y: double, cli
     if (n.x + n.w) < nx1: nx1 = n.x + n.w
     if (n.y + n.h) < ny1: ny1 = n.y + n.h
 
+  if n.kind == NK_STACK:
+    # Modal Touch Monopoly: if Dialog, Sheet, or ContextMenu is active, block all hit-testing behind it!
+    var top_modal = -1
+    var scan = n.first_child
+    while scan >= 0:
+      sk = g_nodes[scan].kind
+      if sk == NK_DIALOG or sk == NK_SHEET or sk == NK_CONTEXT_MENU:
+        top_modal = scan
+      scan = g_nodes[scan].next_sibling
+    var ch = if top_modal >= 0: top_modal else: n.first_child
+    while ch >= 0:
+      hit_test_node(ch, inp, nx0, ny0, nx1, ny1)
+      ch = g_nodes[ch].next_sibling
+    return
+
   var ch = n.first_child
   while ch >= 0:
     hit_test_node(ch, inp, nx0, ny0, nx1, ny1)
@@ -1603,7 +1951,7 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
 
   if n.kind == NK_SHEET or n.kind == NK_DIALOG:
     drag_fade = if n.kind == NK_SHEET and n.h > 1.0: core.clamp_f64(1.0 - (g_sheet_drag_y / (n.h * 0.85)), 0.15, 1.0) else: 1.0
-    fade_t = (if n.kind == NK_SHEET: core.clamp_f64(g_overlay_spring.pos, 0.0, 1.0) else: 1.0) * drag_fade
+    fade_t = (if n.kind == NK_SHEET and n.parent < 0: core.clamp_f64(g_overlay_spring.pos, 0.0, 1.0) else: 1.0) * drag_fade
     scrim_a = (96.0 * fade_t) to int
     paint.draw_rect(0.0, 0.0, log_w, log_h, 0.0, core.rgba(4, 8, 20, scrim_a))
     sh_blur = if n.shadow_blur >= 0.0: n.shadow_blur else: 14.0
@@ -1674,7 +2022,7 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
   else if n.kind == NK_TEXT:
     tp = node_text_ptr(n)
     col = if n.color != (0 to u32): n.color else: (if n.variant == 1: th.text_muted else: th.text)
-    paint.draw_paragraph_ptr(n.x, n.y, n.w, tp, n.text_len, n.font_size, col, n.max_lines, n.line_height, n.text_align, dir, n.font_weight)
+    paint.draw_paragraph_ptr(n.x, n.y, n.w, tp, n.text_len, n.font_size, col, n.max_lines, n.line_height, n.text_align, dir, n.font_weight, n.letter_spacing, n.word_spacing, n.text_decor)
 
   else if n.kind == NK_ICON:
     col = if n.color != (0 to u32): n.color else: th.text
@@ -1701,22 +2049,34 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
     tp = node_text_ptr(n)
     ip = node_text2_ptr(n)
     hov = (n.action_id > 0 and g_hovered_action == n.action_id)
-    if n.checked:
-      pill_bg = if n.color != (0 to u32): n.color else: core.color_lerp(core.rgba(14, 138, 168, 30), core.rgba(34, 184, 207, 42), tree_theme_t())
-      bcol = if n.border_color != (0 to u32): n.border_color else: th.accent
-      paint.draw_rect(n.x + 4.0, n.y + 4.0, n.w - 8.0, n.h - 8.0, n.radius, pill_bg)
-      if n.border_w != 0.0:
+    is_m3_pill = (n.border_w == 0.0)
+    if is_m3_pill:
+      # Authentic Material 3 NavigationBar: 64x32dp pill indicator ONLY behind the active icon!
+      pill_w = if (n.w - 8.0) < 64.0: (n.w - 8.0) else: 64.0
+      pill_x = n.x + (n.w - pill_w) * 0.5
+      if n.checked:
+        pill_bg = if n.color != (0 to u32): n.color else: th.secondary
+        paint.draw_rect(pill_x, n.y + 3.0, pill_w, 30.0, 15.0, pill_bg)
+      else if hov:
+        paint.draw_rect(pill_x, n.y + 3.0, pill_w, 30.0, 15.0, core.color_lerp(th.surface, th.secondary, 0.45))
+    else:
+      if n.checked:
+        pill_bg = if n.color != (0 to u32): n.color else: core.color_lerp(core.rgba(14, 138, 168, 30), core.rgba(34, 184, 207, 42), tree_theme_t())
+        bcol = if n.border_color != (0 to u32): n.border_color else: th.accent
+        paint.draw_rect(n.x + 4.0, n.y + 4.0, n.w - 8.0, n.h - 8.0, n.radius, pill_bg)
         paint.draw_border(n.x + 4.0, n.y + 4.0, n.w - 8.0, n.h - 8.0, n.radius, if n.border_w > 0.0: n.border_w else: 1.0, bcol)
-    else if hov:
-      paint.draw_rect(n.x + 4.0, n.y + 4.0, n.w - 8.0, n.h - 8.0, n.radius, th.secondary)
+      else if hov:
+        paint.draw_rect(n.x + 4.0, n.y + 4.0, n.w - 8.0, n.h - 8.0, n.radius, th.secondary)
     fg = if n.fg_color != (0 to u32): n.fg_color else: (if n.checked: (if th.dark: th.accent_hi else: th.accent) else: th.text_muted)
+    ic_y = if is_m3_pill: (n.y + 8.0) else: (n.y + 7.0)
     if n.icon_cp > 0:
-      paint.draw_icon(n.x + (n.w - 20.0) * 0.5, n.y + 7.0, 20.0, n.icon_cp, fg, if n.checked: paint.WEIGHT_BOLD else: paint.WEIGHT_REGULAR)
+      paint.draw_icon(n.x + (n.w - 20.0) * 0.5, ic_y, 20.0, n.icon_cp, fg, if n.checked: paint.WEIGHT_BOLD else: paint.WEIGHT_REGULAR)
     else:
       paint.draw_text_centered_ptr(n.x, n.y + 6.0, n.w, 22.0, ip, n.text2_len, 17.0, fg, core.DIR_LTR)
     if n.variant == 1:
-      paint.draw_rect(n.x + n.w * 0.5 + 8.0, n.y + 6.0, 7.0, 7.0, 3.5, th.error)
-    paint.draw_text_centered_ptr(n.x, n.y + 29.0, n.w, 20.0, tp, n.text_len, n.font_size, fg, dir, if n.checked: paint.WEIGHT_BOLD else: paint.WEIGHT_MEDIUM)
+      paint.draw_rect(n.x + n.w * 0.5 + 9.0, n.y + 6.0, 7.0, 7.0, 3.5, th.error)
+    lbl_col = if is_m3_pill: (if n.checked: th.text else: th.text_muted) else: fg
+    paint.draw_text_centered_ptr(n.x, if is_m3_pill: (n.y + 33.0) else: (n.y + 29.0), n.w, 18.0, tp, n.text_len, 11.5, lbl_col, dir, if n.checked: paint.WEIGHT_BOLD else: paint.WEIGHT_MEDIUM)
 
   else if n.kind == NK_ICON_BTN:
     hov = (n.action_id > 0 and g_hovered_action == n.action_id)
@@ -1854,32 +2214,32 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
     bw = if n.border_w >= 0.0: n.border_w else: 1.0
     if bw > 0.05:
       paint.draw_border(n.x, n.y, n.w, n.h, n.radius, bw, if n.border_color != (0 to u32): n.border_color else: th.surface_border)
-    var tx0 = n.x + 14.0
-    var tw_avail = n.w - 44.0
+    var tx0 = n.x + 16.0
+    var tw_avail = n.w - 48.0
     if n.icon_cp > 0:
-      ib_sz = 34.0
+      ib_sz = 36.0
       ib_x = if g_rtl: (n.x + n.w - 12.0 - ib_sz) else: (n.x + 12.0)
       ib_y = n.y + (n.h - ib_sz) * 0.5
-      paint.draw_rect(ib_x, ib_y, ib_sz, ib_sz, 10.0, core.color_lerp(th.secondary, th.accent, 0.20))
-      paint.draw_icon(ib_x + 7.0, ib_y + 7.0, 20.0, n.icon_cp, if th.dark: th.accent_hi else: th.accent, paint.WEIGHT_MEDIUM)
-      tw_avail = n.w - 86.0
+      paint.draw_rect(ib_x, ib_y, ib_sz, ib_sz, 10.0, core.color_lerp(th.secondary, th.accent, 0.16))
+      paint.draw_icon(ib_x + 8.0, ib_y + 8.0, 20.0, n.icon_cp, if th.dark: th.accent_hi else: th.accent, paint.WEIGHT_MEDIUM)
+      tw_avail = n.w - 88.0
       tx0 = if g_rtl: (n.x + 32.0) else: (n.x + 56.0)
     else:
-      tx0 = if g_rtl: (n.x + 32.0) else: (n.x + 14.0)
+      tx0 = if g_rtl: (n.x + 32.0) else: (n.x + 16.0)
     chev = if g_rtl: paint.IC_CHEVRON_LEFT else: paint.IC_CHEVRON_RIGHT
     cx = if g_rtl: (n.x + 12.0) else: (n.x + n.w - 28.0)
     paint.draw_icon(cx, n.y + (n.h - 16.0) * 0.5, 16.0, chev, th.text_muted, paint.WEIGHT_MEDIUM)
     fg = if n.fg_color != (0 to u32): n.fg_color else: th.text
-    pm1 = paint.measure_paragraph_ptr(tp, n.text_len, n.font_size, tw_avail, 2, 1.32, dir)
+    pm1 = paint.measure_paragraph_ptr(tp, n.text_len, n.font_size, tw_avail, 2, 1.34, dir)
     if n.text2_len > 0:
       tp2 = node_text2_ptr(n)
-      pm2 = paint.measure_paragraph_ptr(tp2, n.text2_len, 12.5, tw_avail, 2, 1.30, dir)
-      tot_th = pm1.height + 3.0 + pm2.height
+      pm2 = paint.measure_paragraph_ptr(tp2, n.text2_len, 12.5, tw_avail, 2, 1.32, dir)
+      tot_th = pm1.height + 4.0 + pm2.height
       y1 = n.y + (n.h - tot_th) * 0.5
-      paint.draw_paragraph_ptr(tx0, y1, tw_avail, tp, n.text_len, n.font_size, fg, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
-      paint.draw_paragraph_ptr(tx0, y1 + pm1.height + 3.0, tw_avail, tp2, n.text2_len, 12.5, th.text_muted, 2, 1.30, paint.ALIGN_START, dir, paint.WEIGHT_REGULAR)
+      paint.draw_paragraph_ptr(tx0, y1, tw_avail, tp, n.text_len, n.font_size, fg, 2, 1.34, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
+      paint.draw_paragraph_ptr(tx0, y1 + pm1.height + 4.0, tw_avail, tp2, n.text2_len, 12.5, th.text_muted, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_REGULAR)
     else:
-      paint.draw_paragraph_ptr(tx0, n.y + (n.h - pm1.height) * 0.5, tw_avail, tp, n.text_len, n.font_size, fg, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
+      paint.draw_paragraph_ptr(tx0, n.y + (n.h - pm1.height) * 0.5, tw_avail, tp, n.text_len, n.font_size, fg, 2, 1.34, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
 
   else if n.kind == NK_CHECKBOX:
     tp = node_text_ptr(n)
@@ -1895,10 +2255,10 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
     box_x = if g_rtl: (n.x + n.w - 14.0 - box_sz) else: (n.x + 14.0)
     acc = if n.color2 != (0 to u32): n.color2 else: th.accent
     box_col = core.color_lerp(th.secondary, acc, t)
-    paint.draw_rect(box_x, box_y, box_sz, box_sz, 7.0, box_col)
-    paint.draw_border(box_x, box_y, box_sz, box_sz, 7.0, 1.2, if n.checked: th.accent_hi else: th.surface_border)
+    paint.draw_rect(box_x, box_y, box_sz, box_sz, 6.0, box_col)
+    paint.draw_border(box_x, box_y, box_sz, box_sz, 6.0, 1.4, if n.checked: acc else: th.text_muted)
     if t > 0.35:
-      paint.draw_icon(box_x + 3.0, box_y + 3.0, 16.0, paint.IC_CHECK, core.rgb(255, 255, 255), paint.WEIGHT_BOLD)
+      paint.draw_icon(box_x + 3.0, box_y + 3.0, 16.0, paint.IC_CHECK, th.primary_text, paint.WEIGHT_BOLD)
     tx0 = if g_rtl: (n.x + 14.0) else: (box_x + box_sz + 12.0)
     tw_avail = n.w - 64.0
     txt_col = if n.fg_color != (0 to u32): n.fg_color else: core.color_lerp(th.text, th.text_muted, t * 0.45)
@@ -1954,19 +2314,24 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
   else if n.kind == NK_SWITCH:
     tp = node_text_ptr(n)
     t = spring_value(n.action_id % 32, if n.checked: 1.0 else: 0.0, dt)
-    track_w = 48.0
-    track_h = 26.0
+    track_w = 52.0
+    track_h = 30.0
     track_y = n.y + (n.h - track_h) * 0.5
     track_x = if g_rtl: n.x else: (n.x + n.w - track_w)
-    acc = if n.color != (0 to u32): n.color else: th.accent
-    track_col = core.color_lerp(th.secondary, acc, t)
-    paint.draw_rect(track_x, track_y, track_w, track_h, 13.0, track_col)
-    paint.draw_border(track_x, track_y, track_w, track_h, 13.0, 1.0, th.surface_border)
-    knob_x = track_x + 3.0 + t * (track_w - 26.0)
-    paint.draw_shadow(knob_x, track_y + 3.5, 20.0, 20.0, 10.0, 2.5, th.elev_shadow)
-    paint.draw_rect(knob_x, track_y + 3.0, 20.0, 20.0, 10.0, core.rgb(255, 255, 255))
-    tx0 = if g_rtl: (n.x + track_w + 12.0) else: n.x
-    tw_avail = n.w - track_w - 14.0
+    acc = if n.color != (0 to u32): n.color else: th.primary
+    track_col = core.color_lerp(th.surface_hi, acc, t)
+    paint.draw_rect(track_x, track_y, track_w, track_h, 15.0, track_col)
+    if t < 0.85:
+      paint.draw_border(track_x, track_y, track_w, track_h, 15.0, 1.8, core.color_lerp(th.text_muted, acc, t))
+    knob_sz = 16.0 + t * 8.0
+    knob_cx = (track_x + 15.0) + t * (track_w - 30.0)
+    knob_cy = track_y + track_h * 0.5
+    knob_col = core.color_lerp(th.text_muted, th.primary_text, t)
+    paint.draw_rect(knob_cx - knob_sz * 0.5, knob_cy - knob_sz * 0.5, knob_sz, knob_sz, knob_sz * 0.5, knob_col)
+    if t > 0.55:
+      paint.draw_icon(knob_cx - 7.0, knob_cy - 7.0, 14.0, paint.IC_CHECK, acc, paint.WEIGHT_BOLD)
+    tx0 = if g_rtl: (n.x + track_w + 14.0) else: n.x
+    tw_avail = n.w - track_w - 16.0
     fg = if n.fg_color != (0 to u32): n.fg_color else: th.text
     pm1 = paint.measure_paragraph_ptr(tp, n.text_len, n.font_size, tw_avail, 2, 1.32, dir)
     if n.text2_len > 0:
@@ -2028,18 +2393,111 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
       paint.draw_text_centered_ptr(n.x, n.y, n.w, n.h, tp, n.text_len, n.w * 0.24, th.text, dir, paint.WEIGHT_BOLD)
 
   else if n.kind == NK_SNACKBAR:
-    bg = if n.color != (0 to u32): n.color else: core.rgb(22, 32, 52)
-    fg = if n.fg_color != (0 to u32): n.fg_color else: core.rgb(245, 248, 255)
-    paint.draw_shadow(n.x, n.y + 6.0, n.w, n.h, n.radius, 18.0, core.rgba(0, 0, 0, 150))
-    paint.draw_rect(n.x, n.y, n.w, n.h, n.radius, bg)
-    paint.draw_border(n.x, n.y, n.w, n.h, n.radius, 1.2, th.accent)
+    # Authentic Material 3 SnackBar: Inverse Surface + On-Inverse-Surface + Inverse-Primary Action, zero neon outline!
+    inv_bg  = if th.dark: core.rgb(230, 224, 233) else: core.rgb(50, 47, 53)
+    inv_fg  = if th.dark: core.rgb(50, 47, 53)    else: core.rgb(245, 239, 247)
+    inv_act = if th.dark: core.rgb(103, 80, 164)  else: core.rgb(208, 188, 255)
+    bg = if n.color != (0 to u32): n.color else: inv_bg
+    fg = if n.fg_color != (0 to u32): n.fg_color else: inv_fg
+    rad = if n.radius >= 0.0: n.radius else: 6.0
+    paint.draw_shadow(n.x, n.y + 3.0, n.w, n.h, rad, 8.0, core.rgba(0, 0, 0, if th.dark: 110 else: 56))
+    paint.draw_rect(n.x, n.y, n.w, n.h, rad, bg)
     tp = node_text_ptr(n)
-    var tx0 = n.x + 16.0
+    var act_w = 0.0
+    if n.text2_len > 0:
+      tp2 = node_text2_ptr(n)
+      act_w = paint.measure_text_ptr(tp2, n.text2_len, 14.0, dir) + 22.0
+      ax = if g_rtl: (n.x + 10.0) else: (n.x + n.w - act_w - 6.0)
+      paint.draw_text_centered_ptr(ax, n.y, act_w, n.h, tp2, n.text2_len, 14.0, inv_act, dir, paint.WEIGHT_BOLD)
+    tx0 = if g_rtl: (n.x + act_w + 14.0) else: (n.x + 16.0)
+    tw_lim = n.w - act_w - 30.0
+    pm_sb = paint.measure_paragraph_ptr(tp, n.text_len, n.font_size, if tw_lim > 60.0: tw_lim else: 60.0, 2, 1.30, dir)
+    paint.draw_paragraph_ptr(tx0, n.y + (n.h - pm_sb.height) * 0.5, if tw_lim > 60.0: tw_lim else: 60.0, tp, n.text_len, n.font_size, fg, 2, 1.30, paint.ALIGN_START, dir, paint.WEIGHT_REGULAR)
+
+  else if n.kind == NK_TEXT_FIELD:
+    slot = n.variant % TF_SLOTS
+    focused = (g_tf_focused == slot)
+    outlined = n.checked
+    box_y = if n.text_len > 0: (n.y + 20.0) else: n.y
+    box_h = n.h - (if n.text_len > 0: 20.0 else: 0.0)
+    if n.text_len > 0:
+      lp = node_text_ptr(n)
+      lcol = if focused: th.primary else: th.text_muted
+      paint.draw_paragraph_ptr(n.x + 2.0, n.y, n.w - 4.0, lp, n.text_len, 12.5, lcol, 1, 1.3, paint.ALIGN_START, dir, if focused: paint.WEIGHT_BOLD else: paint.WEIGHT_MEDIUM)
+    tf_bg = if outlined: (if n.color != (0 to u32): n.color else: th.bg) else: (if n.color != (0 to u32): n.color else: th.surface_hi)
+    paint.draw_rect(n.x, box_y, n.w, box_h, n.radius, tf_bg)
+    if outlined:
+      bc = if focused: th.primary else: (if n.border_color != (0 to u32): n.border_color else: th.text_muted)
+      bw = if focused: 2.0 else: 1.1
+      paint.draw_border(n.x, box_y, n.w, box_h, n.radius, bw, bc)
+    else:
+      # Material 3 FilledTextField active bottom indicator
+      ind_h = if focused: 2.4 else: 1.0
+      paint.draw_rect(n.x + 2.0, box_y + box_h - ind_h, n.w - 4.0, ind_h, 1.0, if focused: th.primary else: th.text_muted)
+    # Leading icon
+    var lead_pad = 14.0
     if n.icon_cp > 0:
       ix = if g_rtl: (n.x + n.w - 34.0) else: (n.x + 14.0)
-      paint.draw_icon(ix, n.y + (n.h - 20.0) * 0.5, 20.0, n.icon_cp, th.accent_hi, paint.WEIGHT_MEDIUM)
-      tx0 = if g_rtl: (n.x + 16.0) else: (n.x + 42.0)
-    paint.draw_paragraph_ptr(tx0, n.y + (n.h - 19.0) * 0.5, n.w - 56.0, tp, n.text_len, n.font_size, fg, 1, 1.35, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
+      paint.draw_icon(ix, box_y + (box_h - 20.0) * 0.5, 20.0, n.icon_cp, if focused: th.primary else: th.text_muted, paint.WEIGHT_MEDIUM)
+      lead_pad = 44.0
+    # Trailing Context Menu button (3-dot/menu icon) + optional Clear (X) button
+    menu_x = if g_rtl: (n.x + 8.0) else: (n.x + n.w - 36.0)
+    menu_open = (g_tf_menu_slot == slot)
+    if menu_open:
+      paint.draw_rect(menu_x, box_y + (box_h - 30.0) * 0.5, 30.0, 30.0, 15.0, th.secondary)
+    paint.draw_icon(menu_x + 6.0, box_y + (box_h - 18.0) * 0.5, 18.0, paint.IC_MENU, if menu_open: th.primary else: th.text_muted, paint.WEIGHT_MEDIUM)
+    var trail_pad = 44.0
+    if g_tf_len[slot] > 0:
+      clr_x = if g_rtl: (n.x + 40.0) else: (n.x + n.w - 68.0)
+      paint.draw_icon(clr_x + 5.0, box_y + (box_h - 16.0) * 0.5, 16.0, paint.IC_CLOSE, th.text_muted, paint.WEIGHT_MEDIUM)
+      trail_pad = 74.0
+    # Field text or placeholder + Select-All highlight + blinking caret
+    tx0 = if g_rtl: (n.x + trail_pad) else: (n.x + lead_pad)
+    var tw_avail = n.w - lead_pad - trail_pad
+    if tw_avail < 40.0: tw_avail = 40.0
+    ty = box_y + (box_h - n.font_size * 1.25) * 0.5
+    if g_tf_len[slot] > 0:
+      bp = tf_buf_ptr(slot)
+      blen = g_tf_len[slot]
+      var tw = paint.measure_text_ptr(bp, blen, n.font_size, dir)
+      if tw > tw_avail: tw = tw_avail
+      if g_tf_sel_all[slot]:
+        hx = if g_rtl: (tx0 + tw_avail - tw - 2.0) else: (tx0 - 2.0)
+        paint.draw_rect(hx, box_y + 10.0, tw + 4.0, box_h - 20.0, 5.0, th.secondary)
+      paint.draw_paragraph_ptr(tx0, ty, tw_avail, bp, blen, n.font_size, th.text, 1, 1.3, paint.ALIGN_START, dir, paint.WEIGHT_REGULAR)
+      if focused and (g_tf_blink < 0.55):
+        cx = if g_rtl: (tx0 + tw_avail - tw - 2.0) else: (tx0 + tw + 2.0)
+        paint.draw_rect(cx, box_y + 12.0, 2.0, box_h - 24.0, 1.0, th.primary)
+    else:
+      if n.text2_len > 0:
+        pp = node_text2_ptr(n)
+        paint.draw_paragraph_ptr(tx0, ty, tw_avail, pp, n.text2_len, n.font_size, th.text_muted, 1, 1.3, paint.ALIGN_START, dir, paint.WEIGHT_REGULAR)
+      if focused and (g_tf_blink < 0.55):
+        cx = if g_rtl: (tx0 + tw_avail - 2.0) else: tx0
+        paint.draw_rect(cx, box_y + 12.0, 2.0, box_h - 24.0, 1.0, th.primary)
+
+  else if n.kind == NK_CONTEXT_MENU:
+    # Authentic Material 3 Floating Text Selection Context Menu Toolbar
+    menu_bg = if th.dark: core.rgb(43, 41, 48) else: core.rgb(255, 255, 255)
+    paint.draw_shadow(n.x, n.y + 4.0, n.w, n.h, n.radius, 12.0, core.rgba(0, 0, 0, if th.dark: 130 else: 48))
+    paint.draw_rect(n.x, n.y, n.w, n.h, n.radius, menu_bg)
+    paint.draw_border(n.x, n.y, n.w, n.h, n.radius, 1.0, th.surface_border)
+    item_w = n.w / 5.0
+    for i in 0..<5:
+      vis_col = if g_rtl: (4 - i) else: i
+      ix = n.x + (vis_col to double) * item_w
+      if g_tf_menu_hover == i:
+        paint.draw_rect(ix + 3.0, n.y + 4.0, item_w - 6.0, n.h - 8.0, 8.0, th.secondary)
+      if vis_col > 0:
+        paint.draw_rect(ix, n.y + 10.0, 1.0, n.h - 20.0, 0.0, th.divider)
+      var lbl = ""
+      if i == 0: lbl = if g_rtl: "قص" else: "Cut"
+      else if i == 1: lbl = if g_rtl: "نسخ" else: "Copy"
+      else if i == 2: lbl = if g_rtl: "لصق" else: "Paste"
+      else if i == 3: lbl = if g_rtl: "الكل" else: "All"
+      else: lbl = if g_rtl: "مسح" else: "Clear"
+      ic_col = if i == 4: th.error else: th.text
+      paint.draw_text_centered(ix, n.y, item_w, n.h, lbl, 13.0, ic_col, dir, paint.WEIGHT_MEDIUM)
 
   else if n.kind == NK_IMAGE:
     paint.draw_image(n.action_id, n.x, n.y, n.w, n.h, n.radius, 0 to u32)
@@ -2050,6 +2508,47 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
   else if n.kind == NK_DIVIDER:
     paint.draw_rect(n.x, n.y, n.w, n.h, 0.0, if n.color != (0 to u32): n.color else: th.divider)
 
+process_text_input(inp: core.InputState, dt: double) -> void:
+  if dt > 0.0:
+    g_tf_blink = g_tf_blink + dt
+    if g_tf_blink >= 1.0: g_tf_blink = g_tf_blink - 1.0
+    if inp.down and not inp.dragged:
+      g_press_hold_t = g_press_hold_t + dt
+      if g_press_hold_t >= 0.45 and not g_long_press_fired:
+        g_long_press_fired = true
+    else:
+      g_press_hold_t = 0.0
+      g_long_press_fired = false
+
+  if g_tf_focused >= 0:
+    sc = core.text_input_take_shortcut()
+    if sc == core.SHORTCUT_CUT: tf_exec_menu_action(g_tf_focused, 0)
+    else if sc == core.SHORTCUT_COPY: tf_exec_menu_action(g_tf_focused, 1)
+    else if sc == core.SHORTCUT_PASTE: tf_exec_menu_action(g_tf_focused, 2)
+    else if sc == core.SHORTCUT_SELECT_ALL: tf_exec_menu_action(g_tf_focused, 3)
+
+    qlen = core.text_input_len()
+    if qlen > 0:
+      tf_append_utf8(g_tf_focused, core.text_input_ptr(), qlen)
+      core.text_input_clear()
+      g_tf_blink = 0.0
+
+    bs = core.text_input_take_backspace()
+    var k = 0
+    while k < bs:
+      tf_backspace(g_tf_focused)
+      g_tf_blink = 0.0
+      k = k + 1
+
+    if core.text_input_take_enter():
+      g_tf_submitted = g_tf_focused
+      core.ime_request_hide()
+  else:
+    if core.text_input_len() > 0: core.text_input_clear()
+    core.text_input_take_backspace()
+    core.text_input_take_enter()
+    core.text_input_take_shortcut()
+
 step_theme_and_overlay(dt: double) -> Theme:
   if dt > 0.0:
     g_theme_spring.target = if g_dark: 1.0 else: 0.0
@@ -2058,9 +2557,13 @@ step_theme_and_overlay(dt: double) -> Theme:
     g_overlay_spring = core.spring_step(g_overlay_spring, dt)
     g_spin_phase = g_spin_phase + dt * 4.5
     if g_spin_phase > 6.2831853: g_spin_phase = g_spin_phase - 6.2831853
+    if g_sb_ttl > 0.0:
+      g_sb_ttl = g_sb_ttl - dt
+      if g_sb_ttl < 0.0: g_sb_ttl = 0.0
   return current_theme()
 
 public tree_run_frame(root_id: int, fb_w: int, fb_h: int, inp: core.InputState, dt: double) -> int:
+  process_text_input(inp, dt)
   th = step_theme_and_overlay(dt)
   bg = if g_transparent_bg: core.rgba(0, 0, 0, 0) else: th.bg
   paint.begin_frame(fb_w, fb_h, bg)
@@ -2081,6 +2584,7 @@ public tree_run_frame(root_id: int, fb_w: int, fb_h: int, inp: core.InputState, 
   return g_clicked_action
 
 public tree_run_overlay_frame(root_id: int, fb_w: int, fb_h: int, inp: core.InputState, dt: double) -> int:
+  process_text_input(inp, dt)
   th = step_theme_and_overlay(dt)
   paint.begin_overlay_frame(fb_w, fb_h)
   log_w = core.viewport_w()

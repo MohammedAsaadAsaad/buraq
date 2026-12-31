@@ -104,10 +104,27 @@ wnd_proc_buraq(hwnd: Ptr<void>, msg: u32, wp: u64, lp: i64) -> i64:
     g_inp.down = false
     g_inp.just_released = true
     return 0 to i64
+  if msg == (0x0205 to u32):
+    g_inp.mx = ((lp & 0xFFFF) to i16) to double
+    g_inp.my = (((lp >> 16) & 0xFFFF) to i16) to double
+    g_inp.right_click = true
+    return 0 to i64
   if msg == (0x0100 to u32):
     g_inp.key_code = wp to int
     if wp == (27 to u64):
       g_running = false
+    else if wp == (8 to u64):
+      core.text_input_backspace()
+    else if wp == (13 to u64):
+      core.text_input_enter()
+    return 0 to i64
+  if msg == (0x0102 to u32):
+    cp = wp to int
+    if cp == 3: core.text_input_shortcut(core.SHORTCUT_COPY)
+    else if cp == 24: core.text_input_shortcut(core.SHORTCUT_CUT)
+    else if cp == 22: core.text_input_shortcut(core.SHORTCUT_PASTE)
+    else if cp == 1: core.text_input_shortcut(core.SHORTCUT_SELECT_ALL)
+    else if cp >= 32: core.text_input_push_codepoint(cp)
     return 0 to i64
   unsafe:
     return DefWindowProcW(hwnd, msg, wp, lp)
@@ -225,6 +242,7 @@ poll_events() -> bool:
     return false
   g_inp.just_pressed = false
   g_inp.just_released = false
+  g_inp.right_click = false
   g_inp.key_code = 0
   unsafe:
     var msg = WinMsgBuraq()

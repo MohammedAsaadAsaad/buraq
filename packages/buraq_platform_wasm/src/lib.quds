@@ -87,6 +87,26 @@ public buraq_wasm_pointer(x: f32, y: f32, down: i32, kind: i32) -> void:
 public buraq_wasm_wheel(dy: f32) -> void:
   g_inp.scroll_y = g_inp.scroll_y + (dy to double)
 
+@export("buraq_wasm_codepoint")
+public buraq_wasm_codepoint(cp: i32) -> void:
+  core.text_input_push_codepoint(cp to int)
+
+@export("buraq_wasm_key")
+public buraq_wasm_key(action: i32) -> void:
+  a = action to int
+  if a == 1: core.text_input_backspace()
+  else if a == 2: core.text_input_enter()
+  else if a == 3: core.text_input_shortcut(core.SHORTCUT_COPY)
+  else if a == 4: core.text_input_shortcut(core.SHORTCUT_CUT)
+  else if a == 5: core.text_input_shortcut(core.SHORTCUT_PASTE)
+  else if a == 6: core.text_input_shortcut(core.SHORTCUT_SELECT_ALL)
+
+@export("buraq_wasm_context_menu")
+public buraq_wasm_context_menu(x: f32, y: f32) -> void:
+  g_inp.mx = x to double
+  g_inp.my = y to double
+  g_inp.right_click = true
+
 @export("buraq_wasm_frame")
 public buraq_wasm_frame(fb_w: i32, fb_h: i32, dt: f32) -> void:
   if not g_ready:
@@ -137,6 +157,7 @@ public buraq_wasm_frame(fb_w: i32, fb_h: i32, dt: f32) -> void:
 
   g_inp.just_pressed = false
   g_inp.just_released = false
+  g_inp.right_click = false
   g_inp.drag_dy = 0.0
   g_inp.scroll_y = 0.0
 

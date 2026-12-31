@@ -44,6 +44,7 @@ public value class InputState:
   down: bool = false
   just_pressed: bool = false
   just_released: bool = false
+  right_click: bool = false
   drag_dy: double = 0.0
   dragged: bool = false
   scroll_y: double = 0.0
@@ -286,3 +287,142 @@ public is_compact() -> bool = g_log_w < 600.0
 public is_medium() -> bool = g_log_w >= 600.0 and g_log_w < 900.0
 public is_expanded() -> bool = g_log_w >= 900.0
 public is_portrait() -> bool = g_log_h > g_log_w
+
+# =========================================================================
+# Cross-Platform UTF-8 Text Input / IME Queue, Shortcuts & Clipboard Store
+# =========================================================================
+public const SHORTCUT_NONE: int       = 0
+public const SHORTCUT_COPY: int       = 1
+public const SHORTCUT_CUT: int        = 2
+public const SHORTCUT_PASTE: int      = 3
+public const SHORTCUT_SELECT_ALL: int = 4
+
+static var g_txt_q: [u8; 256] = [0 to u8; 256]
+static var g_txt_q_len: int = 0
+static var g_txt_bs_count: int = 0
+static var g_txt_enter: bool = false
+static var g_txt_shortcut: int = 0
+
+static var g_clip_buf: [u8; 512] = [0 to u8; 512]
+static var g_clip_len: int = 0
+static var g_clip_sync_out: bool = false
+static var g_ime_req: int = 0
+
+public text_input_push_utf8(p: Ptr<u8>, byte_len: int) -> void:
+  if p == null or byte_len <= 0:
+    return
+  var i = 0
+  unsafe:
+    while i < byte_len and g_txt_q_len < 254:
+      b = p.offset(i).read()
+      if b != (0 to u8):
+        g_txt_q[g_txt_q_len] = b
+        g_txt_q_len = g_txt_q_len + 1
+      i = i + 1
+    g_txt_q[g_txt_q_len] = 0 to u8
+  mark_all_dirty()
+
+public text_input_push_codepoint(cp: int) -> void:
+  if cp < 32 or cp == 127:
+    return
+  var tmp: [u8; 4] = [0 to u8; 4]
+  var n = 0
+  if cp < 0x80:
+    tmp[0] = cp to u8
+    n = 1
+  else if cp < 0x800:
+    tmp[0] = (0xC0 | (cp >> 6)) to u8
+    tmp[1] = (0x80 | (cp & 0x3F)) to u8
+    n = 2
+  else if cp < 0x10000:
+    tmp[0] = (0xE0 | (cp >> 12)) to u8
+    tmp[1] = (0x80 | ((cp >> 6) & 0x3F)) to u8
+    tmp[2] = (0x80 | (cp & 0x3F)) to u8
+    n = 3
+  else:
+    tmp[0] = (0xF0 | (cp >> 18)) to u8
+    tmp[1] = (0x80 | ((cp >> 12) & 0x3F)) to u8
+    tmp[2] = (0x80 | ((cp >> 6) & 0x3F)) to u8
+    tmp[3] = (0x80 | (cp & 0x3F)) to u8
+    n = 4
+  unsafe:
+    text_input_push_utf8(tmp.asPtr(), n)
+
+public text_input_backspace() -> void:
+  g_txt_bs_count = g_txt_bs_count + 1
+  mark_all_dirty()
+
+public text_input_enter() -> void:
+  g_txt_enter = true
+  mark_all_dirty()
+
+public text_input_shortcut(sc: int) -> void:
+  g_txt_shortcut = sc
+  mark_all_dirty()
+
+public text_input_len() -> int = g_txt_q_len
+
+public text_input_ptr() -> Ptr<u8>:
+  unsafe:
+    return g_txt_q.asPtr()
+
+public text_input_clear() -> void:
+  g_txt_q_len = 0
+  g_txt_q[0] = 0 to u8
+
+public text_input_take_backspace() -> int:
+  n = g_txt_bs_count
+  g_txt_bs_count = 0
+  return n
+
+public text_input_take_enter() -> bool:
+  v = g_txt_enter
+  g_txt_enter = false
+  return v
+
+public text_input_take_shortcut() -> int:
+  v = g_txt_shortcut
+  g_txt_shortcut = 0
+  return v
+
+public clipboard_set_utf8(p: Ptr<u8>, byte_len: int, from_os: bool = false) -> void:
+  if p == null or byte_len <= 0:
+    g_clip_len = 0
+    g_clip_buf[0] = 0 to u8
+    if not from_os: g_clip_sync_out = true
+    return
+  var lim = byte_len
+  if lim > 510: lim = 510
+  unsafe:
+    for i in 0..<lim:
+      g_clip_buf[i] = p.offset(i).read()
+    g_clip_buf[lim] = 0 to u8
+  g_clip_len = lim
+  if not from_os:
+    g_clip_sync_out = true
+
+public clipboard_set_str(s: String) -> void:
+  unsafe:
+    clipboard_set_utf8(s.asCStr(), s.byteLength, false)
+
+public clipboard_len() -> int = g_clip_len
+
+public clipboard_ptr() -> Ptr<u8>:
+  unsafe:
+    return g_clip_buf.asPtr()
+
+public clipboard_take_sync_out() -> bool:
+  v = g_clip_sync_out
+  g_clip_sync_out = false
+  return v
+
+public ime_request_show() -> void:
+  g_ime_req = 1
+
+public ime_request_hide() -> void:
+  g_ime_req = -1
+
+public ime_take_request() -> int:
+  v = g_ime_req
+  g_ime_req = 0
+  return v

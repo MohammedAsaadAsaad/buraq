@@ -39,7 +39,13 @@ public const ALIGN_END: int          = paint.ALIGN_END
 public const WEIGHT_LIGHT: int       = paint.WEIGHT_LIGHT
 public const WEIGHT_REGULAR: int     = paint.WEIGHT_REGULAR
 public const WEIGHT_MEDIUM: int      = paint.WEIGHT_MEDIUM
+public const WEIGHT_SEMIBOLD: int    = paint.WEIGHT_SEMIBOLD
 public const WEIGHT_BOLD: int        = paint.WEIGHT_BOLD
+
+public const DECOR_NONE: int         = paint.DECOR_NONE
+public const DECOR_UNDERLINE: int    = paint.DECOR_UNDERLINE
+public const DECOR_LINE_THROUGH: int = paint.DECOR_LINE_THROUGH
+public const DECOR_OVERLINE: int     = paint.DECOR_OVERLINE
 
 public const SURFACE_MAIN: int       = core.SURFACE_MAIN
 public const SURFACE_OVERLAY: int    = core.SURFACE_OVERLAY
@@ -159,7 +165,10 @@ public end_scaffold_body() -> void:
 public begin_sheet(rtl: bool = true, dark: bool = true, max_w: double = 580.0, padding: double = 18.0, gap: double = 11.0, radius: double = 24.0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
   return layout.s_begin_sheet(rtl, dark, max_w, padding, gap, radius, box)
 
-public begin_dialog(max_w: double = 420.0, padding: double = 22.0, gap: double = 12.0, radius: double = 24.0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+public begin_modal_sheet(max_w: double = 580.0, padding: double = 20.0, gap: double = 12.0, radius: double = 28.0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_begin_modal_sheet(max_w, padding, gap, radius, box)
+
+public begin_dialog(max_w: double = 420.0, padding: double = 24.0, gap: double = 14.0, radius: double = 28.0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
   return layout.s_begin_dialog(max_w, padding, gap, radius, box)
 
 public begin_stack(flex: double = 0.0) -> void:
@@ -190,10 +199,10 @@ public end() -> void:
   layout.end_scope()
 
 # =========================================================================
-# Typography, Icons, Avatars, Badges & Progress Widgets
+# Typography, Icons, Avatars, Badges, Images & Progress Widgets
 # =========================================================================
-public label(txt: String, size: double = 15.5, muted: bool = false, color: u32 = 0 to u32, weight: int = 0, max_lines: int = 0, align: int = ALIGN_START, line_height: double = 1.42) -> void:
-  layout.s_label(txt, size, muted, color, weight, max_lines, align, line_height)
+public label(txt: String, size: double = 15.5, muted: bool = false, color: u32 = 0 to u32, weight: int = 0, max_lines: int = 0, align: int = ALIGN_START, line_height: double = 1.42, letter_spacing: double = 0.0, word_spacing: double = 0.0, decoration: int = 0) -> void:
+  layout.s_label(txt, size, muted, color, weight, max_lines, align, line_height, letter_spacing, word_spacing, decoration)
 
 public icon(icon_cp: int, size: double = 22.0, color: u32 = 0 to u32, weight: int = WEIGHT_MEDIUM) -> void:
   layout.s_icon(icon_cp, size, color, weight)
@@ -224,6 +233,37 @@ public gap(size: double = 8.0) -> void:
 
 public expand() -> void:
   layout.s_expand()
+
+# =========================================================================
+# TextField (UTF-8 Arabic/English + Native Context Menu) & Managed SnackBar
+# =========================================================================
+public text_field(slot: int, label: String = "", placeholder: String = "", outlined: bool = true, icon_cp: int = 0, box: layout.BoxStyle = layout.BoxStyle()) -> bool:
+  return layout.s_text_field(slot, label, placeholder, outlined, icon_cp, box)
+
+public text_field_value(slot: int) -> String = layout.text_field_get(slot)
+public text_field_set(slot: int, s: String) -> void:
+  layout.text_field_set(slot, s)
+public text_field_clear(slot: int) -> void:
+  layout.text_field_clear(slot)
+public text_field_is_empty(slot: int) -> bool = layout.text_field_is_empty(slot)
+public text_field_open_menu(slot: int) -> void:
+  layout.text_field_open_menu(slot)
+
+public show_snackbar(message: String, action_label: String = "", duration: double = 3.8) -> void:
+  layout.snackbar_show(message, action_label, duration)
+public dismiss_snackbar() -> void:
+  layout.snackbar_dismiss()
+public snackbar_action_pressed() -> bool = layout.snackbar_take_action()
+
+public tr(rtl: bool, ar: String, en: String) -> String = if rtl: ar else: en
+
+public format_mmss(sec: int) -> String:
+  s_clamped = if sec < 0: 0 else: sec
+  m = s_clamped / 60
+  s = s_clamped % 60
+  ms = if m < 10: "0{m}" else: "{m}"
+  ss = if s < 10: "0{s}" else: "{s}"
+  return "{ms}:{ss}"
 
 # =========================================================================
 # Interactive Buttons, Tiles, Sliders, Navigation & Overlays
