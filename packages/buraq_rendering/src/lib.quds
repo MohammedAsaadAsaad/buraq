@@ -24,18 +24,116 @@ static var g_last_tap_editor: int = 0
 static var g_ctx_menu_editor: RenderEditableText? = missing
 static var g_ctx_menu_x: double = 0.0
 static var g_ctx_menu_y: double = 0.0
+static var g_ctx_menu_bot_y: double = 0.0
 static var g_ctx_menu_hover: int = -1
+
+# =========================================================================
+# Implicit Animation Engine (128-Slot Zero-Heap Flutter Motion Registry!)
+# Powers Switch, Checkbox, Radio, NavBar Pill, Tab Fade+Slide, Focus Ring & Scrollbars
+# =========================================================================
+static var g_anim_id: [int; 128]      = [0; 128]
+static var g_anim_val: [double; 128]  = [0.0; 128]
+static var g_anim_tgt: [double; 128]  = [0.0; 128]
+static var g_anim_spd: [double; 128]  = [14.0; 128]
+static var g_anim_cnt: int            = 0
+static var g_anim_active: bool        = false
+
+# Material 3 Ink Ripple Pool (16 concurrent touch splashes)
+static var g_rip_id: [int; 16]        = [0; 16]
+static var g_rip_t: [double; 16]      = [1.0; 16]
+static var g_rip_x: [double; 16]      = [0.0; 16]
+static var g_rip_y: [double; 16]      = [0.0; 16]
+static var g_rip_active: [bool; 16]   = [false; 16]
+
+# Tab Transition persistent tracking
+static var g_tab_last_id: int         = -999
+static var g_tab_t: double            = 1.0
 
 public alloc_ro_id() -> int:
   id = g_next_ro_id
   g_next_ro_id = g_next_ro_id + 1
   return id
 
+public anim_track(id: int, target: double, speed: double = 14.0) -> double:
+  if id <= 0:
+    return target
+  for i in 0..<g_anim_cnt:
+    if g_anim_id[i] == id:
+      g_anim_tgt[i] = target
+      g_anim_spd[i] = speed
+      if fnd.abs_f64(g_anim_val[i] - target) > 0.002:
+        g_anim_active = true
+      return g_anim_val[i]
+  if g_anim_cnt < 128:
+    idx = g_anim_cnt
+    g_anim_cnt = g_anim_cnt + 1
+    g_anim_id[idx] = id
+    g_anim_val[idx] = target
+    g_anim_tgt[idx] = target
+    g_anim_spd[idx] = speed
+  return target
+
+public anim_trigger_ripple(id: int, local_x: double, local_y: double) -> void:
+  if id <= 0:
+    return
+  var slot = -1
+  for i in 0..<16:
+    if g_rip_id[i] == id:
+      slot = i
+      break
+  if slot < 0:
+    for i in 0..<16:
+      if not g_rip_active[i]:
+        slot = i
+        break
+  if slot < 0:
+    slot = 0
+  g_rip_id[slot] = id
+  g_rip_t[slot] = 0.0
+  g_rip_x[slot] = local_x
+  g_rip_y[slot] = local_y
+  g_rip_active[slot] = true
+  g_anim_active = true
+
+public anim_has_active() -> bool = g_anim_active
+
 public rendering_tick(dt: double) -> void:
+  g_anim_active = false
   if dt > 0.0:
     g_editor_blink = g_editor_blink + dt
     if g_editor_blink >= 1.0: g_editor_blink = g_editor_blink - 1.0
     if g_last_tap_t < 10.0: g_last_tap_t = g_last_tap_t + dt
+
+    # Advance all implicit animations smoothly (exponential ease-out)
+    for i in 0..<g_anim_cnt:
+      diff = g_anim_tgt[i] - g_anim_val[i]
+      if fnd.abs_f64(diff) > 0.0015:
+        k = core.clamp_f64(g_anim_spd[i] * dt, 0.0, 0.85)
+        g_anim_val[i] = g_anim_val[i] + diff * k
+        if fnd.abs_f64(g_anim_tgt[i] - g_anim_val[i]) <= 0.002:
+          g_anim_val[i] = g_anim_tgt[i]
+        else:
+          g_anim_active = true
+      else:
+        g_anim_val[i] = g_anim_tgt[i]
+
+    # Advance Material 3 Ink Ripples (320ms duration)
+    for i in 0..<16:
+      if g_rip_active[i]:
+        g_rip_t[i] = g_rip_t[i] + dt * 3.1
+        if g_rip_t[i] >= 1.0:
+          g_rip_t[i] = 1.0
+          g_rip_active[i] = false
+        else:
+          g_anim_active = true
+
+    # Advance Tab Fade+Slide Transition (220ms duration)
+    if g_tab_t < 1.0:
+      g_tab_t = g_tab_t + dt * 4.5
+      if g_tab_t >= 1.0:
+        g_tab_t = 1.0
+      else:
+        g_anim_active = true
 
 public context_menu_is_open() -> bool:
   if let _ = g_ctx_menu_editor:
@@ -45,6 +143,11 @@ public context_menu_is_open() -> bool:
 public context_menu_close() -> void:
   g_ctx_menu_editor = missing
   g_ctx_menu_hover = -1
+
+public clear_focused_editor() -> void:
+  g_focused_editor_id = 0
+  context_menu_close()
+  core.ime_request_hide()
 
 # =========================================================================
 # BoxConstraints (Constraints Go Down -> Sizes Go Up!)
@@ -465,8 +568,10 @@ public class RenderFlex extends RenderBoxBase implements RenderBox:
       else:
         var cc = BoxConstraints()
         if is_row:
+          var rem_w = if bounded_main: (max_main - used_main) else: INF
+          if rem_w < 0.0: rem_w = 0.0
           cc = BoxConstraints(
-            min_w: 0.0, max_w: if bounded_main: max_main else: INF,
+            min_w: 0.0, max_w: rem_w,
             min_h: if stretch: max_cross else: 0.0, max_h: max_cross
           )
         else:
@@ -833,6 +938,8 @@ public class RenderPointerListener extends RenderBoxBase implements RenderBox:
   var hovered: bool = false
   var pressed: bool = false
   var modal_backdrop: bool = false
+  var ink_ripple: bool = false
+  var ripple_radius: double = 14.0
 
   set_single_child(ch: RenderBox?) -> void:
     child = ch
@@ -849,6 +956,20 @@ public class RenderPointerListener extends RenderBoxBase implements RenderBox:
   paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
     if let ch_box = child:
       ch_box.paint_box(ctx, offset)
+    if ink_ripple:
+      for i in 0..<16:
+        if g_rip_active[i] and g_rip_id[i] == ro_id:
+          t = g_rip_t[i]
+          eased = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t)
+          max_r = fnd.max_f64(size.w, size.h) * 1.15
+          rad = 8.0 + max_r * eased
+          alpha = ((1.0 - t) * (if ctx.dark: 64.0 else: 48.0)) to int
+          if alpha > 1:
+            paint.push_clip(offset.dx, offset.dy, size.w, size.h)
+            rip_col = pt.color_with_alpha(ctx.primary, alpha)
+            paint.draw_circle(offset.dx + g_rip_x[i], offset.dy + g_rip_y[i], rad, rip_col)
+            paint.pop_clip()
+          break
 
   hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool:
     in_b = ev.x >= offset.dx and ev.x <= (offset.dx + size.w) and ev.y >= offset.dy and ev.y <= (offset.dy + size.h)
@@ -861,6 +982,8 @@ public class RenderPointerListener extends RenderBoxBase implements RenderBox:
       child_hit = ch_box.hit_test(ev, offset, rtl)
     if child_hit:
       return true
+    if ev.just_pressed and ink_ripple:
+      anim_trigger_ripple(ro_id, ev.x - offset.dx, ev.y - offset.dy)
     if ev.down:
       pressed = true
     else:
@@ -895,10 +1018,35 @@ public class ScrollController extends fnd.ChangeNotifier implements fnd.Listenab
   var viewport_h: double = 500.0
   var item_stride: double = 76.0
   var pending_jump_idx: int = -1
+  var bar_alpha: double = 0.0
+  var bar_idle_t: double = 10.0
+
+  wake_scrollbar() -> void:
+    bar_idle_t = 0.0
+
+  step_scrollbar(dt: double, scrolling: bool) -> void:
+    if dt <= 0.0:
+      return
+    if scrolling:
+      bar_idle_t = 0.0
+      bar_alpha = bar_alpha + (1.0 - bar_alpha) * core.clamp_f64(14.0 * dt, 0.0, 1.0)
+      if bar_alpha < 0.99: g_anim_active = true
+    else:
+      bar_idle_t = bar_idle_t + dt
+      if bar_idle_t < 1.05:
+        if bar_alpha > 0.02:
+          g_anim_active = true
+      else if bar_alpha > 0.0:
+        bar_alpha = bar_alpha - dt * 2.8
+        if bar_alpha <= 0.005:
+          bar_alpha = 0.0
+        else:
+          g_anim_active = true
 
   jump_to(px: double) -> void:
     offset = if px < 0.0: 0.0 else: px
     velocity = 0.0
+    wake_scrollbar()
     notify_listeners()
 
   jump_to_index(index: int) -> void:
@@ -906,6 +1054,7 @@ public class ScrollController extends fnd.ChangeNotifier implements fnd.Listenab
     pending_jump_idx = idx
     offset = (idx to double) * item_stride
     velocity = 0.0
+    wake_scrollbar()
     notify_listeners()
 
   top_index() -> int:
@@ -941,13 +1090,15 @@ public class RenderScrollBox extends RenderBoxBase implements RenderBox:
     paint.push_clip(offset.dx, offset.dy, size.w, size.h)
     if let ch_box = child:
       ch_box.paint_box(ctx, offset.translate(0.0, -controller.offset))
-    if content_h > size.h + 4.0:
+    # Authentic Flutter auto-fading scrollbar: completely hidden when idle!
+    if content_h > size.h + 4.0 and controller.bar_alpha > 0.01:
       ratio = size.h / content_h
-      bar_h = core.clamp_f64(size.h * ratio, 28.0, size.h - 16.0)
+      bar_h = core.clamp_f64(size.h * ratio, 32.0, size.h - 16.0)
       frac = core.clamp_f64(if controller.max_extent > 0.1: (controller.offset / controller.max_extent) else: 0.0, 0.0, 1.0)
       bar_y = offset.dy + 4.0 + frac * (size.h - bar_h - 8.0)
-      bar_x = if ctx.rtl: (offset.dx + 2.0) else: (offset.dx + size.w - 5.0)
-      paint.draw_rect(bar_x, bar_y, 3.0, bar_h, 1.5, core.rgba(148, 178, 232, 110))
+      bar_x = if ctx.rtl: (offset.dx + 3.0) else: (offset.dx + size.w - 7.0)
+      a = (controller.bar_alpha * (if ctx.dark: 165.0 else: 135.0)) to int
+      paint.draw_rect(bar_x, bar_y, 4.0, bar_h, 2.0, pt.color_with_alpha(ctx.muted_text, a))
     paint.pop_clip()
 
   hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool:
@@ -956,10 +1107,13 @@ public class RenderScrollBox extends RenderBoxBase implements RenderBox:
     var sy = controller.offset
     var vel = controller.velocity
     max_s = controller.max_extent
+    prev_sy = sy
+    var is_scrolling = false
 
     if ev.dt > 0.0 and g_pointer_lock_kind == 0:
       if in_b and ev.scroll_y != 0.0:
         vel = vel - ev.scroll_y * 380.0
+        is_scrolling = true
       if in_b and ev.down:
         if ev.drag_dy != 0.0:
           over = (sy < 0.0) or (sy > max_s)
@@ -967,6 +1121,7 @@ public class RenderScrollBox extends RenderBoxBase implements RenderBox:
           sy = sy - ev.drag_dy * resist
           inst_v = (-ev.drag_dy) / dt
           vel = core.lerp_f64(vel, inst_v, 0.45)
+          is_scrolling = true
         else:
           vel = vel * 0.65
       else:
@@ -984,6 +1139,9 @@ public class RenderScrollBox extends RenderBoxBase implements RenderBox:
           if sy < max_s + 0.5: sy = max_s
       controller.offset = sy
       controller.velocity = vel
+      if fnd.abs_f64(sy - prev_sy) > 0.15 or fnd.abs_f64(vel) > 5.0:
+        is_scrolling = true
+      controller.step_scrollbar(ev.dt, is_scrolling)
 
     if not in_b:
       return false
@@ -997,7 +1155,7 @@ public class RenderScrollBox extends RenderBoxBase implements RenderBox:
     return 1
 
 # =========================================================================
-# 13. RenderVirtualList (O(visible) 100,000-Item ListView.builder + Fast-Scroll Thumb!)
+# 13. RenderVirtualList (O(visible) 100,000-Item ListView.builder + Auto-Fade Fast-Scroll!)
 # =========================================================================
 public class RenderVirtualList extends RenderBoxBase implements RenderBox:
   var controller: ScrollController = ScrollController()
@@ -1030,7 +1188,7 @@ public class RenderVirtualList extends RenderBoxBase implements RenderBox:
     controller.max_extent = ms
     if controller.offset > ms: controller.offset = ms
 
-    inner_w = if size.w > 24.0: (size.w - 18.0) else: size.w
+    inner_w = if size.w > 24.0: (size.w - 14.0) else: size.w
     var i = 0
     while i < visible_children.length:
       visible_children[i].layout(constraints_tight(inner_w, item_extent), rtl)
@@ -1040,43 +1198,48 @@ public class RenderVirtualList extends RenderBoxBase implements RenderBox:
   paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
     stride = item_extent + gap
     paint.push_clip(offset.dx, offset.dy, size.w, size.h)
-    ix = if ctx.rtl: (offset.dx + 18.0) else: offset.dx
+    ix = if ctx.rtl: (offset.dx + 14.0) else: offset.dx
     var i = 0
     while i < visible_children.length:
       cy = offset.dy + 4.0 + ((first_index + i) to double) * stride - controller.offset
       visible_children[i].paint_box(ctx, pt.Offset(dx: ix, dy: cy))
       i = i + 1
 
-    # Draggable Material 3 Fast-Scroll Track & Pill Thumb
-    if controller.max_extent > 4.0:
-      is_drag = (g_pointer_lock_kind == 2 and g_pointer_lock_id == controller.scroll_id)
-      track_x = if ctx.rtl: (offset.dx + 5.0) else: (offset.dx + size.w - 11.0)
-      paint.draw_rect(track_x, offset.dy + 6.0, 6.0, size.h - 12.0, 3.0, core.color_lerp(ctx.surface, ctx.secondary, 0.55))
+    # Auto-Fading Material 3 Fast-Scroll Track & Pill Thumb (fades smoothly after 1s idle!)
+    is_drag = (g_pointer_lock_kind == 2 and g_pointer_lock_id == controller.scroll_id)
+    vis_a = if is_drag: 1.0 else: controller.bar_alpha
+    if controller.max_extent > 4.0 and vis_a > 0.01:
+      track_x = if ctx.rtl: (offset.dx + 4.0) else: (offset.dx + size.w - 10.0)
+      tr_a = (vis_a * (if ctx.dark: 90.0 else: 70.0)) to int
+      paint.draw_rect(track_x, offset.dy + 6.0, 5.0, size.h - 12.0, 2.5, pt.color_with_alpha(ctx.secondary, tr_a))
       frac = core.clamp_f64(controller.offset / controller.max_extent, 0.0, 1.0)
       thumb_h = if is_drag: 46.0 else: 38.0
-      thumb_w = if is_drag: 10.0 else: 7.0
-      thumb_x = if ctx.rtl: (offset.dx + 3.0) else: (offset.dx + size.w - thumb_w - 3.0)
+      thumb_w = if is_drag: 10.0 else: 6.5
+      thumb_x = if ctx.rtl: (offset.dx + 2.5) else: (offset.dx + size.w - thumb_w - 2.5)
       thumb_y = offset.dy + 6.0 + frac * (size.h - thumb_h - 12.0)
-      thumb_col = if is_drag: ctx.primary else: core.color_lerp(ctx.primary, ctx.secondary, 0.25)
-      paint.draw_rect(thumb_x, thumb_y, thumb_w, thumb_h, thumb_w * 0.5, thumb_col)
+      th_a = (vis_a * (if is_drag: 255.0 else: 220.0)) to int
+      paint.draw_rect(thumb_x, thumb_y, thumb_w, thumb_h, thumb_w * 0.5, pt.color_with_alpha(ctx.primary, th_a))
     paint.pop_clip()
 
   hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool:
     in_b = ev.x >= offset.dx and ev.x <= (offset.dx + size.w) and ev.y >= offset.dy and ev.y <= (offset.dy + size.h)
-    thumb_x0 = if rtl: offset.dx else: (offset.dx + size.w - 22.0)
-    thumb_x1 = if rtl: (offset.dx + 22.0) else: (offset.dx + size.w)
+    thumb_x0 = if rtl: offset.dx else: (offset.dx + size.w - 24.0)
+    thumb_x1 = if rtl: (offset.dx + 24.0) else: (offset.dx + size.w)
     in_thumb = in_b and ev.x >= thumb_x0 and ev.x <= thumb_x1
     dt = if ev.dt < 0.004: 0.004 else: (if ev.dt > 0.05: 0.05 else: ev.dt)
     var sy = controller.offset
     var vel = controller.velocity
     max_s = controller.max_extent
     prev_sy = sy
+    var is_scrolling = false
 
     if ev.dt > 0.0:
       if ev.just_pressed and in_thumb and max_s > 1.0 and g_pointer_lock_kind == 0:
         g_pointer_lock_kind = 2
         g_pointer_lock_id = controller.scroll_id
+        is_scrolling = true
       if g_pointer_lock_kind == 2 and g_pointer_lock_id == controller.scroll_id:
+        is_scrolling = true
         if ev.down:
           track_h = if size.h > 56.0: (size.h - 48.0) else: 8.0
           frac = core.clamp_f64((ev.y - (offset.dy + 24.0)) / track_h, 0.0, 1.0)
@@ -1088,6 +1251,7 @@ public class RenderVirtualList extends RenderBoxBase implements RenderBox:
       else if g_pointer_lock_kind == 0:
         if in_b and ev.scroll_y != 0.0:
           vel = vel - ev.scroll_y * 620.0
+          is_scrolling = true
         if in_b and ev.down:
           if ev.drag_dy != 0.0:
             over = (sy < 0.0) or (sy > max_s)
@@ -1095,6 +1259,7 @@ public class RenderVirtualList extends RenderBoxBase implements RenderBox:
             sy = sy - ev.drag_dy * resist
             inst_v = (-ev.drag_dy) / dt
             vel = core.lerp_f64(vel, inst_v, 0.48)
+            is_scrolling = true
           else:
             vel = vel * 0.65
         else:
@@ -1113,12 +1278,16 @@ public class RenderVirtualList extends RenderBoxBase implements RenderBox:
       controller.offset = sy
       controller.velocity = vel
       if fnd.abs_f64(sy - prev_sy) > 0.25:
+        is_scrolling = true
         controller.notify_listeners()
+      else if fnd.abs_f64(vel) > 5.0:
+        is_scrolling = true
+      controller.step_scrollbar(ev.dt, is_scrolling)
 
     if not in_b or (g_pointer_lock_kind == 2 and g_pointer_lock_id == controller.scroll_id):
       return in_b
     stride = item_extent + gap
-    ix = if rtl: (offset.dx + 18.0) else: offset.dx
+    ix = if rtl: (offset.dx + 14.0) else: offset.dx
     var i = 0
     while i < visible_children.length:
       cy = offset.dy + 4.0 + ((first_index + i) to double) * stride - controller.offset
@@ -1315,11 +1484,37 @@ public class RenderEditableText extends RenderBoxBase implements RenderBox:
   var last_abs_x: double = 0.0
   var last_abs_y: double = 0.0
 
-  open_context_menu() -> void:
+  open_context_menu_at(ax: double, top_y: double, bot_y: double) -> void:
     g_focused_editor_id = controller.editor_id
     g_ctx_menu_editor = self
-    g_ctx_menu_x = last_abs_x + size.w * 0.5
-    g_ctx_menu_y = last_abs_y
+    g_ctx_menu_x = ax
+    g_ctx_menu_y = top_y
+    g_ctx_menu_bot_y = bot_y
+
+  open_context_menu_for_selection(rtl: bool) -> void:
+    dir = if rtl: pt.DIR_RTL else: pt.DIR_LTR
+    lh_fac = if multiline: line_height else: 1.30
+    tx0 = if rtl: (last_abs_x + 36.0) else: (last_abs_x + 12.0)
+    var tw = size.w - 48.0
+    if tw < 40.0: tw = 40.0
+    ty = if multiline: (last_abs_y + 10.0 - controller.scroll_y) else: (last_abs_y + (size.h - font_size * 1.25) * 0.5)
+    blen = controller.text.byteLength
+    if blen > 0 and controller.has_selection():
+      unsafe:
+        bp = controller.text.asCStr()
+        cp0 = paint.caret_pos_ptr(bp, blen, font_size, tw, lh_fac, dir, controller.sel_min())
+        cp1 = paint.caret_pos_ptr(bp, blen, font_size, tw, lh_fac, dir, controller.sel_max())
+        top_y = ty + fnd.min_f64(cp0.y, cp1.y)
+        bot_y = ty + fnd.max_f64(cp0.y + cp0.line_h, cp1.y + cp1.line_h)
+        mid_x = tx0 + (cp0.x + cp1.x) * 0.5
+        open_context_menu_at(mid_x, top_y, bot_y)
+        return
+    if blen > 0:
+      unsafe:
+        cp = paint.caret_pos_ptr(controller.text.asCStr(), blen, font_size, tw, lh_fac, dir, controller.cursor)
+        open_context_menu_at(tx0 + cp.x, ty + cp.y, ty + cp.y + cp.line_h)
+        return
+    open_context_menu_at(last_abs_x + size.w * 0.5, last_abs_y + 8.0, last_abs_y + 38.0)
 
   exec_menu_action(item_idx: int, rtl: bool) -> void:
     has_sel = controller.has_selection()
@@ -1347,6 +1542,8 @@ public class RenderEditableText extends RenderBoxBase implements RenderBox:
         toast = if rtl: "الحافظة فارغة" else: "Clipboard is empty"
     else if item_idx == 3:
       controller.select_all()
+      open_context_menu_for_selection(rtl)
+      return
     else if item_idx == 4:
       controller.clear()
     context_menu_close()
@@ -1387,7 +1584,7 @@ public class RenderEditableText extends RenderBoxBase implements RenderBox:
 
   layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
     w = if constraints.has_bounded_w(): constraints.max_w else: 320.0
-    h = if multiline: min_height else: 46.0
+    h = if multiline: min_height else: 48.0
     size = constraints.constrain(pt.Size(w: w, h: h))
     return size
 
@@ -1396,47 +1593,57 @@ public class RenderEditableText extends RenderBoxBase implements RenderBox:
     last_abs_y = offset.dy
     if controller.want_open_menu:
       controller.want_open_menu = false
-      open_context_menu()
+      open_context_menu_for_selection(ctx.rtl)
     dir = if ctx.rtl: pt.DIR_RTL else: pt.DIR_LTR
     lh_fac = if multiline: line_height else: 1.30
     focused = (g_focused_editor_id == controller.editor_id)
+    focus_t = anim_track(controller.editor_id * 17 + 3, if focused: 1.0 else: 0.0, 14.0)
     tc = if text_color != (0 to u32): text_color else: ctx.default_text
     hc = if hint_color != (0 to u32): hint_color else: ctx.muted_text
     cc = if cursor_color != (0 to u32): cursor_color else: ctx.primary
-    sc = if selection_color != (0 to u32): selection_color else: (if ctx.dark: core.rgba(208, 188, 255, 86) else: core.rgba(103, 80, 164, 58))
+    sc = if selection_color != (0 to u32): selection_color else: (if ctx.dark: core.rgba(208, 188, 255, 92) else: core.rgba(103, 80, 164, 58))
+
+    # Animated Material 3 Outlined Field Frame (smooth 1.1dp -> 2.1dp primary focus ring!)
+    brd_col = core.color_lerp(ctx.border, cc, focus_t)
+    brd_w = 1.1 + 1.0 * focus_t
+    bg_col = if ctx.dark: core.rgb(22, 20, 27) else: core.rgb(255, 255, 255)
+    paint.draw_rect(offset.dx, offset.dy, size.w, size.h, 14.0, bg_col)
+    paint.draw_border(offset.dx, offset.dy, size.w, size.h, 14.0, brd_w, brd_col)
 
     # Menu button in top trailing corner
-    menu_x = if ctx.rtl: (offset.dx + 4.0) else: (offset.dx + size.w - 32.0)
-    menu_y = if multiline: (offset.dy + 4.0) else: (offset.dy + (size.h - 28.0) * 0.5)
-    paint.draw_icon(menu_x + 5.0, menu_y + 5.0, 18.0, paint.IC_MENU, ctx.muted_text, pt.WEIGHT_MEDIUM)
+    menu_x = if ctx.rtl: (offset.dx + 6.0) else: (offset.dx + size.w - 34.0)
+    menu_y = if multiline: (offset.dy + 6.0) else: (offset.dy + (size.h - 28.0) * 0.5)
+    paint.draw_icon(menu_x + 5.0, menu_y + 5.0, 18.0, paint.IC_MENU, core.color_lerp(ctx.muted_text, cc, focus_t * 0.6), pt.WEIGHT_MEDIUM)
 
-    tx0 = if ctx.rtl: (offset.dx + 36.0) else: (offset.dx + 6.0)
-    var tw = size.w - 42.0
+    tx0 = if ctx.rtl: (offset.dx + 38.0) else: (offset.dx + 12.0)
+    var tw = size.w - 50.0
     if tw < 40.0: tw = 40.0
-    ty = if multiline: (offset.dy + 6.0 - controller.scroll_y) else: (offset.dy + (size.h - font_size * 1.25) * 0.5)
+    ty = if multiline: (offset.dy + 10.0 - controller.scroll_y) else: (offset.dy + (size.h - font_size * 1.25) * 0.5)
     blen = controller.text.byteLength
     has_sel = blen > 0 and controller.has_selection()
 
-    paint.push_clip(offset.dx, offset.dy, size.w, size.h)
+    paint.push_clip(offset.dx + 2.0, offset.dy + 2.0, size.w - 4.0, size.h - 4.0)
     unsafe:
       if blen > 0:
         bp = controller.text.asCStr()
         if has_sel:
           paint.draw_text_selection_ptr(tx0, ty, tw, bp, blen, font_size, lh_fac, dir, controller.sel_min(), controller.sel_max(), sc)
         paint.draw_paragraph_ptr(tx0, ty, tw, bp, blen, font_size, tc, if multiline: 0 else: 1, lh_fac, pt.ALIGN_START, dir, pt.WEIGHT_REGULAR)
-        if focused and not has_sel and (g_editor_blink < 0.55):
+        if focused and not has_sel and (g_editor_blink < 0.56):
           cp = paint.caret_pos_ptr(bp, blen, font_size, tw, lh_fac, dir, controller.cursor)
-          paint.draw_rect(tx0 + cp.x - 1.0, ty + cp.y + 1.0, 2.2, cp.line_h - 2.0, 1.0, cc)
+          paint.draw_rect(tx0 + cp.x - 1.1, ty + cp.y + 1.5, 2.2, cp.line_h - 3.0, 1.1, cc)
       else:
         if placeholder.byteLength > 0:
           paint.draw_paragraph_ptr(tx0, ty, tw, placeholder.asCStr(), placeholder.byteLength, font_size, hc, if multiline: 3 else: 1, lh_fac, pt.ALIGN_START, dir, pt.WEIGHT_REGULAR)
-        if focused and (g_editor_blink < 0.55):
+        if focused and (g_editor_blink < 0.56):
           cx = if ctx.rtl: (tx0 + tw - 2.0) else: tx0
-          paint.draw_rect(cx, ty + 1.0, 2.2, font_size * 1.32, 1.0, cc)
+          paint.draw_rect(cx, ty + 1.5, 2.2, font_size * 1.32, 1.1, cc)
     paint.pop_clip()
 
-    # Material 3 Teardrop Selection Handles (drawn unclipped so handles stay sharp!)
+    # Material 3 Teardrop Selection Handles + Active Drag Halo (unclipped for razor sharpness!)
     if has_sel:
+      dragging_h0 = (g_pointer_lock_kind == 3 and g_pointer_lock_id == controller.editor_id)
+      dragging_h1 = (g_pointer_lock_kind == 4 and g_pointer_lock_id == controller.editor_id)
       unsafe:
         bp = controller.text.asCStr()
         cp0 = paint.caret_pos_ptr(bp, blen, font_size, tw, lh_fac, dir, controller.sel_min())
@@ -1444,17 +1651,23 @@ public class RenderEditableText extends RenderBoxBase implements RenderBox:
         sx0 = tx0 + cp0.x
         sy0 = ty + cp0.y
         if sy0 >= offset.dy - 6.0 and sy0 <= (offset.dy + size.h + 6.0):
+          r0 = if dragging_h0: 9.5 else: 7.5
           paint.draw_rect(sx0 - 1.1, sy0 + 1.0, 2.2, cp0.line_h, 1.0, cc)
-          paint.draw_shadow(sx0 - 7.5, sy0 + cp0.line_h + 1.5, 15.0, 15.0, 7.5, 4.0, core.rgba(0, 0, 0, 72))
-          paint.draw_circle(sx0, sy0 + cp0.line_h + 7.5, 7.5, cc)
-          paint.draw_circle(sx0, sy0 + cp0.line_h + 7.5, 2.5, ctx.on_primary)
+          if dragging_h0:
+            paint.draw_circle(sx0, sy0 + cp0.line_h + r0 + 1.0, r0 + 6.0, pt.color_with_alpha(cc, 55))
+          paint.draw_shadow(sx0 - r0, sy0 + cp0.line_h + 2.0, r0 * 2.0, r0 * 2.0, r0, 4.0, core.rgba(0, 0, 0, 68))
+          paint.draw_circle(sx0, sy0 + cp0.line_h + r0 + 1.0, r0, cc)
+          paint.draw_circle(sx0, sy0 + cp0.line_h + r0 + 1.0, 2.6, ctx.on_primary)
         sx1 = tx0 + cp1.x
         sy1 = ty + cp1.y
         if sy1 >= offset.dy - 6.0 and sy1 <= (offset.dy + size.h + 6.0):
+          r1 = if dragging_h1: 9.5 else: 7.5
           paint.draw_rect(sx1 - 1.1, sy1 + 1.0, 2.2, cp1.line_h, 1.0, cc)
-          paint.draw_shadow(sx1 - 7.5, sy1 + cp1.line_h + 1.5, 15.0, 15.0, 7.5, 4.0, core.rgba(0, 0, 0, 72))
-          paint.draw_circle(sx1, sy1 + cp1.line_h + 7.5, 7.5, cc)
-          paint.draw_circle(sx1, sy1 + cp1.line_h + 7.5, 2.5, ctx.on_primary)
+          if dragging_h1:
+            paint.draw_circle(sx1, sy1 + cp1.line_h + r1 + 1.0, r1 + 6.0, pt.color_with_alpha(cc, 55))
+          paint.draw_shadow(sx1 - r1, sy1 + cp1.line_h + 2.0, r1 * 2.0, r1 * 2.0, r1, 4.0, core.rgba(0, 0, 0, 68))
+          paint.draw_circle(sx1, sy1 + cp1.line_h + r1 + 1.0, r1, cc)
+          paint.draw_circle(sx1, sy1 + cp1.line_h + r1 + 1.0, 2.6, ctx.on_primary)
 
   hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool:
     last_abs_x = offset.dx
@@ -1462,76 +1675,98 @@ public class RenderEditableText extends RenderBoxBase implements RenderBox:
     process_keyboard(rtl)
     dir = if rtl: pt.DIR_RTL else: pt.DIR_LTR
     lh_fac = if multiline: line_height else: 1.30
-    tx0 = if rtl: (offset.dx + 36.0) else: (offset.dx + 6.0)
-    var tw = size.w - 42.0
+    tx0 = if rtl: (offset.dx + 38.0) else: (offset.dx + 12.0)
+    var tw = size.w - 50.0
     if tw < 40.0: tw = 40.0
-    ty = if multiline: (offset.dy + 6.0 - controller.scroll_y) else: (offset.dy + (size.h - font_size * 1.25) * 0.5)
+    ty = if multiline: (offset.dy + 10.0 - controller.scroll_y) else: (offset.dy + (size.h - font_size * 1.25) * 0.5)
     blen = controller.text.byteLength
 
-    # 1. Check draggable M3 Teardrop Selection Handles
+    # 1. Generous 34dp touch targets on M3 Teardrop Selection Handles (works effortlessly on thumbs!)
     if blen > 0 and controller.has_selection():
       unsafe:
         bp = controller.text.asCStr()
         cp0 = paint.caret_pos_ptr(bp, blen, font_size, tw, lh_fac, dir, controller.sel_min())
         cp1 = paint.caret_pos_ptr(bp, blen, font_size, tw, lh_fac, dir, controller.sel_max())
         h0x = tx0 + cp0.x
-        h0y = ty + cp0.y + cp0.line_h + 8.0
+        h0y = ty + cp0.y + cp0.line_h + 9.0
         h1x = tx0 + cp1.x
-        h1y = ty + cp1.y + cp1.line_h + 8.0
+        h1y = ty + cp1.y + cp1.line_h + 9.0
         if ev.just_pressed and g_pointer_lock_kind == 0:
-          d0x = ev.x - h0x
-          d0y = ev.y - h0y
-          d1x = ev.x - h1x
-          d1y = ev.y - h1y
-          if (d0x * d0x + d0y * d0y) <= 440.0:
+          d0 = (ev.x - h0x) * (ev.x - h0x) + (ev.y - h0y) * (ev.y - h0y)
+          d1 = (ev.x - h1x) * (ev.x - h1x) + (ev.y - h1y) * (ev.y - h1y)
+          if d0 <= 1156.0 and d0 <= d1:
             g_pointer_lock_kind = 3
             g_pointer_lock_id = controller.editor_id
             g_focused_editor_id = controller.editor_id
+            context_menu_close()
             return true
-          if (d1x * d1x + d1y * d1y) <= 440.0:
+          if d1 <= 1156.0:
             g_pointer_lock_kind = 4
             g_pointer_lock_id = controller.editor_id
             g_focused_editor_id = controller.editor_id
+            context_menu_close()
             return true
 
     if (g_pointer_lock_kind == 3 or g_pointer_lock_kind == 4) and g_pointer_lock_id == controller.editor_id:
       if ev.down:
         unsafe:
-          nhit = paint.hit_test_text_ptr(controller.text.asCStr(), blen, font_size, tw, lh_fac, dir, ev.x - tx0, ev.y - ty - 10.0)
+          nhit = paint.hit_test_text_ptr(controller.text.asCStr(), blen, font_size, tw, lh_fac, dir, ev.x - tx0, ev.y - ty - 14.0)
           if g_pointer_lock_kind == 3:
-            controller.sel_start = nhit
+            if nhit > controller.sel_max():
+              controller.sel_start = controller.sel_max()
+              controller.sel_end = nhit
+              g_pointer_lock_kind = 4
+            else:
+              controller.sel_start = nhit
             controller.cursor = nhit
           else:
-            controller.sel_end = nhit
+            if nhit < controller.sel_min():
+              controller.sel_end = controller.sel_min()
+              controller.sel_start = nhit
+              g_pointer_lock_kind = 3
+            else:
+              controller.sel_end = nhit
             controller.cursor = nhit
           controller.notify_listeners()
-          open_context_menu()
       else:
         g_pointer_lock_kind = 0
         g_pointer_lock_id = 0
+        if controller.has_selection():
+          open_context_menu_for_selection(rtl)
       return true
 
     in_b = ev.x >= offset.dx and ev.x <= (offset.dx + size.w) and ev.y >= offset.dy and ev.y <= (offset.dy + size.h)
     if not in_b:
       return false
 
-    menu_x = if rtl: (offset.dx + 4.0) else: (offset.dx + size.w - 34.0)
-    in_menu = ev.x >= menu_x and ev.x <= (menu_x + 30.0) and ev.y <= (offset.dy + 38.0)
+    # Multiline vertical scroll inside editor when text overflows min_height
+    if multiline and blen > 0 and (ev.scroll_y != 0.0 or (ev.down and ev.drag_dy != 0.0 and g_pointer_lock_kind == 0)):
+      unsafe:
+        pm = paint.measure_paragraph_ptr(controller.text.asCStr(), blen, font_size, tw, 0, lh_fac, dir, 0.0, 0.0)
+        max_sc = pm.height + 20.0 - size.h
+        if max_sc > 4.0:
+          var ns = controller.scroll_y - ev.scroll_y * 36.0
+          if ev.down and ev.drag_dy != 0.0:
+            ns = ns - ev.drag_dy
+          controller.scroll_y = core.clamp_f64(ns, 0.0, max_sc)
+
+    menu_x = if rtl: (offset.dx + 6.0) else: (offset.dx + size.w - 36.0)
+    in_menu = ev.x >= menu_x and ev.x <= (menu_x + 30.0) and ev.y <= (offset.dy + 40.0)
 
     if ev.right_click or ev.long_press:
       g_focused_editor_id = controller.editor_id
-      if blen > 0 and not controller.has_selection():
+      if blen > 0:
         unsafe:
           boff = paint.hit_test_text_ptr(controller.text.asCStr(), blen, font_size, tw, lh_fac, dir, ev.x - tx0, ev.y - ty)
           controller.select_word_at(boff)
-      open_context_menu()
+      open_context_menu_for_selection(rtl)
       return true
 
     if ev.just_released and not ev.dragged:
       g_focused_editor_id = controller.editor_id
       g_editor_blink = 0.0
       if in_menu:
-        open_context_menu()
+        open_context_menu_for_selection(rtl)
         return true
       var boff = 0
       if blen > 0:
@@ -1539,7 +1774,7 @@ public class RenderEditableText extends RenderBoxBase implements RenderBox:
           boff = paint.hit_test_text_ptr(controller.text.asCStr(), blen, font_size, tw, lh_fac, dir, ev.x - tx0, ev.y - ty)
       if g_last_tap_t < 0.36 and g_last_tap_editor == controller.editor_id and blen > 0:
         controller.select_word_at(boff)
-        open_context_menu()
+        open_context_menu_for_selection(rtl)
         g_last_tap_t = 10.0
       else:
         controller.cursor = boff
@@ -1553,29 +1788,39 @@ public class RenderEditableText extends RenderBoxBase implements RenderBox:
       return true
     return false
 
-# Paint & Hit-Test the Floating Material 3 Context Menu above everything!
+# Paint & Hit-Test the Floating Material 3 Context Menu anchored smartly above/below selection!
+ctx_menu_rect(vw: double, vh: double) -> pt.Rect:
+  mw = fnd.min_f64(vw - 24.0, 336.0)
+  mh = 44.0
+  var mx = g_ctx_menu_x - mw * 0.5
+  if mx < 12.0: mx = 12.0
+  if mx + mw > vw - 12.0: mx = vw - mw - 12.0
+  # Anchor smartly: prefer cleanly ABOVE the selected line; fall back cleanly BELOW handles!
+  var my = g_ctx_menu_y - mh - 12.0
+  if my < core.safe_top() + 56.0:
+    my = g_ctx_menu_bot_y + 26.0
+  if my + mh > vh - core.safe_bottom() - 14.0:
+    my = vh - core.safe_bottom() - mh - 14.0
+  return pt.Rect(left: mx, top: my, width: mw, height: mh)
+
 public paint_floating_context_menu(ctx: PaintingContext) -> void:
   if let _ = g_ctx_menu_editor:
-    mw = fnd.min_f64(ctx.viewport_w - 20.0, 340.0)
-    mh = 46.0
-    var mx = g_ctx_menu_x - mw * 0.5
-    if mx < 10.0: mx = 10.0
-    if mx + mw > ctx.viewport_w - 10.0: mx = ctx.viewport_w - mw - 10.0
-    var my = g_ctx_menu_y - mh - 10.0
-    if my < core.safe_top() + 8.0: my = g_ctx_menu_y + 56.0
-    if my + mh > ctx.viewport_h - core.safe_bottom() - 12.0: my = ctx.viewport_h - core.safe_bottom() - mh - 12.0
-
+    r = ctx_menu_rect(ctx.viewport_w, ctx.viewport_h)
+    mx = r.left
+    my = r.top
+    mw = r.width
+    mh = r.height
     dir = if ctx.rtl: pt.DIR_RTL else: pt.DIR_LTR
     menu_bg = if ctx.dark: core.rgb(43, 41, 48) else: core.rgb(255, 255, 255)
-    paint.draw_shadow(mx, my + 4.0, mw, mh, 12.0, 12.0, core.rgba(0, 0, 0, if ctx.dark: 130 else: 48))
-    paint.draw_rect(mx, my, mw, mh, 12.0, menu_bg)
-    paint.draw_border(mx, my, mw, mh, 12.0, 1.0, ctx.border)
+    paint.draw_shadow(mx, my + 4.0, mw, mh, 14.0, 14.0, core.rgba(0, 0, 0, if ctx.dark: 130 else: 46))
+    paint.draw_rect(mx, my, mw, mh, 14.0, menu_bg)
+    paint.draw_border(mx, my, mw, mh, 14.0, 1.0, ctx.border)
     item_w = mw / 5.0
     for i in 0..<5:
       vis_col = if ctx.rtl: (4 - i) else: i
       ix = mx + (vis_col to double) * item_w
       if g_ctx_menu_hover == i:
-        paint.draw_rect(ix + 3.0, my + 4.0, item_w - 6.0, mh - 8.0, 8.0, ctx.secondary)
+        paint.draw_rect(ix + 3.0, my + 4.0, item_w - 6.0, mh - 8.0, 9.0, ctx.secondary)
       if vis_col > 0:
         paint.draw_rect(ix, my + 10.0, 1.0, mh - 20.0, 0.0, ctx.border)
       var lbl = ""
@@ -1589,19 +1834,11 @@ public paint_floating_context_menu(ctx: PaintingContext) -> void:
 
 public hit_test_floating_context_menu(ev: gest.PointerEvent, vw: double, vh: double, rtl: bool) -> bool:
   if let ed = g_ctx_menu_editor:
-    mw = fnd.min_f64(vw - 20.0, 340.0)
-    mh = 46.0
-    var mx = g_ctx_menu_x - mw * 0.5
-    if mx < 10.0: mx = 10.0
-    if mx + mw > vw - 10.0: mx = vw - mw - 10.0
-    var my = g_ctx_menu_y - mh - 10.0
-    if my < core.safe_top() + 8.0: my = g_ctx_menu_y + 56.0
-    if my + mh > vh - core.safe_bottom() - 12.0: my = vh - core.safe_bottom() - mh - 12.0
-
-    in_m = ev.x >= mx and ev.x <= (mx + mw) and ev.y >= my and ev.y <= (my + mh)
+    r = ctx_menu_rect(vw, vh)
+    in_m = r.contains(ev.x, ev.y)
     if in_m:
-      item_w = mw / 5.0
-      var raw = ((ev.x - mx) / item_w) to int
+      item_w = r.width / 5.0
+      var raw = ((ev.x - r.left) / item_w) to int
       if raw < 0: raw = 0
       if raw > 4: raw = 4
       idx = if rtl: (4 - raw) else: raw
@@ -1611,9 +1848,9 @@ public hit_test_floating_context_menu(ev: gest.PointerEvent, vw: double, vh: dou
       return true
     else:
       g_ctx_menu_hover = -1
-      if ev.just_released and not ev.dragged:
+      if ev.just_pressed:
         context_menu_close()
-      return true
+      return false
   return false
 
 # =========================================================================
@@ -1782,6 +2019,143 @@ public class RenderFloatingWindow extends RenderBoxBase implements RenderBox:
     if let ch_box = child:
       return ch_box.hit_test(ev, pt.Offset(dx: x, dy: y), rtl)
     return true
+
+  count_nodes() -> int:
+    if let ch_box = child:
+      return 1 + ch_box.count_nodes()
+    return 1
+
+# =========================================================================
+# 16. Flutter-Grade Implicitly Animated Control RenderBoxes!
+# =========================================================================
+public class RenderAnimatedSwitch extends RenderBoxBase implements RenderBox:
+  var checked: bool = false
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    size = constraints.constrain(pt.Size(w: 52.0, h: 32.0))
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    t = anim_track(ro_id, if checked: 1.0 else: 0.0, 15.0)
+    track_off = if ctx.dark: core.rgb(54, 52, 59) else: core.rgb(230, 224, 233)
+    track_col = core.color_lerp(track_off, ctx.primary, t)
+    paint.draw_rect(offset.dx, offset.dy, size.w, size.h, size.h * 0.5, track_col)
+    if t < 0.98:
+      brd_a = ((1.0 - t) * 190.0) to int
+      paint.draw_border(offset.dx, offset.dy, size.w, size.h, size.h * 0.5, 1.6, pt.color_with_alpha(ctx.muted_text, brd_a))
+    # Smoothly slide & grow thumb from 16dp (off) -> 24dp (on)
+    knob_d = 16.0 + 8.0 * t
+    knob_r = knob_d * 0.5
+    pos_t = if ctx.rtl: (1.0 - t) else: t
+    kx = offset.dx + 16.0 + pos_t * (size.w - 32.0)
+    ky = offset.dy + size.h * 0.5
+    knob_col = core.color_lerp(ctx.muted_text, ctx.on_primary, t)
+    paint.draw_shadow(kx - knob_r, ky - knob_r + 1.5, knob_d, knob_d, knob_r, 3.0, core.rgba(0, 0, 0, 36))
+    paint.draw_circle(kx, ky, knob_r, knob_col)
+    if t > 0.45:
+      ic_a = (((t - 0.45) / 0.55) * 255.0) to int
+      ic_sz = 12.0 * core.clamp_f64((t - 0.35) / 0.65, 0.0, 1.0)
+      paint.draw_icon(kx - ic_sz * 0.5, ky - ic_sz * 0.5, ic_sz, paint.IC_CHECK, pt.color_with_alpha(ctx.primary, ic_a), pt.WEIGHT_BOLD)
+
+public class RenderAnimatedCheckbox extends RenderBoxBase implements RenderBox:
+  var checked: bool = false
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    size = constraints.constrain(pt.Size(w: 24.0, h: 24.0))
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    t = anim_track(ro_id, if checked: 1.0 else: 0.0, 16.0)
+    if t > 0.02:
+      fill_a = (t * 255.0) to int
+      paint.draw_rect(offset.dx + 1.0, offset.dy + 1.0, size.w - 2.0, size.h - 2.0, 5.0, pt.color_with_alpha(ctx.primary, fill_a))
+    if t < 0.98:
+      brd_col = core.color_lerp(ctx.muted_text, ctx.primary, t)
+      paint.draw_border(offset.dx + 1.0, offset.dy + 1.0, size.w - 2.0, size.h - 2.0, 5.0, 1.8, brd_col)
+    if t > 0.25:
+      k = core.clamp_f64((t - 0.25) / 0.75, 0.0, 1.0)
+      ic_sz = 6.0 + 10.0 * k
+      ic_a = (k * 255.0) to int
+      paint.draw_icon(offset.dx + (size.w - ic_sz) * 0.5, offset.dy + (size.h - ic_sz) * 0.5, ic_sz, paint.IC_CHECK, pt.color_with_alpha(ctx.on_primary, ic_a), pt.WEIGHT_BOLD)
+
+public class RenderAnimatedRadio extends RenderBoxBase implements RenderBox:
+  var selected: bool = false
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    size = constraints.constrain(pt.Size(w: 24.0, h: 24.0))
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    t = anim_track(ro_id, if selected: 1.0 else: 0.0, 16.0)
+    ring_col = core.color_lerp(ctx.muted_text, ctx.primary, t)
+    cx = offset.dx + size.w * 0.5
+    cy = offset.dy + size.h * 0.5
+    paint.draw_border(offset.dx + 2.0, offset.dy + 2.0, size.w - 4.0, size.h - 4.0, (size.w - 4.0) * 0.5, 2.0, ring_col)
+    if t > 0.03:
+      dot_r = 5.2 * t
+      paint.draw_circle(cx, cy, dot_r, pt.color_with_alpha(ctx.primary, (t * 255.0) to int))
+
+public class RenderAnimatedNavPill extends RenderBoxBase implements RenderBox:
+  var selected: bool = false
+  var icon_cp: int = 0
+  var pill_color: u32 = 0 to u32
+  var active_icon_color: u32 = 0 to u32
+  var inactive_icon_color: u32 = 0 to u32
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    size = constraints.constrain(pt.Size(w: 64.0, h: 32.0))
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    t = anim_track(ro_id, if selected: 1.0 else: 0.0, 14.0)
+    if t > 0.02:
+      pw = 24.0 + 40.0 * t
+      px = offset.dx + (size.w - pw) * 0.5
+      pa = (t * 255.0) to int
+      pc = if pill_color != (0 to u32): pill_color else: ctx.secondary
+      paint.draw_rect(px, offset.dy, pw, size.h, 16.0, pt.color_with_alpha(pc, pa))
+    ic0 = if inactive_icon_color != (0 to u32): inactive_icon_color else: ctx.muted_text
+    ic1 = if active_icon_color != (0 to u32): active_icon_color else: ctx.primary
+    ic_col = core.color_lerp(ic0, ic1, t)
+    ic_sz = 20.5 + 1.0 * t
+    paint.draw_icon(offset.dx + (size.w - ic_sz) * 0.5, offset.dy + (size.h - ic_sz) * 0.5, ic_sz, icon_cp, ic_col, if t > 0.5: pt.WEIGHT_BOLD else: pt.WEIGHT_MEDIUM)
+
+public class RenderAnimatedTabTransition extends RenderBoxBase implements RenderBox:
+  var tab_id: int = 0
+  var child: RenderBox? = missing
+
+  set_single_child(ch: RenderBox?) -> void:
+    child = ch
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    if g_tab_last_id != tab_id:
+      if g_tab_last_id != -999:
+        g_tab_t = 0.0
+        g_anim_active = true
+      g_tab_last_id = tab_id
+    if let ch_box = child:
+      size = ch_box.layout(constraints, rtl)
+    else:
+      size = constraints.constrain(pt.Size(w: 0.0, h: 0.0))
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    # Smooth Material 3 Fade-Through + Subtle Vertical Slide Transition (220ms ease-out cubic)
+    eased = 1.0 - (1.0 - g_tab_t) * (1.0 - g_tab_t) * (1.0 - g_tab_t)
+    dy = (1.0 - eased) * 14.0
+    paint.push_clip(offset.dx, offset.dy, size.w, size.h)
+    if let ch_box = child:
+      ch_box.paint_box(ctx, offset.translate(0.0, dy))
+    if eased < 0.99:
+      scrim_a = ((1.0 - eased) * 210.0) to int
+      bg = if ctx.dark: core.rgb(20, 18, 24) else: core.rgb(254, 247, 255)
+      paint.draw_rect(offset.dx, offset.dy, size.w, size.h, 0.0, pt.color_with_alpha(bg, scrim_a))
+    paint.pop_clip()
+
+  hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool:
+    if let ch_box = child:
+      return ch_box.hit_test(ev, offset, rtl)
+    return false
 
   count_nodes() -> int:
     if let ch_box = child:

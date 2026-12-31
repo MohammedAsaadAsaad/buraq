@@ -106,6 +106,8 @@ compile_sh(stype: u32, src: String) -> u32:
 
 public init_gpu(loader: CFn<(Ptr<u8>) -> Ptr<void>>, atlas_r8: Ptr<u8>, atlas_w: i32, atlas_h: i32) -> bool:
   s = g_slot
+  for k in 0..<8:
+    g_img_tex[s * 8 + k] = 0 to u32
   vs = compile_sh(GL_VERTEX_SHADER, SDF_VERT_SRC)
   fs = compile_sh(GL_FRAGMENT_SHADER, SDF_FRAG_SRC)
   if vs == (0 to u32) or fs == (0 to u32):
@@ -221,12 +223,11 @@ public upload_image_rgba(slot: int, rgba: Ptr<u8>, w: i32, h: i32) -> void:
     glActiveTexture(GL_TEXTURE1)
     glBindTexture(GL_TEXTURE_2D, tex)
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1 to i32)
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
-    glTexImage2D(GL_TEXTURE_2D, 0 to i32, GL_RGBA to i32, w, h, 0 to i32, GL_RGBA, GL_UNSIGNED_BYTE, rgba to Ptr<void>)
-    glGenerateMipmap(GL_TEXTURE_2D)
+    glTexImage2D(GL_TEXTURE_2D, 0 to i32, 0x8058 to i32, w, h, 0 to i32, GL_RGBA, GL_UNSIGNED_BYTE, rgba to Ptr<void>)
 
 public bind_image_slot(slot: int) -> void:
   g_bound_img[g_slot] = slot % 8

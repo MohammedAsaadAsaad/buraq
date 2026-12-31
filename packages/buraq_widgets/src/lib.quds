@@ -620,11 +620,13 @@ public class GestureDetector extends SingleChildRenderWidget implements Widget:
   var on_tap: (() -> void)? = missing
   var on_long_press: (() -> void)? = missing
   var modal_backdrop: bool = false
+  var ink_ripple: bool = false
+  var ripple_radius: double = 14.0
   var typed_ro: rend.RenderPointerListener? = missing
 
   widget_type() -> String = "GestureDetector"
   create_render_object() -> rend.RenderBox?:
-    r = rend.RenderPointerListener(on_tap: on_tap, on_long_press: on_long_press, modal_backdrop: modal_backdrop)
+    r = rend.RenderPointerListener(on_tap: on_tap, on_long_press: on_long_press, modal_backdrop: modal_backdrop, ink_ripple: ink_ripple, ripple_radius: ripple_radius)
     typed_ro = r
     return r
   update_render_object(ro: rend.RenderBox) -> void:
@@ -632,6 +634,8 @@ public class GestureDetector extends SingleChildRenderWidget implements Widget:
       r.on_tap = on_tap
       r.on_long_press = on_long_press
       r.modal_backdrop = modal_backdrop
+      r.ink_ripple = ink_ripple
+      r.ripple_radius = ripple_radius
 
 public class SingleChildScrollView extends SingleChildRenderWidget implements Widget:
   var controller: rend.ScrollController = rend.ScrollController()
@@ -917,6 +921,39 @@ public class ProgressWidget extends LeafRenderWidget implements Widget:
       r.track_color = track_color
       r.label = label
 
+public class AnimatedSwitch extends LeafRenderWidget implements Widget:
+  var checked: bool = false
+  widget_type() -> String = "AnimatedSwitch"
+  create_render_object() -> rend.RenderBox? = rend.RenderAnimatedSwitch(checked: checked)
+
+public class AnimatedCheckbox extends LeafRenderWidget implements Widget:
+  var checked: bool = false
+  widget_type() -> String = "AnimatedCheckbox"
+  create_render_object() -> rend.RenderBox? = rend.RenderAnimatedCheckbox(checked: checked)
+
+public class AnimatedRadio extends LeafRenderWidget implements Widget:
+  var selected: bool = false
+  widget_type() -> String = "AnimatedRadio"
+  create_render_object() -> rend.RenderBox? = rend.RenderAnimatedRadio(selected: selected)
+
+public class AnimatedNavPill extends LeafRenderWidget implements Widget:
+  var selected: bool = false
+  var icon_cp: int = 0
+  var pill_color: u32 = 0 to u32
+  var active_icon_color: u32 = 0 to u32
+  var inactive_icon_color: u32 = 0 to u32
+  widget_type() -> String = "AnimatedNavPill"
+  create_render_object() -> rend.RenderBox?:
+    return rend.RenderAnimatedNavPill(
+      selected: selected, icon_cp: icon_cp, pill_color: pill_color,
+      active_icon_color: active_icon_color, inactive_icon_color: inactive_icon_color
+    )
+
+public class AnimatedTabSwitcher extends SingleChildRenderWidget implements Widget:
+  var tab_id: int = 0
+  widget_type() -> String = "AnimatedTabSwitcher"
+  create_render_object() -> rend.RenderBox? = rend.RenderAnimatedTabTransition(tab_id: tab_id)
+
 # =========================================================================
 # Composed Structural Widgets (Built Purely From RenderObjectWidgets!)
 # =========================================================================
@@ -1021,6 +1058,7 @@ public class WidgetsBinding:
   var root_widget: Widget
   var surf_roots: List<Element?> = [missing, missing, missing]
   var surf_dirty: List<bool> = [true, true, true]
+  var last_gpu_ep: List<int> = [0, 0, 0]
   var theme_spring: core.Spring = core.Spring(pos: 0.0, vel: 0.0, target: 0.0, stiffness: 145.0, damping: 21.0)
   var theme_inited: bool = false
   var spin_phase: double = 0.0
@@ -1142,6 +1180,11 @@ binding_frame_runner(fb_w: i32, fb_h: i32, inp: core.InputState, dt: double, is_
     init_cols = if b.theme_inited: color_scheme_lerp(color_scheme_light(), color_scheme_dark(), b.theme_spring.pos) else: color_scheme_light()
     env = InheritedEnv(rtl: true, dark: init_cols.dark, colors: init_cols, media: mq, surface_id: surf)
 
+    ep = paint.gpu_epoch()
+    if ep != b.last_gpu_ep[surf]:
+      b.last_gpu_ep[surf] = ep
+      b.surf_dirty[surf] = true
+
     # 1. Mount or rebuild Element tree for active surface
     var root_el: Element? = b.surf_roots[surf]
     if let el = root_el:
@@ -1168,9 +1211,10 @@ binding_frame_runner(fb_w: i32, fb_h: i32, inp: core.InputState, dt: double, is_
         ev = gest.from_core_input(inp, dt, b.long_press_fired)
         if b.long_press_fired:
           b.long_press_fired = false
+        var menu_hit = false
         if rend.context_menu_is_open() and surf == 0:
-          rend.hit_test_floating_context_menu(ev, log_w, log_h, eff_env.rtl)
-        else:
+          menu_hit = rend.hit_test_floating_context_menu(ev, log_w, log_h, eff_env.rtl)
+        if not menu_hit:
           root_ro.hit_test(ev, pt.offset_zero(), eff_env.rtl)
 
         # Zero-lag same-frame rebuild if a tap / scroll / text edit marked the tree dirty!

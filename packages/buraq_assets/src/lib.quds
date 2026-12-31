@@ -19,8 +19,8 @@ const MAX_RGBA_BYTES: int = 1048576
 # Zero-binary-cost .bss decode scratch buffer (supports images up to 262,144 pixels, e.g. 512x512 or 640x400)
 static var g_rgba_buf: [u8; 1048576] = [0 to u8; 1048576]
 
-# Per-surface (Main=0, Overlay=1, Mini=2) x 8 GPU image slot cache
-static var g_loaded: [bool; 24] = [false; 24]
+# Per-surface (Main=0, Overlay=1, Mini=2) x 8 GPU image slot epoch cache
+static var g_loaded_epoch: [int; 24] = [0; 24]
 static var g_slot_w: [int; 24] = [0; 24]
 static var g_slot_h: [int; 24] = [0; 24]
 
@@ -241,10 +241,13 @@ decode_tga(p: Ptr<u8>, byte_len: int) -> ImageAsset:
 # Safe to call every frame inside build_ui() — decodes & uploads ONCE per GPU context!
 # =========================================================================
 public ensure_image(slot: int, data: Ptr<u8>, byte_len: int) -> ImageAsset:
+  ep = paint.gpu_epoch()
+  if ep <= 0:
+    return ImageAsset()
   sid = core.active_surface_id()
   s = if sid >= 0 and sid < 3: sid else: 0
   idx = s * 8 + (slot % 8)
-  if g_loaded[idx]:
+  if g_loaded_epoch[idx] == ep:
     return ImageAsset(ready: true, slot: slot % 8, width: g_slot_w[idx], height: g_slot_h[idx])
   if data == null or byte_len < 12:
     return ImageAsset()
@@ -268,7 +271,7 @@ public ensure_image(slot: int, data: Ptr<u8>, byte_len: int) -> ImageAsset:
   if img.ready:
     unsafe:
       paint.upload_image_rgba(slot % 8, g_rgba_buf.asPtr(), img.width, img.height)
-    g_loaded[idx] = true
+    g_loaded_epoch[idx] = ep
     g_slot_w[idx] = img.width
     g_slot_h[idx] = img.height
     return ImageAsset(ready: true, slot: slot % 8, width: img.width, height: img.height)
@@ -277,9 +280,9 @@ public ensure_image(slot: int, data: Ptr<u8>, byte_len: int) -> ImageAsset:
 public reload_image(slot: int, data: Ptr<u8>, byte_len: int) -> ImageAsset:
   sid = core.active_surface_id()
   s = if sid >= 0 and sid < 3: sid else: 0
-  g_loaded[s * 8 + (slot % 8)] = false
+  g_loaded_epoch[s * 8 + (slot % 8)] = 0
   return ensure_image(slot, data, byte_len)
 
 public invalidate_all() -> void:
   for i in 0..<24:
-    g_loaded[i] = false
+    g_loaded_epoch[i] = 0

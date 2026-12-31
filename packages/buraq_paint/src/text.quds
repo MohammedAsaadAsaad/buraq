@@ -179,13 +179,22 @@ public lookup_glyph(cp: int) -> GlyphMetric:
 # =========================================================================
 # UTF-8 Decoding + Arabic Contextual Shaping + Unicode UAX #9 BiDi Engine
 # =========================================================================
-static var g_cps_raw: [int; 1024]     = [0; 1024]
-static var g_cps_shaped: [int; 1024]  = [0; 1024]
-static var g_cps_visual: [int; 1024]  = [0; 1024]
-static var g_bidi_cls: [int; 1024]     = [0; 1024]
-static var g_bidi_lvl: [int; 1024]     = [0; 1024]
-static var g_raw_byte_off: [int; 1025] = [0; 1025]
-static var g_raw_len: int              = 0
+static var g_cps_raw: [int; 1024]       = [0; 1024]
+static var g_cps_shaped: [int; 1024]    = [0; 1024]
+static var g_cps_visual: [int; 1024]    = [0; 1024]
+static var g_bidi_cls: [int; 1024]      = [0; 1024]
+static var g_bidi_lvl: [int; 1024]      = [0; 1024]
+static var g_raw_byte_off: [int; 1025]  = [0; 1025]
+static var g_raw_len: int               = 0
+static var g_shaped_raw_s: [int; 1024]  = [0; 1024]
+static var g_shaped_raw_e: [int; 1024]  = [0; 1024]
+static var g_vis_raw_s: [int; 1024]     = [0; 1024]
+static var g_vis_raw_e: [int; 1024]     = [0; 1024]
+static var g_vis_rtl: [bool; 1024]      = [false; 1024]
+static var g_vis_x0: [double; 1024]     = [0.0; 1024]
+static var g_vis_x1: [double; 1024]     = [0.0; 1024]
+static var g_sel_rect_x0: [double; 16]  = [0.0; 16]
+static var g_sel_rect_x1: [double; 16]  = [0.0; 16]
 
 # Paragraph Line-Break Buffers (Zero heap allocation!)
 const MAX_LINES: int = 32
@@ -350,13 +359,19 @@ arabic_right_join(cp: int) -> bool:
 # Shape a slice [start .. start+len) of g_cps_raw into g_cps_shaped[0..out_len)
 shape_slice(start: int, slice_len: int) -> int:
   var clean: [int; 512] = [0; 512]
+  var clean_raw_s: [int; 512] = [0; 512]
+  var clean_raw_e: [int; 512] = [0; 512]
   var clean_len = 0
   for i in 0..<slice_len:
     if clean_len >= 510: break
     c = g_cps_raw[start + i]
     if not is_arabic_diacritic(c):
       clean[clean_len] = c
+      clean_raw_s[clean_len] = start + i
+      clean_raw_e[clean_len] = start + i + 1
       clean_len = clean_len + 1
+    else if clean_len > 0:
+      clean_raw_e[clean_len - 1] = start + i + 1
 
   var out_len = 0
   var i = 0
@@ -374,6 +389,8 @@ shape_slice(start: int, slice_len: int) -> int:
       else if nxt == 0x0627: lig = if prev_dual: 0xFEFC else: 0xFEFB
       if lig != 0:
         g_cps_shaped[out_len] = lig
+        g_shaped_raw_s[out_len] = clean_raw_s[i]
+        g_shaped_raw_e[out_len] = clean_raw_e[i + 1]
         out_len = out_len + 1
         i = i + 2
         continue
@@ -381,6 +398,8 @@ shape_slice(start: int, slice_len: int) -> int:
     iso = arabic_iso(cur)
     if iso == 0 or cur == 0x0621:
       g_cps_shaped[out_len] = if iso != 0: iso else: cur
+      g_shaped_raw_s[out_len] = clean_raw_s[i]
+      g_shaped_raw_e[out_len] = clean_raw_e[i]
       out_len = out_len + 1
       i = i + 1
       continue
@@ -393,6 +412,8 @@ shape_slice(start: int, slice_len: int) -> int:
     else if can_join_next:              form = iso + 2
     else if can_join_prev:              form = iso + 1
     g_cps_shaped[out_len] = form
+    g_shaped_raw_s[out_len] = clean_raw_s[i]
+    g_shaped_raw_e[out_len] = clean_raw_e[i]
     out_len = out_len + 1
     i = i + 1
   return out_len
@@ -414,6 +435,15 @@ reverse_visual_range(a_in: int, b_in: int) -> void:
     tmp = g_cps_visual[a]
     g_cps_visual[a] = g_cps_visual[b]
     g_cps_visual[b] = tmp
+    ts = g_vis_raw_s[a]
+    g_vis_raw_s[a] = g_vis_raw_s[b]
+    g_vis_raw_s[b] = ts
+    te = g_vis_raw_e[a]
+    g_vis_raw_e[a] = g_vis_raw_e[b]
+    g_vis_raw_e[b] = te
+    tr = g_vis_rtl[a]
+    g_vis_rtl[a] = g_vis_rtl[b]
+    g_vis_rtl[b] = tr
     a = a + 1
     b = b - 1
 
@@ -541,6 +571,9 @@ run_bidi_on_shaped(n: int, base_rtl: bool) -> int:
     # Mirror paired brackets at odd embedding levels (UAX #9 L4)
     ch = g_cps_shaped[k]
     g_cps_visual[k] = if (lvl % 2) == 1: mirror_cp(ch) else: ch
+    g_vis_raw_s[k] = g_shaped_raw_s[k]
+    g_vis_raw_e[k] = g_shaped_raw_e[k]
+    g_vis_rtl[k] = ((lvl % 2) == 1)
 
   # Step 5: Reorder runs from max_lvl down to 1 (UAX #9 L2)
   var lv = max_lvl
@@ -765,9 +798,33 @@ byte_off_to_raw_idx(byte_off: int) -> int:
     k = k + 1
   return g_raw_len
 
+build_line_visual_boxes(li: int, font_size: double, max_w: double, base_rtl: bool) -> int:
+  st = g_line_start[li]
+  ln = g_line_len[li]
+  if ln <= 0:
+    return 0
+  sl = shape_slice(st, ln)
+  vn = run_bidi_on_shaped(sl, base_rtl)
+  line_w = measure_visual_width(vn, font_size)
+  start_x = if base_rtl: (max_w - line_w) else: 0.0
+  scale = font_size / ATLAS_BASE_PX
+  var pen = start_x
+  for i in 0..<vn:
+    cp = g_cps_visual[i]
+    nxt = if i + 1 < vn: g_cps_visual[i + 1] else: 0
+    gm = lookup_glyph(cp)
+    adv = gm.adv * scale + glyph_extra_advance(cp, nxt)
+    g_vis_x0[i] = pen
+    g_vis_x1[i] = pen + adv
+    pen = pen + adv
+  return vn
+
 public caret_pos_in_paragraph_ptr(p: Ptr<u8>, byte_len: int, font_size: double, max_w: double, line_height: double, dir: int, byte_off: int) -> CaretPos:
   pm = layout_paragraph_ptr(p, byte_len, font_size, max_w, 0, line_height, dir)
   lh = font_size * (if line_height > 0.5: line_height else: 1.42)
+  if g_para_lines <= 0:
+    cx0 = if pm.base_rtl: max_w else: 0.0
+    return CaretPos(x: cx0, y: 0.0, line_idx: 0, line_h: lh)
   raw_i = byte_off_to_raw_idx(byte_off)
   var li = g_para_lines - 1
   if li < 0: li = 0
@@ -781,13 +838,39 @@ public caret_pos_in_paragraph_ptr(p: Ptr<u8>, byte_len: int, font_size: double, 
       li = k
       break
   st = g_line_start[li]
-  var rel = raw_i - st
-  if rel < 0: rel = 0
-  if rel > g_line_len[li]: rel = g_line_len[li]
-  adv = measure_raw_slice_width(st, rel, font_size, pm.base_rtl)
-  cx = if pm.base_rtl: (max_w - adv) else: adv
+  en = st + g_line_len[li]
+  vn = build_line_visual_boxes(li, font_size, max_w, pm.base_rtl)
   cy = (li to double) * lh
-  return CaretPos(x: cx, y: cy, line_idx: li, line_h: lh)
+  if vn <= 0:
+    cx_empty = if pm.base_rtl: max_w else: 0.0
+    return CaretPos(x: cx_empty, y: cy, line_idx: li, line_h: lh)
+
+  # 1. Start of line
+  if raw_i <= st:
+    cx_s = if pm.base_rtl: g_vis_x1[vn - 1] else: g_vis_x0[0]
+    return CaretPos(x: cx_s, y: cy, line_idx: li, line_h: lh)
+  # 2. End of line
+  if raw_i >= en:
+    cx_e = if pm.base_rtl: g_vis_x0[0] else: g_vis_x1[vn - 1]
+    return CaretPos(x: cx_e, y: cy, line_idx: li, line_h: lh)
+
+  # 3. Exact glyph matching raw_i (leading edge of glyph containing raw_i)
+  for v in 0..<vn:
+    if raw_i >= g_vis_raw_s[v] and raw_i < g_vis_raw_e[v]:
+      # Inside a 2-char Lam+Alef ligature -> midpoint
+      if g_vis_raw_e[v] - g_vis_raw_s[v] >= 2 and raw_i > g_vis_raw_s[v]:
+        return CaretPos(x: (g_vis_x0[v] + g_vis_x1[v]) * 0.5, y: cy, line_idx: li, line_h: lh)
+      cx = if g_vis_rtl[v]: g_vis_x1[v] else: g_vis_x0[v]
+      return CaretPos(x: cx, y: cy, line_idx: li, line_h: lh)
+
+  # 4. Trailing edge of previous glyph (raw_i == g_vis_raw_e[v])
+  for v in 0..<vn:
+    if raw_i == g_vis_raw_e[v]:
+      cx = if g_vis_rtl[v]: g_vis_x0[v] else: g_vis_x1[v]
+      return CaretPos(x: cx, y: cy, line_idx: li, line_h: lh)
+
+  cx_fb = if pm.base_rtl: g_vis_x0[0] else: g_vis_x1[vn - 1]
+  return CaretPos(x: cx_fb, y: cy, line_idx: li, line_h: lh)
 
 public hit_test_paragraph_ptr(p: Ptr<u8>, byte_len: int, font_size: double, max_w: double, line_height: double, dir: int, local_x: double, local_y: double) -> int:
   pm = layout_paragraph_ptr(p, byte_len, font_size, max_w, 0, line_height, dir)
@@ -798,25 +881,33 @@ public hit_test_paragraph_ptr(p: Ptr<u8>, byte_len: int, font_size: double, max_
   if li < 0: li = 0
   if li >= g_para_lines: li = g_para_lines - 1
   st = g_line_start[li]
-  ln = g_line_len[li]
-  target = if pm.base_rtl: (max_w - local_x) else: local_x
-  if target <= 0.0:
+  en = st + g_line_len[li]
+  vn = build_line_visual_boxes(li, font_size, max_w, pm.base_rtl)
+  if vn <= 0:
     return g_raw_byte_off[st]
-  var best_k = 0
-  var best_dist = target
-  var k = 1
-  while k <= ln:
-    w = measure_raw_slice_width(st, k, font_size, pm.base_rtl)
-    d = if target > w: (target - w) else: (w - target)
-    if d <= best_dist:
-      best_dist = d
-      best_k = k
-    k = k + 1
-  return g_raw_byte_off[st + best_k]
 
-public selection_span_for_line(li: int, font_size: double, max_w: double, line_height: double, sel_a_byte: int, sel_b_byte: int) -> SelectionSpan:
+  # Outside left edge of visual line
+  if local_x <= g_vis_x0[0]:
+    return if pm.base_rtl: g_raw_byte_off[en] else: g_raw_byte_off[st]
+  # Outside right edge of visual line
+  if local_x >= g_vis_x1[vn - 1]:
+    return if pm.base_rtl: g_raw_byte_off[st] else: g_raw_byte_off[en]
+
+  # Exact visual glyph lookup with midpoint split respecting glyph RTL vs LTR!
+  for v in 0..<vn:
+    if local_x >= g_vis_x0[v] and local_x <= g_vis_x1[v]:
+      mid = (g_vis_x0[v] + g_vis_x1[v]) * 0.5
+      if g_vis_rtl[v]:
+        ridx = if local_x >= mid: g_vis_raw_s[v] else: g_vis_raw_e[v]
+        return g_raw_byte_off[ridx]
+      else:
+        ridx = if local_x < mid: g_vis_raw_s[v] else: g_vis_raw_e[v]
+        return g_raw_byte_off[ridx]
+  return if pm.base_rtl: g_raw_byte_off[en] else: g_raw_byte_off[st]
+
+public compute_selection_rects_for_line(li: int, font_size: double, max_w: double, sel_a_byte: int, sel_b_byte: int) -> int:
   if li < 0 or li >= g_para_lines or sel_a_byte == sel_b_byte:
-    return SelectionSpan()
+    return 0
   lo_b = if sel_a_byte < sel_b_byte: sel_a_byte else: sel_b_byte
   hi_b = if sel_a_byte < sel_b_byte: sel_b_byte else: sel_a_byte
   lo_r = byte_off_to_raw_idx(lo_b)
@@ -825,16 +916,44 @@ public selection_span_for_line(li: int, font_size: double, max_w: double, line_h
   en = st + g_line_len[li]
   if hi_r <= st or lo_r >= en:
     if g_line_len[li] == 0 and lo_r <= st and hi_r > st:
-      lh = font_size * (if line_height > 0.5: line_height else: 1.42)
       sx = if g_para_rtl: (max_w - 8.0) else: 0.0
-      return SelectionSpan(valid: true, x: sx, y: (li to double) * lh, w: 8.0, h: lh)
+      g_sel_rect_x0[0] = sx
+      g_sel_rect_x1[0] = sx + 8.0
+      return 1
+    return 0
+  vn = build_line_visual_boxes(li, font_size, max_w, g_para_rtl)
+  var rc = 0
+  var in_run = false
+  var rx0 = 0.0
+  var rx1 = 0.0
+  for v in 0..<vn:
+    sel_v = (g_vis_raw_e[v] > lo_r) and (g_vis_raw_s[v] < hi_r)
+    if sel_v:
+      if not in_run:
+        rx0 = g_vis_x0[v]
+        rx1 = g_vis_x1[v]
+        in_run = true
+      else:
+        rx1 = g_vis_x1[v]
+    else if in_run:
+      if rc < 16:
+        g_sel_rect_x0[rc] = rx0
+        g_sel_rect_x1[rc] = rx1
+        rc = rc + 1
+      in_run = false
+  if in_run and rc < 16:
+    g_sel_rect_x0[rc] = rx0
+    g_sel_rect_x1[rc] = rx1
+    rc = rc + 1
+  return rc
+
+public sel_rect_x0(idx: int) -> double = g_sel_rect_x0[idx]
+public sel_rect_x1(idx: int) -> double = g_sel_rect_x1[idx]
+
+public selection_span_for_line(li: int, font_size: double, max_w: double, line_height: double, sel_a_byte: int, sel_b_byte: int) -> SelectionSpan:
+  rc = compute_selection_rects_for_line(li, font_size, max_w, sel_a_byte, sel_b_byte)
+  if rc <= 0:
     return SelectionSpan()
-  c0 = if lo_r > st: lo_r else: st
-  c1 = if hi_r < en: hi_r else: en
-  w0 = measure_raw_slice_width(st, c0 - st, font_size, g_para_rtl)
-  w1 = measure_raw_slice_width(st, c1 - st, font_size, g_para_rtl)
-  var span_w = w1 - w0
-  if span_w < 4.0: span_w = 4.0
   lh = font_size * (if line_height > 0.5: line_height else: 1.42)
-  sx = if g_para_rtl: (max_w - w1) else: w0
-  return SelectionSpan(valid: true, x: sx, y: (li to double) * lh, w: span_w, h: lh)
+  sw = g_sel_rect_x1[0] - g_sel_rect_x0[0]
+  return SelectionSpan(valid: true, x: g_sel_rect_x0[0], y: (li to double) * lh, w: if sw < 4.0: 4.0 else: sw, h: lh)

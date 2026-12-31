@@ -91,23 +91,20 @@ public class NavigationBar extends w.StatelessWidget implements w.Widget:
       sel = (i == selected_index)
       idx_cap = i
       cb_opt = on_select
-      pill_dec = if sel: pt.BoxDecoration(color: c.secondary_container, border_radius: pt.radius_all(16.0)) else: pt.BoxDecoration()
-      ic_col = if sel: c.on_secondary_container else: c.on_surface_variant
       lbl_col = if sel: c.on_surface else: c.on_surface_variant
       lbl_w = if sel: pt.WEIGHT_SEMIBOLD else: pt.WEIGHT_MEDIUM
       item_w = w.Expanded(
         child: w.GestureDetector(
           on_tap: capture(idx_cap, cb_opt) () -> void => do_nav_select(cb_opt, idx_cap),
+          ink_ripple: true,
           child: w.Column(
             children: [
-              w.Container(
-                width: 64.0,
-                height: 32.0,
-                decoration: pill_dec,
-                has_decoration: true,
-                alignment: pt.align_center(),
-                has_alignment: true,
-                child: w.Icon(icon_cp: dest.icon_cp, size: 21.0, color: ic_col, weight: if sel: pt.WEIGHT_BOLD else: pt.WEIGHT_MEDIUM)
+              w.AnimatedNavPill(
+                selected: sel,
+                icon_cp: dest.icon_cp,
+                pill_color: c.secondary_container,
+                active_icon_color: c.on_secondary_container,
+                inactive_icon_color: c.on_surface_variant
               ),
               w.Text(
                 data: dest.label,
@@ -299,13 +296,17 @@ public class Button extends w.StatelessWidget implements w.Widget:
         max_lines: 1
       ))
     pad = if compact: pt.insets_sym(12.0, 8.0) else: pt.insets_sym(18.0, 11.0)
-    return w.GestureDetector(
-      on_tap: on_pressed,
-      child: w.Container(
-        decoration: pt.BoxDecoration(color: bg, border: brd, border_radius: pt.radius_all(20.0), box_shadow: sh),
-        has_decoration: true,
-        padding: pad,
-        child: w.Row(children: kids, main_align: pt.MAIN_CENTER, cross_align: pt.CROSS_CENTER, main_size: pt.MAIN_SIZE_MIN, spacing: 7.0)
+    return w.ClipRRect(
+      radius: 20.0,
+      child: w.GestureDetector(
+        on_tap: on_pressed,
+        ink_ripple: true,
+        child: w.Container(
+          decoration: pt.BoxDecoration(color: bg, border: brd, border_radius: pt.radius_all(20.0), box_shadow: sh),
+          has_decoration: true,
+          padding: pad,
+          child: w.Row(children: kids, main_align: pt.MAIN_CENTER, cross_align: pt.CROSS_CENTER, main_size: pt.MAIN_SIZE_MIN, spacing: 6.0)
+        )
       )
     )
 
@@ -327,6 +328,7 @@ public class IconButton extends w.StatelessWidget implements w.Widget:
     fg = if tonal: c.on_secondary_container else: c.on_surface_variant
     return w.GestureDetector(
       on_tap: on_pressed,
+      ink_ripple: true,
       child: w.Container(
         width: 40.0,
         height: 40.0,
@@ -361,6 +363,7 @@ public class FilterChip extends w.StatelessWidget implements w.Widget:
     kids.add(w.Text(data: label, style: pt.TextSpec(font_size: 12.5, weight: pt.WEIGHT_MEDIUM, color: fg), max_lines: 1))
     return w.GestureDetector(
       on_tap: on_tap,
+      ink_ripple: true,
       child: w.Container(
         decoration: pt.BoxDecoration(color: bg, border: brd, border_radius: pt.radius_all(10.0)),
         has_decoration: true,
@@ -423,39 +426,19 @@ public class SwitchTile extends w.StatelessWidget implements w.Widget:
   widget_type() -> String = "SwitchTile"
   build(ctx: w.BuildContext) -> w.Widget?:
     c = ctx.colors()
-    track_bg = if checked: c.primary else: c.surface_high
-    track_brd = if checked: pt.BorderSide() else: pt.BorderSide(color: c.outline, width: 1.5)
-    knob_col = if checked: c.on_primary else: c.on_surface_variant
-    knob_sz = if checked: 20.0 else: 16.0
-    knob_align = if checked: (if ctx.is_rtl(): pt.align_center_left() else: pt.align_center_right()) else: (if ctx.is_rtl(): pt.align_center_right() else: pt.align_center_left())
-
     var txt_col: List<w.Widget> = [
       w.Text(data: title, style: pt.TextSpec(font_size: 14.5, weight: pt.WEIGHT_MEDIUM, color: c.on_surface), max_lines: 1)
     ]
     if subtitle.byteLength > 0:
       txt_col.add(w.Text(data: subtitle, style: pt.TextSpec(font_size: 12.0, color: c.on_surface_variant), max_lines: 1))
 
-    track = w.Container(
-      width: 48.0,
-      height: 28.0,
-      decoration: pt.BoxDecoration(color: track_bg, border: track_brd, border_radius: pt.radius_all(14.0)),
-      has_decoration: true,
-      padding: pt.insets_sym(4.0, 0.0),
-      alignment: knob_align,
-      has_alignment: true,
-      child: w.Container(
-        width: knob_sz,
-        height: knob_sz,
-        decoration: pt.BoxDecoration(color: knob_col, shape_circle: true),
-        has_decoration: true
-      )
-    )
     return w.GestureDetector(
       on_tap: on_toggle,
+      ink_ripple: true,
       child: w.Padding(
         padding: pt.insets_sym(2.0, 6.0),
         child: w.Row(
-          children: [w.Expanded(child: w.Column(children: txt_col, spacing: 2.0)), track],
+          children: [w.Expanded(child: w.Column(children: txt_col, spacing: 2.0)), w.AnimatedSwitch(checked: checked)],
           cross_align: pt.CROSS_CENTER,
           spacing: 12.0
         )
@@ -470,27 +453,38 @@ public class CheckboxTile extends w.StatelessWidget implements w.Widget:
   widget_type() -> String = "CheckboxTile"
   build(ctx: w.BuildContext) -> w.Widget?:
     c = ctx.colors()
-    box_bg = if checked: c.primary else: (0 to u32)
-    box_brd = if checked: pt.BorderSide() else: pt.BorderSide(color: c.on_surface_variant, width: 1.8)
-    var box_child: w.Widget? = missing
-    if checked:
-      box_child = w.Icon(icon_cp: w.IC_CHECK, size: 15.0, color: c.on_primary, weight: pt.WEIGHT_BOLD)
-    box = w.Container(
-      width: 22.0,
-      height: 22.0,
-      decoration: pt.BoxDecoration(color: box_bg, border: box_brd, border_radius: pt.radius_all(5.0)),
-      has_decoration: true,
-      alignment: pt.align_center(),
-      has_alignment: true,
-      child: box_child
-    )
     return w.GestureDetector(
       on_tap: on_toggle,
+      ink_ripple: true,
       child: w.Padding(
         padding: pt.insets_sym(2.0, 6.0),
         child: w.Row(
           children: [
-            box,
+            w.AnimatedCheckbox(checked: checked),
+            w.Expanded(child: w.Text(data: title, style: pt.TextSpec(font_size: 14.0, weight: pt.WEIGHT_MEDIUM, color: c.on_surface), max_lines: 1))
+          ],
+          cross_align: pt.CROSS_CENTER,
+          spacing: 12.0
+        )
+      )
+    )
+
+public class RadioTile extends w.StatelessWidget implements w.Widget:
+  var title: String
+  var selected: bool = false
+  var on_select: (() -> void)? = missing
+
+  widget_type() -> String = "RadioTile"
+  build(ctx: w.BuildContext) -> w.Widget?:
+    c = ctx.colors()
+    return w.GestureDetector(
+      on_tap: on_select,
+      ink_ripple: true,
+      child: w.Padding(
+        padding: pt.insets_sym(2.0, 6.0),
+        child: w.Row(
+          children: [
+            w.AnimatedRadio(selected: selected),
             w.Expanded(child: w.Text(data: title, style: pt.TextSpec(font_size: 14.0, weight: pt.WEIGHT_MEDIUM, color: c.on_surface), max_lines: 1))
           ],
           cross_align: pt.CROSS_CENTER,
@@ -522,18 +516,19 @@ public class ListTile extends w.StatelessWidget implements w.Widget:
       kids.add(t)
     return w.GestureDetector(
       on_tap: on_tap,
+      ink_ripple: true,
       child: w.Row(children: kids, cross_align: pt.CROSS_CENTER, spacing: 12.0)
     )
 
 # =========================================================================
-# 8. TextField (Material 3 Outlined Field Wrapping Real EditableText!)
+# 8. TextField (Material 3 Outlined Field with Animated Focus Ring!)
 # =========================================================================
 public class TextField extends w.StatelessWidget implements w.Widget:
   var controller: rend.TextEditingController
   var label: String = ""
   var placeholder: String = ""
   var multiline: bool = true
-  var min_height: double = 136.0
+  var min_height: double = 140.0
   var on_submitted: (() -> void)? = missing
 
   widget_type() -> String = "TextField"
@@ -546,25 +541,16 @@ public class TextField extends w.StatelessWidget implements w.Widget:
         style: pt.TextSpec(font_size: 12.5, weight: pt.WEIGHT_SEMIBOLD, color: c.primary),
         max_lines: 1
       ))
-    kids.add(w.Container(
-      decoration: pt.BoxDecoration(
-        color: c.bg,
-        border: pt.BorderSide(color: c.primary, width: 1.4),
-        border_radius: pt.radius_all(14.0)
-      ),
-      has_decoration: true,
-      padding: pt.insets_sym(10.0, 6.0),
-      child: w.EditableText(
-        controller: controller,
-        placeholder: placeholder,
-        multiline: multiline,
-        min_height: min_height,
-        text_color: c.on_surface,
-        hint_color: c.on_surface_variant,
-        cursor_color: c.primary,
-        on_submitted: on_submitted,
-        on_menu_toast: (msg: String) -> void => w.binding_show_snackbar(msg, "", missing, 2.8)
-      )
+    kids.add(w.EditableText(
+      controller: controller,
+      placeholder: placeholder,
+      multiline: multiline,
+      min_height: min_height,
+      text_color: c.on_surface,
+      hint_color: c.on_surface_variant,
+      cursor_color: c.primary,
+      on_submitted: on_submitted,
+      on_menu_toast: (msg: String) -> void => w.binding_show_snackbar(msg, "", missing, 2.8)
     ))
     return w.Column(children: kids, spacing: 6.0)
 

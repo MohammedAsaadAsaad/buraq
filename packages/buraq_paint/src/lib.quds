@@ -73,12 +73,21 @@ static var g_clip_y: [double; 16] = [0.0; 16]
 static var g_clip_r: [double; 16] = [0.0; 16]
 static var g_clip_b: [double; 16] = [0.0; 16]
 
+static var g_gpu_epoch: [int; 3] = [0; 3]
+static var g_cur_slot: int = 0
+
 public set_surface_slot(slot: int) -> void:
-  rhi.set_surface_slot(slot)
+  g_cur_slot = if slot >= 0 and slot < 3: slot else: 0
+  rhi.set_surface_slot(g_cur_slot)
+
+public gpu_epoch() -> int = g_gpu_epoch[g_cur_slot]
 
 public init_painter(loader: CFn<(Ptr<u8>) -> Ptr<void>>) -> bool:
   atlas_ptr = txt.ensure_atlas_decoded()
-  return rhi.init_gpu(loader, atlas_ptr, txt.ATLAS_W to i32, txt.ATLAS_H to i32)
+  ok = rhi.init_gpu(loader, atlas_ptr, txt.ATLAS_W to i32, txt.ATLAS_H to i32)
+  if ok:
+    g_gpu_epoch[g_cur_slot] = g_gpu_epoch[g_cur_slot] + 1
+  return ok
 
 public begin_frame(fb_w: int, fb_h: int, bg_rgba: u32) -> void:
   g_fb_w = if fb_w > 0: fb_w else: 1
@@ -329,11 +338,16 @@ public draw_text_selection_ptr(x: double, y: double, w: double, p: Ptr<u8>, byte
   if sel_a == sel_b or byte_len <= 0:
     return
   txt.layout_paragraph_ptr(p, byte_len, font_size, w, 0, line_height, dir)
+  lh = font_size * (if line_height > 0.5: line_height else: 1.42)
   cnt = txt.para_line_count()
   for li in 0..<cnt:
-    sp = txt.selection_span_for_line(li, font_size, w, line_height, sel_a, sel_b)
-    if sp.valid:
-      draw_rect(x + sp.x - 1.0, y + sp.y + 1.0, sp.w + 2.0, sp.h - 2.0, 4.0, hl_color)
+    rc = txt.compute_selection_rects_for_line(li, font_size, w, sel_a, sel_b)
+    ly = y + (li to double) * lh
+    for r in 0..<rc:
+      rx0 = txt.sel_rect_x0(r)
+      rx1 = txt.sel_rect_x1(r)
+      sw = if (rx1 - rx0) < 4.0: 4.0 else: (rx1 - rx0)
+      draw_rect(x + rx0 - 1.0, ly + 1.0, sw + 2.0, lh - 2.0, 4.0, hl_color)
 
 public read_framebuffer_rgba(w: int, h: int, dst: Ptr<u8>) -> void:
   rhi.read_rgba(w to i32, h to i32, dst)
