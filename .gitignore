@@ -5,3 +5,4 @@
 *.o
 *.tmp
 /tmp/
+__pycache__/
