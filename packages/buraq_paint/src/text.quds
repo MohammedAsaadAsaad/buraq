@@ -8,25 +8,25 @@ const GLYPHS_BIN = embed_bytes("../assets/buraq_glyphs.bin")
 
 public const ATLAS_W: int = 1024
 public const ATLAS_H: int = 512
-public const ATLAS_BASE_PX: double = 38.0
+public const ATLAS_BASE_PX: double = 42.0
 
 # Text Alignment
 public const ALIGN_START: int  = 0
 public const ALIGN_CENTER: int = 1
 public const ALIGN_END: int    = 2
 
-# Font Weights (SDF threshold shift — zero extra atlas memory!)
+# Font Weights (Crisp coverage gamma — zero corner distortion!)
 public const WEIGHT_LIGHT: int   = 300
 public const WEIGHT_REGULAR: int = 400
 public const WEIGHT_MEDIUM: int  = 500
 public const WEIGHT_BOLD: int    = 700
 
 public weight_to_sdf_bias(weight: int) -> double:
-  if weight >= 700: return 0.048
-  if weight >= 600: return 0.028
-  if weight <= 300: return -0.025
-  if weight <= 400: return -0.008
-  return 0.010
+  if weight >= 700: return 0.76
+  if weight >= 600: return 0.83
+  if weight <= 300: return 1.04
+  if weight <= 400: return 0.94
+  return 0.88
 
 # 32 Crisp Material-Style Vector UI Icons baked in True SDF Atlas
 public const IC_HOME: int          = 0xE000

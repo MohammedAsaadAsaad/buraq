@@ -622,12 +622,60 @@ public platform_run(
   attach_slot_callbacks(g_act[g_pending_slot], g_pending_slot)
   log_info("Buraq Android NativeActivity slot attached")
 
+# Detect if ANativeActivity belongs to a translucent Overlay Activity by inspecting its Java class name
+jni_is_overlay_activity(act_ptr: Ptr<ANativeActivity>) -> bool:
+  if act_ptr == null:
+    return false
+  var is_ov = false
+  unsafe:
+    act = act_ptr.read()
+    env = act.env
+    if env == null or act.clazz == null:
+      return false
+    env_tbl = (env to Ptr<Ptr<u8>>).read()
+    exc_clear = ((env_tbl.offset(136)) to Ptr<CFn<(Ptr<void>) -> void>>).read()
+    del_ref = ((env_tbl.offset(184)) to Ptr<CFn<(Ptr<void>, Ptr<void>) -> void>>).read()
+    get_obj_cls = ((env_tbl.offset(248)) to Ptr<CFn<(Ptr<void>, Ptr<void>) -> Ptr<void>>>).read()
+    get_mid = ((env_tbl.offset(264)) to Ptr<CFn<(Ptr<void>, Ptr<void>, Ptr<u8>, Ptr<u8>) -> Ptr<void>>>).read()
+    call_obj_a = ((env_tbl.offset(288)) to Ptr<CFn<(Ptr<void>, Ptr<void>, Ptr<void>, Ptr<u64>) -> Ptr<void>>>).read()
+    get_utf = ((env_tbl.offset(1352)) to Ptr<CFn<(Ptr<void>, Ptr<void>, Ptr<u8>) -> Ptr<u8>>>).read()
+    rel_utf = ((env_tbl.offset(1360)) to Ptr<CFn<(Ptr<void>, Ptr<void>, Ptr<u8>) -> void>>).read()
+    exc_chk = ((env_tbl.offset(1824)) to Ptr<CFn<(Ptr<void>) -> u8>>).read()
+
+    act_cls = get_obj_cls(env, act.clazz)
+    if act_cls != null:
+      cls_cls = get_obj_cls(env, act_cls)
+      if cls_cls != null:
+        get_name_mid = get_mid(env, cls_cls, "getName".asCStr(), "()Ljava/lang/String;".asCStr())
+        if get_name_mid != null:
+          jname = call_obj_a(env, act_cls, get_name_mid, null)
+          if jname != null:
+            utf = get_utf(env, jname, null)
+            if utf != null:
+              # Check if class name contains "Overlay" (O=79, v=118, e=101, r=114, l=108, a=97, y=121)
+              var i = 0
+              while i < 120:
+                c0 = utf.offset(i).read() to int
+                if c0 == 0: break
+                if c0 == 79 and (utf.offset(i + 1).read() to int) == 118 and (utf.offset(i + 2).read() to int) == 101 and (utf.offset(i + 3).read() to int) == 114:
+                  is_ov = true
+                  break
+                i = i + 1
+              rel_utf(env, jname, utf)
+            del_ref(env, jname)
+        del_ref(env, cls_cls)
+      del_ref(env, act_cls)
+    if exc_chk(env) != (0 to u8):
+      exc_clear(env)
+  return is_ov
+
 @export("ANativeActivity_onCreate")
 public ANativeActivity_onCreate(activity: Ptr<ANativeActivity>, savedState: Ptr<void>, savedStateSize: usize) -> void:
   ensure_mutexes()
+  ov_by_cls = jni_is_overlay_activity(activity)
   lock_state()
   var slot = 0
-  if g_act[0] != null or g_overlay_launch_req:
+  if ov_by_cls or g_act[0] != null or g_overlay_launch_req:
     slot = 1
     g_overlay_launch_req = false
   g_act[slot] = activity

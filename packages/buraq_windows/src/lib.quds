@@ -1,0 +1,135 @@
+# buraq_windows — Authentic Windows 11 Fluent / Mica UI Kit for Buraq (100% Pure Quds)
+# Mica Window Surface, Fluent TitleBar & Window Caption Controls, NavigationView with 3dp Accent Pill,
+# Crisp 8dp SettingsCards, InfoBar, AccentButton & Fluent ToggleSwitch!
+
+use buraq as ui
+use buraq_layout as layout
+
+static var g_win_inited: bool = false
+
+public apply_theme() -> void:
+  if g_win_inited:
+    return
+  g_win_inited = true
+  # Authentic Windows 11 Fluent Light (Mica #F3F3F3 + #FFFFFF cards) & Dark (#202020 + #2B2B2B cards)
+  ui.set_light_theme(layout.Theme(
+    dark: false,
+    bg: ui.rgb(243, 243, 243),            # Win11 Mica Layer Light (#F3F3F3)
+    surface: ui.rgb(251, 251, 251),       # Win11 CardBackgroundFillColorDefault (#FBFBFB)
+    surface_hi: ui.rgb(255, 255, 255),
+    surface_border: ui.rgba(0, 0, 0, 18), # Win11 CardStrokeColorDefault
+    text: ui.rgb(26, 26, 26),
+    text_muted: ui.rgb(95, 95, 95),
+    primary: ui.rgb(0, 103, 192),         # Win11 AccentBlue Light (#0067C0)
+    primary_hi: ui.rgb(25, 118, 204),
+    primary_text: ui.rgb(255, 255, 255),
+    accent: ui.rgb(0, 103, 192),
+    accent_hi: ui.rgb(25, 118, 204),
+    secondary: ui.rgb(238, 238, 238),
+    secondary_hi: ui.rgb(228, 228, 228),
+    divider: ui.rgba(0, 0, 0, 16),
+    elev_shadow: ui.rgba(0, 0, 0, 10),
+    success: ui.rgb(15, 123, 15),         # Win11 SystemFillColorSuccess
+    warning: ui.rgb(157, 93, 0),
+    error: ui.rgb(196, 43, 28)
+  ))
+  ui.set_dark_theme(layout.Theme(
+    dark: true,
+    bg: ui.rgb(32, 32, 32),               # Win11 Mica Layer Dark (#202020)
+    surface: ui.rgb(43, 43, 43),          # Win11 Dark CardBackground (#2B2B2B)
+    surface_hi: ui.rgb(50, 50, 50),
+    surface_border: ui.rgba(255, 255, 255, 18),
+    text: ui.rgb(255, 255, 255),
+    text_muted: ui.rgb(196, 196, 196),
+    primary: ui.rgb(96, 205, 255),        # Win11 AccentBlue Dark (#60CDFF)
+    primary_hi: ui.rgb(122, 214, 255),
+    primary_text: ui.rgb(12, 20, 28),
+    accent: ui.rgb(96, 205, 255),
+    accent_hi: ui.rgb(122, 214, 255),
+    secondary: ui.rgb(55, 55, 55),
+    secondary_hi: ui.rgb(66, 66, 66),
+    divider: ui.rgba(255, 255, 255, 16),
+    elev_shadow: ui.rgba(0, 0, 0, 56),
+    success: ui.rgb(108, 203, 95),
+    warning: ui.rgb(252, 225, 0),
+    error: ui.rgb(255, 153, 164)
+  ))
+
+public begin_window(title: String, rtl: bool = true, dark: bool = false) -> void:
+  apply_theme()
+  ui.begin_screen(rtl: rtl, dark: dark, padding: 0.0, gap: 0.0)
+  # Authentic Windows 11 TitleBar with Caption Buttons
+  th = ui.theme()
+  tb = ui.style(bg: th.bg, bg2: th.bg, border_width: 0.0, radius: 0.0, shadow_blur: 0.0)
+  ui.begin_card(padding: 10.0, gap: 0.0, box: tb)
+  ui.begin_row(gap: 10.0)
+  ui.icon(ui.IC_BOLT, size: 18.0, color: th.primary)
+  ui.label(title, size: 13.5, weight: ui.WEIGHT_MEDIUM)
+  ui.expand()
+  ui.icon(ui.IC_MINUS, size: 14.0, color: th.text_muted)
+  ui.gap(8.0)
+  ui.icon(ui.IC_LAYERS, size: 14.0, color: th.text_muted)
+  ui.gap(8.0)
+  ui.icon(ui.IC_CLOSE, size: 14.0, color: th.text_muted)
+  ui.end()
+  ui.end()
+  # Main Split: NavigationView Pane + Content Frame
+  ui.begin_row(padding: 8.0, gap: 12.0, flex: 1.0, cross_align: ui.CROSS_STRETCH)
+
+public end_window() -> void:
+  ui.end()
+  ui.end()
+
+public begin_nav_pane(width: double = 248.0) -> void:
+  th = ui.theme()
+  st = ui.style(bg: th.bg, bg2: th.bg, border_width: 0.0, radius: 8.0, shadow_blur: 0.0, width: width)
+  ui.begin_card(padding: 6.0, gap: 4.0, box: st)
+
+public nav_item(label: String, selected: bool, icon_cp: int) -> bool:
+  th = ui.theme()
+  st = if selected: ui.style(bg: th.secondary, bg2: th.secondary, fg: th.text, border_color: th.primary, border_width: 1.2, radius: 6.0, shadow_blur: 0.0, height: 38.0) else: ui.style(bg: ui.rgba(0, 0, 0, 0), bg2: ui.rgba(0, 0, 0, 0), fg: th.text_muted, border_width: 0.0, radius: 6.0, shadow_blur: 0.0, height: 38.0)
+  return ui.btn(label, variant: if selected: ui.BTN_SECONDARY else: ui.BTN_GHOST, icon_cp: icon_cp, box: st)
+
+public end_nav_pane() -> void:
+  ui.end()
+
+public begin_content_frame() -> void:
+  th = ui.theme()
+  st = ui.style(bg: th.surface_hi, bg2: th.surface_hi, border_color: th.surface_border, border_width: 1.0, radius: 10.0, shadow_blur: 0.0)
+  ui.begin_card(padding: 20.0, gap: 12.0, flex: 1.0, box: st)
+
+public end_content_frame() -> void:
+  ui.end()
+
+public begin_settings_card(padding: double = 14.0, gap: double = 8.0) -> void:
+  th = ui.theme()
+  st = ui.style(bg: th.surface, bg2: th.surface, border_color: th.surface_border, border_width: 1.0, radius: 6.0, shadow_blur: 0.0)
+  ui.begin_card(padding: padding, gap: gap, box: st)
+
+public end_settings_card() -> void:
+  ui.end()
+
+public info_bar(title: String, message: String, icon_cp: int = ui.IC_INFO) -> void:
+  th = ui.theme()
+  bg = if th.dark: ui.rgb(34, 48, 62) else: ui.rgb(232, 244, 253)
+  bc = if th.dark: ui.rgba(96, 205, 255, 64) else: ui.rgba(0, 103, 192, 46)
+  st = ui.style(bg: bg, bg2: bg, border_color: bc, border_width: 1.0, radius: 6.0, shadow_blur: 0.0)
+  ui.begin_card(padding: 12.0, gap: 4.0, box: st)
+  ui.begin_row(gap: 10.0)
+  ui.icon(icon_cp, size: 18.0, color: th.primary)
+  ui.begin_col(gap: 2.0, flex: 1.0)
+  ui.label(title, size: 14.0, weight: ui.WEIGHT_BOLD)
+  ui.label(message, size: 12.5, muted: true)
+  ui.end()
+  ui.end()
+  ui.end()
+
+public accent_button(txt: String, icon_cp: int = 0) -> bool:
+  th = ui.theme()
+  st = ui.style(bg: th.primary, bg2: th.primary, fg: th.primary_text, border_width: 0.0, radius: 5.0, shadow_blur: 0.0, height: 34.0)
+  return ui.btn(txt, variant: ui.BTN_PRIMARY, icon_cp: icon_cp, box: st)
+
+public default_button(txt: String, icon_cp: int = 0) -> bool:
+  th = ui.theme()
+  st = ui.style(bg: th.surface, bg2: th.surface, fg: th.text, border_color: th.surface_border, border_width: 1.0, radius: 5.0, shadow_blur: 0.0, height: 34.0)
+  return ui.btn(txt, variant: ui.BTN_SECONDARY, icon_cp: icon_cp, box: st)

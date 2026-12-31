@@ -1,0 +1,136 @@
+# buraq_cupertino — Authentic Cupertino (iOS / iPadOS) UI Kit for Buraq (100% Pure Quds)
+# iOS System Blue (#007AFF), System Green Switches (#34C759), Inset Grouped Tables,
+# Segmented Control, Flat Hairline Separators & iOS Tab Bar!
+
+use buraq as ui
+use buraq_layout as layout
+
+static var g_cup_inited: bool = false
+
+public apply_theme() -> void:
+  if g_cup_inited:
+    return
+  g_cup_inited = true
+  # Authentic iOS Light (#F2F2F7 grouped bg + pure #FFFFFF cells) & OLED Dark (#000000 + #1C1C1E)
+  ui.set_light_theme(layout.Theme(
+    dark: false,
+    bg: ui.rgb(242, 242, 247),            # iOS systemGroupedBackground (#F2F2F7)
+    surface: ui.rgb(255, 255, 255),       # iOS secondarySystemGroupedBackground (#FFFFFF)
+    surface_hi: ui.rgb(255, 255, 255),
+    surface_border: ui.rgba(60, 60, 67, 26), # iOS hairline separator
+    text: ui.rgb(0, 0, 0),
+    text_muted: ui.rgb(112, 112, 118),    # iOS secondaryLabel
+    primary: ui.rgb(0, 122, 255),         # iOS systemBlue (#007AFF)
+    primary_hi: ui.rgb(24, 138, 255),
+    primary_text: ui.rgb(255, 255, 255),
+    accent: ui.rgb(52, 199, 89),          # iOS systemGreen (#34C759) for switches!
+    accent_hi: ui.rgb(66, 212, 102),
+    secondary: ui.rgb(229, 229, 234),     # iOS systemGray5 (#E5E5EA)
+    secondary_hi: ui.rgb(209, 209, 214),
+    divider: ui.rgba(60, 60, 67, 28),
+    elev_shadow: ui.rgba(0, 0, 0, 10),    # Ultra-clean flat iOS look!
+    success: ui.rgb(52, 199, 89),
+    warning: ui.rgb(255, 149, 0),         # iOS systemOrange
+    error: ui.rgb(255, 59, 48)            # iOS systemRed
+  ))
+  ui.set_dark_theme(layout.Theme(
+    dark: true,
+    bg: ui.rgb(0, 0, 0),                  # iOS OLED Dark grouped background (#000000)
+    surface: ui.rgb(28, 28, 30),          # iOS dark secondarySystemGroupedBackground (#1C1C1E)
+    surface_hi: ui.rgb(28, 28, 30),
+    surface_border: ui.rgba(84, 84, 88, 96),
+    text: ui.rgb(255, 255, 255),
+    text_muted: ui.rgb(152, 152, 157),
+    primary: ui.rgb(10, 132, 255),        # iOS Dark systemBlue (#0A84FF)
+    primary_hi: ui.rgb(42, 150, 255),
+    primary_text: ui.rgb(255, 255, 255),
+    accent: ui.rgb(48, 209, 88),          # iOS Dark systemGreen (#30D158)
+    accent_hi: ui.rgb(68, 222, 106),
+    secondary: ui.rgb(44, 44, 46),        # iOS dark systemGray5 (#2C2C2E)
+    secondary_hi: ui.rgb(58, 58, 60),
+    divider: ui.rgba(84, 84, 88, 110),
+    elev_shadow: ui.rgba(0, 0, 0, 40),
+    success: ui.rgb(48, 209, 88),
+    warning: ui.rgb(255, 159, 10),
+    error: ui.rgb(255, 69, 58)
+  ))
+
+public begin_page_scaffold(rtl: bool = true, dark: bool = false) -> void:
+  apply_theme()
+  ui.begin_scaffold(rtl: rtl, dark: dark, padding: 16.0, gap: 12.0)
+
+public end_body() -> void:
+  ui.end_scaffold_body()
+
+public end() -> void:
+  ui.end()
+
+public begin_nav_bar(title: String) -> void:
+  th = ui.theme()
+  ui.begin_row(gap: 8.0)
+  ui.label(title, size: 28.0, weight: ui.WEIGHT_BOLD, color: th.text)
+  ui.expand()
+
+public end_nav_bar() -> void:
+  ui.end()
+
+public begin_list_section(title: String = "") -> void:
+  if title.byteLength > 0:
+    ui.label(title, size: 12.5, muted: true, weight: ui.WEIGHT_MEDIUM)
+  th = ui.theme()
+  st = ui.style(bg: th.surface, bg2: th.surface, border_width: 0.0, radius: 13.0, shadow_blur: 0.0)
+  ui.begin_card(padding: 12.0, gap: 8.0, box: st)
+
+public end_list_section() -> void:
+  ui.end()
+
+public list_tile(title: String, subtitle: String = "", icon_cp: int = 0) -> bool:
+  th = ui.theme()
+  st = ui.style(bg: th.surface, border_width: 0.0, radius: 10.0)
+  return ui.list_tile(title, subtitle: subtitle, icon_cp: icon_cp, box: st)
+
+public switch_row(txt: String, checked: bool, subtitle: String = "") -> bool:
+  th = ui.theme()
+  st = ui.style(bg: th.accent)  # Authentic iOS vibrant systemGreen switch!
+  return ui.switch_tile(txt, checked, subtitle: subtitle, box: st)
+
+public button_filled(txt: String, icon_cp: int = 0, flex: double = 0.0) -> bool:
+  th = ui.theme()
+  st = ui.style(bg: th.primary, bg2: th.primary, fg: ui.rgb(255, 255, 255), radius: 12.0, shadow_blur: 0.0, height: 46.0)
+  return ui.btn(txt, variant: ui.BTN_PRIMARY, flex: flex, icon_cp: icon_cp, box: st)
+
+public button_tinted(txt: String, icon_cp: int = 0, flex: double = 0.0) -> bool:
+  th = ui.theme()
+  tint_bg = if th.dark: ui.rgba(10, 132, 255, 42) else: ui.rgba(0, 122, 255, 28)
+  st = ui.style(bg: tint_bg, bg2: tint_bg, fg: th.primary, border_width: 0.0, radius: 12.0, shadow_blur: 0.0, height: 46.0)
+  return ui.btn(txt, variant: ui.BTN_SECONDARY, flex: flex, icon_cp: icon_cp, box: st)
+
+public begin_segmented() -> void:
+  th = ui.theme()
+  st = ui.style(bg: th.secondary, bg2: th.secondary, border_width: 0.0, radius: 10.0, shadow_blur: 0.0)
+  ui.begin_card(padding: 3.0, gap: 0.0, box: st)
+  ui.begin_row(gap: 3.0)
+
+public segment(txt: String, selected: bool) -> bool:
+  th = ui.theme()
+  st = if selected: ui.style(bg: th.surface, bg2: th.surface, fg: th.text, border_width: 0.0, radius: 8.0, shadow_blur: 2.0, height: 34.0) else: ui.style(bg: ui.rgba(0, 0, 0, 0), bg2: ui.rgba(0, 0, 0, 0), fg: th.text_muted, border_width: 0.0, radius: 8.0, shadow_blur: 0.0, height: 34.0)
+  return ui.btn(txt, variant: ui.BTN_GHOST, flex: 1.0, box: st)
+
+public end_segmented() -> void:
+  ui.end()
+  ui.end()
+
+public begin_tab_bar() -> void:
+  th = ui.theme()
+  st = ui.style(bg: th.surface, bg2: th.surface, border_color: th.divider, border_width: 0.8, radius: 16.0, shadow_blur: 0.0)
+  ui.begin_card(padding: 4.0, gap: 0.0, box: st)
+  ui.begin_row(gap: 2.0)
+
+public tab_item(label: String, selected: bool, icon_cp: int, badge_dot: bool = false) -> bool:
+  th = ui.theme()
+  st = ui.style(bg: ui.rgba(0, 0, 0, 0), fg: if selected: th.primary else: th.text_muted, border_width: 0.0, radius: 12.0)
+  return ui.nav_tab(label, selected, icon_cp: icon_cp, badge_dot: badge_dot, box: st)
+
+public end_tab_bar() -> void:
+  ui.end()
+  ui.end()

@@ -1,0 +1,129 @@
+# buraq_macos — Authentic macOS Aqua / Sonoma Desktop UI Kit for Buraq (100% Pure Quds)
+# Traffic-Light Window Controls, Frosted Translucent Sidebar, Unified macOS Toolbar,
+# Compact 6dp Push Buttons, macOS GroupBox & Inspector Controls!
+
+use buraq as ui
+use buraq_layout as layout
+
+static var g_mac_inited: bool = false
+
+public apply_theme() -> void:
+  if g_mac_inited:
+    return
+  g_mac_inited = true
+  # Authentic macOS Sonoma Light & Dark Palettes
+  ui.set_light_theme(layout.Theme(
+    dark: false,
+    bg: ui.rgb(246, 246, 248),            # macOS windowBackgroundColor
+    surface: ui.rgb(255, 255, 255),       # macOS controlBackgroundColor
+    surface_hi: ui.rgb(236, 236, 239),    # macOS translucent sidebar tint
+    surface_border: ui.rgba(0, 0, 0, 24), # Crisp 1px macOS separator
+    text: ui.rgb(28, 28, 30),
+    text_muted: ui.rgb(110, 110, 116),
+    primary: ui.rgb(0, 122, 255),         # macOS controlAccentColor Blue
+    primary_hi: ui.rgb(26, 138, 255),
+    primary_text: ui.rgb(255, 255, 255),
+    accent: ui.rgb(0, 122, 255),
+    accent_hi: ui.rgb(26, 138, 255),
+    secondary: ui.rgb(235, 235, 238),
+    secondary_hi: ui.rgb(222, 222, 226),
+    divider: ui.rgba(0, 0, 0, 20),
+    elev_shadow: ui.rgba(0, 0, 0, 12),
+    success: ui.rgb(40, 200, 64),
+    warning: ui.rgb(254, 188, 46),
+    error: ui.rgb(255, 95, 87)
+  ))
+  ui.set_dark_theme(layout.Theme(
+    dark: true,
+    bg: ui.rgb(30, 30, 32),               # macOS Dark window background (#1E1E20)
+    surface: ui.rgb(40, 40, 43),          # macOS Dark content surface (#28282B)
+    surface_hi: ui.rgb(34, 34, 38),       # macOS Dark frosted sidebar (#222226)
+    surface_border: ui.rgba(255, 255, 255, 24),
+    text: ui.rgb(242, 242, 247),
+    text_muted: ui.rgb(152, 152, 158),
+    primary: ui.rgb(10, 132, 255),        # macOS Dark Blue Accent (#0A84FF)
+    primary_hi: ui.rgb(42, 152, 255),
+    primary_text: ui.rgb(255, 255, 255),
+    accent: ui.rgb(10, 132, 255),
+    accent_hi: ui.rgb(42, 152, 255),
+    secondary: ui.rgb(54, 54, 58),
+    secondary_hi: ui.rgb(68, 68, 72),
+    divider: ui.rgba(255, 255, 255, 22),
+    elev_shadow: ui.rgba(0, 0, 0, 72),
+    success: ui.rgb(48, 209, 88),
+    warning: ui.rgb(255, 214, 10),
+    error: ui.rgb(255, 95, 87)
+  ))
+
+public begin_window(rtl: bool = true, dark: bool = false) -> void:
+  apply_theme()
+  ui.begin_screen(rtl: rtl, dark: dark, padding: 0.0, gap: 0.0)
+  ui.begin_row(padding: 0.0, gap: 0.0, flex: 1.0, cross_align: ui.CROSS_STRETCH)
+
+public end_window() -> void:
+  ui.end()
+  ui.end()
+
+public traffic_lights() -> void:
+  ui.begin_row(gap: 7.0)
+  ui.avatar("", size: 12.5, bg: ui.rgb(255, 95, 87))   # Close Red
+  ui.avatar("", size: 12.5, bg: ui.rgb(254, 188, 46))  # Minimize Yellow
+  ui.avatar("", size: 12.5, bg: ui.rgb(40, 200, 64))   # Zoom Green
+  ui.end()
+
+public begin_sidebar(width: double = 232.0) -> void:
+  th = ui.theme()
+  st = ui.style(bg: th.surface_hi, bg2: th.surface_hi, border_color: th.divider, border_width: 1.0, radius: 0.0, shadow_blur: 0.0, width: width)
+  ui.begin_card(padding: 14.0, gap: 6.0, box: st)
+  traffic_lights()
+  ui.gap(10.0)
+
+public sidebar_section(title: String) -> void:
+  ui.gap(6.0)
+  ui.label(title, size: 11.5, muted: true, weight: ui.WEIGHT_BOLD)
+
+public sidebar_item(label: String, selected: bool, icon_cp: int) -> bool:
+  th = ui.theme()
+  st = if selected: ui.style(bg: th.primary, bg2: th.primary, fg: ui.rgb(255, 255, 255), border_width: 0.0, radius: 7.0, shadow_blur: 0.0, height: 34.0) else: ui.style(bg: ui.rgba(0, 0, 0, 0), bg2: ui.rgba(0, 0, 0, 0), fg: th.text, border_width: 0.0, radius: 7.0, shadow_blur: 0.0, height: 34.0)
+  return ui.btn(label, variant: if selected: ui.BTN_PRIMARY else: ui.BTN_GHOST, icon_cp: icon_cp, box: st)
+
+public end_sidebar() -> void:
+  ui.end()
+
+public begin_content() -> void:
+  ui.begin_col(padding: 0.0, gap: 0.0, flex: 1.0)
+
+public end_content() -> void:
+  ui.end()
+
+public begin_toolbar(title: String, subtitle: String = "") -> void:
+  th = ui.theme()
+  st = ui.style(bg: th.bg, bg2: th.bg, border_color: th.divider, border_width: 1.0, radius: 0.0, shadow_blur: 0.0)
+  ui.begin_card(padding: 12.0, gap: 0.0, box: st)
+  ui.begin_row(gap: 10.0)
+  ui.begin_col(gap: 1.0)
+  ui.label(title, size: 17.0, weight: ui.WEIGHT_BOLD)
+  if subtitle.byteLength > 0:
+    ui.label(subtitle, size: 12.0, muted: true)
+  ui.end()
+  ui.expand()
+
+public end_toolbar() -> void:
+  ui.end()
+  ui.end()
+
+public begin_group_box(title: String = "", padding: double = 14.0, gap: double = 10.0, flex: double = 0.0) -> void:
+  th = ui.theme()
+  st = ui.style(bg: th.surface, bg2: th.surface, border_color: th.surface_border, border_width: 1.0, radius: 10.0, shadow_blur: 0.0)
+  ui.begin_card(padding: padding, gap: gap, flex: flex, box: st)
+  if title.byteLength > 0:
+    ui.label(title, size: 14.5, weight: ui.WEIGHT_BOLD)
+    ui.line()
+
+public end_group_box() -> void:
+  ui.end()
+
+public push_button(txt: String, is_default: bool = true, icon_cp: int = 0) -> bool:
+  th = ui.theme()
+  st = if is_default: ui.style(bg: th.primary_hi, bg2: th.primary, fg: ui.rgb(255, 255, 255), border_width: 0.0, radius: 6.0, shadow_blur: 0.0, height: 32.0) else: ui.style(bg: th.surface, bg2: th.surface, fg: th.text, border_color: th.surface_border, border_width: 1.0, radius: 6.0, shadow_blur: 0.0, height: 32.0)
+  return ui.btn(txt, variant: if is_default: ui.BTN_PRIMARY else: ui.BTN_SECONDARY, icon_cp: icon_cp, box: st)

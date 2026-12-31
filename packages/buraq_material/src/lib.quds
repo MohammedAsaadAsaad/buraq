@@ -1,0 +1,122 @@
+# buraq_material — Authentic Material Design 3 UI Kit for Buraq (100% Pure Quds)
+# Expressive M3 Tonal Palette, Pill Buttons, 24dp Surface Cards, Squircle FAB & Pill NavigationBar
+
+use buraq as ui
+use buraq_layout as layout
+
+static var g_m3_inited: bool = false
+
+public apply_theme() -> void:
+  if g_m3_inited:
+    return
+  g_m3_inited = true
+  # Authentic Material 3 Light (Indigo/Violet Tonal) & Dark Schemes
+  ui.set_light_theme(layout.Theme(
+    dark: false,
+    bg: ui.rgb(254, 247, 255),            # M3 Surface (#FEF7FF)
+    surface: ui.rgb(243, 237, 247),       # M3 Surface Container (#F3EDF7)
+    surface_hi: ui.rgb(247, 242, 250),    # M3 Surface Container Low (#F7F2FA)
+    surface_border: ui.rgba(121, 116, 126, 48), # M3 Outline Variant
+    text: ui.rgb(29, 27, 32),             # M3 On Surface (#1D1B20)
+    text_muted: ui.rgb(73, 69, 79),       # M3 On Surface Variant (#49454F)
+    primary: ui.rgb(103, 80, 164),        # M3 Primary (#6750A4)
+    primary_hi: ui.rgb(122, 98, 184),
+    primary_text: ui.rgb(255, 255, 255),
+    accent: ui.rgb(103, 80, 164),
+    accent_hi: ui.rgb(122, 98, 184),
+    secondary: ui.rgb(232, 222, 248),     # M3 Secondary Container (#E8DEF8)
+    secondary_hi: ui.rgb(220, 208, 242),
+    divider: ui.rgba(121, 116, 126, 44),
+    elev_shadow: ui.rgba(29, 27, 32, 16),
+    success: ui.rgb(24, 134, 78),
+    warning: ui.rgb(186, 112, 14),
+    error: ui.rgb(179, 38, 30)
+  ))
+  ui.set_dark_theme(layout.Theme(
+    dark: true,
+    bg: ui.rgb(20, 18, 24),               # M3 Dark Surface (#141218)
+    surface: ui.rgb(33, 31, 38),          # M3 Dark Surface Container (#211F26)
+    surface_hi: ui.rgb(43, 41, 48),       # M3 Dark Surface Container High (#2B2930)
+    surface_border: ui.rgba(147, 143, 153, 52),
+    text: ui.rgb(230, 224, 233),          # M3 Dark On Surface (#E6E0E9)
+    text_muted: ui.rgb(202, 196, 208),
+    primary: ui.rgb(208, 188, 255),       # M3 Dark Primary (#D0BCFF)
+    primary_hi: ui.rgb(222, 206, 255),
+    primary_text: ui.rgb(56, 30, 114),    # M3 On Primary Dark (#381E72)
+    accent: ui.rgb(208, 188, 255),
+    accent_hi: ui.rgb(222, 206, 255),
+    secondary: ui.rgb(74, 68, 88),        # M3 Dark Secondary Container (#4A4458)
+    secondary_hi: ui.rgb(92, 84, 110),
+    divider: ui.rgba(147, 143, 153, 42),
+    elev_shadow: ui.rgba(0, 0, 0, 96),
+    success: ui.rgb(112, 219, 156),
+    warning: ui.rgb(248, 196, 86),
+    error: ui.rgb(242, 184, 181)
+  ))
+
+public begin_scaffold(rtl: bool = true, dark: bool = false) -> void:
+  apply_theme()
+  ui.begin_scaffold(rtl: rtl, dark: dark, padding: 14.0, gap: 12.0)
+
+public end_body() -> void:
+  ui.end_scaffold_body()
+
+public end() -> void:
+  ui.end()
+
+public begin_app_bar() -> void:
+  th = ui.theme()
+  st = ui.style(bg: th.bg, bg2: th.bg, border_width: 0.0, shadow_blur: 0.0, radius: 0.0)
+  ui.begin_card(padding: 6.0, gap: 8.0, box: st)
+  ui.begin_row(gap: 10.0)
+
+public end_app_bar() -> void:
+  ui.end()
+  ui.end()
+
+public begin_card(elevated: bool = false, padding: double = 16.0, gap: double = 10.0, flex: double = 0.0) -> void:
+  th = ui.theme()
+  st = if elevated: ui.style(bg: th.surface_hi, bg2: th.surface_hi, border_width: 0.0, radius: 24.0, shadow_blur: 5.0) else: ui.style(bg: th.surface, bg2: th.surface, border_color: th.surface_border, border_width: 0.8, radius: 24.0, shadow_blur: 0.0)
+  ui.begin_card(padding: padding, gap: gap, flex: flex, box: st)
+
+public filled_button(txt: String, icon_cp: int = 0, flex: double = 0.0) -> bool:
+  th = ui.theme()
+  st = ui.style(bg: th.primary, bg2: th.primary, fg: th.primary_text, radius: 999.0, shadow_blur: 0.0, height: 44.0)
+  return ui.btn(txt, variant: ui.BTN_PRIMARY, flex: flex, icon_cp: icon_cp, box: st)
+
+public tonal_button(txt: String, icon_cp: int = 0, flex: double = 0.0) -> bool:
+  th = ui.theme()
+  st = ui.style(bg: th.secondary, bg2: th.secondary, fg: th.text, border_width: 0.0, radius: 999.0, shadow_blur: 0.0, height: 44.0)
+  return ui.btn(txt, variant: ui.BTN_SECONDARY, flex: flex, icon_cp: icon_cp, box: st)
+
+public outlined_button(txt: String, icon_cp: int = 0, flex: double = 0.0) -> bool:
+  th = ui.theme()
+  st = ui.style(fg: th.primary, border_color: th.surface_border, border_width: 1.2, radius: 999.0, shadow_blur: 0.0, height: 44.0)
+  return ui.outlined_btn(txt, flex: flex, icon_cp: icon_cp, box: st)
+
+public fab(icon_cp: int, label: String = "") -> bool:
+  th = ui.theme()
+  bg = if th.dark: ui.rgb(79, 55, 139) else: ui.rgb(234, 221, 255)
+  fg = if th.dark: ui.rgb(234, 221, 255) else: ui.rgb(33, 0, 93)
+  st = ui.style(bg: bg, bg2: bg, fg: fg, radius: 16.0, shadow_blur: 8.0)
+  return ui.fab(icon_cp, label: label, box: st)
+
+public chip(txt: String, selected: bool, icon_cp: int = 0) -> bool:
+  th = ui.theme()
+  st = if selected: ui.style(bg: th.secondary, fg: th.text, border_width: 0.0, radius: 10.0) else: ui.style(bg: th.bg, fg: th.text_muted, border_color: th.surface_border, border_width: 1.0, radius: 10.0)
+  return ui.filter_chip(txt, selected, icon_cp: icon_cp, box: st)
+
+public begin_nav_bar() -> void:
+  th = ui.theme()
+  st = ui.style(bg: th.surface, bg2: th.surface, border_width: 0.0, radius: 22.0, shadow_blur: 0.0)
+  ui.begin_card(padding: 6.0, gap: 0.0, box: st)
+  ui.begin_row(gap: 4.0)
+
+public nav_destination(label: String, selected: bool, icon_cp: int, badge_dot: bool = false) -> bool:
+  th = ui.theme()
+  st = ui.style(bg: th.secondary, fg: if selected: th.primary else: th.text_muted, border_width: 0.0, radius: 16.0)
+  return ui.nav_tab(label, selected, icon_cp: icon_cp, badge_dot: badge_dot, box: st)
+
+public end_nav_bar() -> void:
+  ui.end()
+  ui.end()

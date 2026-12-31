@@ -1,0 +1,9 @@
+[package]
+name = "buraq_macos"
+version = "0.1.0"
+edition = "2026"
+description = "macOS Aqua / Sonoma Desktop UI Component Package for Buraq (100% Pure Quds)"
+
+[dependencies]
+buraq = { path = "../buraq" }
+buraq_layout = { path = "../buraq_layout" }

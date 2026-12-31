@@ -22,11 +22,10 @@ void main() {
     float radius = min(vParams.x, min(halfSz.x, halfSz.y));
 
     if (mode == 3) {
-        // True Euclidean SDF Text & Vector Icon Rendering (crisp at EVERY size + fontWeight!)
-        float sd = texture(uAtlas, vUv).r;
-        float edge = 0.50 - clamp(vParams.x, -0.10, 0.14);
-        float w = clamp(fwidth(sd) * 0.72, 0.022, 0.22);
-        float alpha = smoothstep(edge - w, edge + w, sd);
+        // Crisp 42px supersampled FreeType Tajawal + 32 Geometric Vector Icons
+        float rawA = texture(uAtlas, vUv).r;
+        float gamma = (vParams.x > 0.2) ? vParams.x : 0.88;
+        float alpha = pow(clamp(rawA, 0.0, 1.0), gamma);
         float outA = alpha * vColor.a;
         if (outA < 0.004) discard;
         FragColor = vec4(vColor.rgb * outA, outA);
@@ -71,19 +70,22 @@ void main() {
         return;
     }
 
-    float dist = sdRoundedBox(vLocalPos, halfSz, radius);
-    float aa = max(fwidth(dist), 0.35);
-
     if (mode == 1) {
-        // Soft Gaussian-like SDF drop shadow
+        // Refined tight cubic-falloff elevation shadow radiating from ACTUAL widget box
         float blur = max(vParams.y, 1.0);
-        float shadow = 1.0 - smoothstep(-blur * 0.35, blur * 1.65, dist);
-        shadow = shadow * shadow;
+        vec2 innerHalf = max(halfSz - vec2(blur * 1.5), vec2(1.0));
+        float innerR = min(max(vParams.x - blur * 0.35, 0.0), min(innerHalf.x, innerHalf.y));
+        float sDist = sdRoundedBox(vLocalPos, innerHalf, innerR);
+        float shadow = 1.0 - smoothstep(-blur * 0.20, blur * 1.35, sDist);
+        shadow = shadow * shadow * shadow;
         float outA = shadow * vColor.a;
         if (outA < 0.003) discard;
         FragColor = vec4(vColor.rgb * outA, outA);
         return;
     }
+
+    float dist = sdRoundedBox(vLocalPos, halfSz, radius);
+    float aa = max(fwidth(dist), 0.35);
 
     if (mode == 2) {
         // Crisp SDF ring / stroked rounded border

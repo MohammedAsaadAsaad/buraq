@@ -152,8 +152,8 @@ public theme_light() -> Theme:
     accent_hi: core.rgb(24, 158, 188),
     secondary: core.rgb(232, 238, 248),
     secondary_hi: core.rgb(218, 228, 244),
-    divider: core.rgba(20, 42, 82, 24),
-    elev_shadow: core.rgba(18, 36, 72, 32),
+    divider: core.rgba(20, 42, 82, 22),
+    elev_shadow: core.rgba(15, 23, 42, 18),
     success: core.rgb(18, 136, 78),
     warning: core.rgb(188, 116, 12),
     error: core.rgb(211, 47, 47)
@@ -281,6 +281,8 @@ static var g_theme_spring: core.Spring = core.Spring(pos: 1.0, vel: 0.0, target:
 static var g_theme_inited: bool = false
 static var g_theme_override: double = -1.0
 static var g_overlay_spring: core.Spring = core.Spring(pos: 0.0, vel: 0.0, target: 0.0, stiffness: 220.0, damping: 24.0)
+static var g_sheet_drag_y: double = 0.0
+static var g_sheet_dragging: bool = false
 static var g_scroll_offsets: [double; 8] = [0.0; 8]
 static var g_scroll_vel: [double; 8] = [0.0; 8]
 static var g_spin_phase: double = 0.0
@@ -1200,7 +1202,28 @@ layout_node(id: int, x: double, y: double, w: double, h: double, inp: core.Input
     if n.kind == NK_SHEET:
       slide_t = core.clamp_f64(g_overlay_spring.pos, 0.0, 1.0)
       slide_off = (1.0 - slide_t) * 64.0
-      sy = y + h - sh - core.safe_bottom() - 16.0 + slide_off
+      base_sy = y + h - sh - core.safe_bottom() - 16.0 + slide_off
+      if dt > 0.0:
+        in_sheet_now = inp.mx >= sx and inp.mx <= (sx + sw) and inp.my >= (base_sy + g_sheet_drag_y) and inp.my <= (base_sy + g_sheet_drag_y + sh)
+        if inp.just_pressed and in_sheet_now:
+          g_sheet_dragging = true
+        if g_sheet_dragging and inp.down:
+          if inp.drag_dy != 0.0:
+            g_sheet_drag_y = g_sheet_drag_y + inp.drag_dy
+            if g_sheet_drag_y < 0.0:
+              g_sheet_drag_y = g_sheet_drag_y * 0.25
+        else if g_sheet_dragging and not inp.down:
+          g_sheet_dragging = false
+          if g_sheet_drag_y > (sh * 0.22) or inp.drag_dy > 14.0:
+            g_sheet_drag_y = 0.0
+            if n.action_id > 0:
+              g_clicked_action = n.action_id
+        else:
+          # Smooth spring return back to 0 when released early
+          g_sheet_drag_y = g_sheet_drag_y * (1.0 - core.clamp_f64(14.0 * dt, 0.0, 0.85))
+          if g_sheet_drag_y > -0.5 and g_sheet_drag_y < 0.5:
+            g_sheet_drag_y = 0.0
+      sy = base_sy + g_sheet_drag_y
     n.x = sx
     n.y = sy
     n.w = sw
@@ -1554,26 +1577,27 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
   dir = if g_rtl: core.DIR_RTL else: core.DIR_LTR
 
   if n.kind == NK_SHEET or n.kind == NK_DIALOG:
-    fade_t = if n.kind == NK_SHEET: core.clamp_f64(g_overlay_spring.pos, 0.0, 1.0) else: 1.0
-    scrim_a = (112.0 * fade_t) to int
+    drag_fade = if n.kind == NK_SHEET and n.h > 1.0: core.clamp_f64(1.0 - (g_sheet_drag_y / (n.h * 0.85)), 0.15, 1.0) else: 1.0
+    fade_t = (if n.kind == NK_SHEET: core.clamp_f64(g_overlay_spring.pos, 0.0, 1.0) else: 1.0) * drag_fade
+    scrim_a = (96.0 * fade_t) to int
     paint.draw_rect(0.0, 0.0, log_w, log_h, 0.0, core.rgba(4, 8, 20, scrim_a))
-    sh_blur = if n.shadow_blur >= 0.0: n.shadow_blur else: 24.0
+    sh_blur = if n.shadow_blur >= 0.0: n.shadow_blur else: 14.0
     if sh_blur > 0.1:
-      paint.draw_shadow(n.x, n.y + 8.0, n.w, n.h, n.radius, sh_blur, core.rgba(2, 6, 18, 170))
+      paint.draw_shadow(n.x, n.y + 4.0, n.w, n.h, n.radius, sh_blur, core.rgba(2, 6, 18, if th.dark: 120 else: 46))
     def_top = core.rgba(
       ((th.surface_hi >> (24 to u32)) & (0xFF to u32)) to int,
       ((th.surface_hi >> (16 to u32)) & (0xFF to u32)) to int,
-      ((th.surface_hi >> (8 to u32)) & (0xFF to u32)) to int, 248
+      ((th.surface_hi >> (8 to u32)) & (0xFF to u32)) to int, 250
     )
     def_bot = core.rgba(
       ((th.surface >> (24 to u32)) & (0xFF to u32)) to int,
       ((th.surface >> (16 to u32)) & (0xFF to u32)) to int,
-      ((th.surface >> (8 to u32)) & (0xFF to u32)) to int, 242
+      ((th.surface >> (8 to u32)) & (0xFF to u32)) to int, 246
     )
     top_c = if n.color != (0 to u32): n.color else: def_top
     bot_c = if n.color2 != (0 to u32): n.color2 else: (if n.color != (0 to u32): n.color else: def_bot)
-    b_col = if n.border_color != (0 to u32): n.border_color else: core.color_lerp(th.accent, th.surface_border, 0.35)
-    b_w = if n.border_w >= 0.0: n.border_w else: 1.4
+    b_col = if n.border_color != (0 to u32): n.border_color else: core.color_lerp(th.accent, th.surface_border, 0.45)
+    b_w = if n.border_w >= 0.0: n.border_w else: 1.2
     paint.draw_gradient_rect(n.x, n.y, n.w, n.h, n.radius, top_c, bot_c, 0.0)
     if b_w > 0.05:
       paint.draw_border(n.x, n.y, n.w, n.h, n.radius, b_w, b_col)
@@ -1601,9 +1625,9 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
     paint.pop_clip()
 
   else if n.kind == NK_CARD:
-    sh_blur = if n.shadow_blur >= 0.0: n.shadow_blur else: 12.0
+    sh_blur = if n.shadow_blur >= 0.0: n.shadow_blur else: 6.0
     if sh_blur > 0.1:
-      paint.draw_shadow(n.x, n.y + 4.0, n.w, n.h, n.radius, sh_blur, th.elev_shadow)
+      paint.draw_shadow(n.x, n.y + 2.0, n.w, n.h, n.radius, sh_blur, th.elev_shadow)
     c1 = if n.color != (0 to u32): n.color else: th.surface_hi
     c2 = if n.color2 != (0 to u32): n.color2 else: (if n.color != (0 to u32): n.color else: th.surface)
     paint.draw_gradient_rect(n.x, n.y, n.w, n.h, n.radius, c1, c2, 0.0)
@@ -1635,7 +1659,6 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
     bg = if n.color != (0 to u32): n.color else: th.accent
     fg = if n.fg_color != (0 to u32): n.fg_color else: core.rgb(255, 255, 255)
     r = n.w * 0.5
-    paint.draw_shadow(n.x, n.y + 2.0, n.w, n.h, r, 6.0, th.elev_shadow)
     paint.draw_rect(n.x, n.y, n.w, n.h, r, bg)
     if n.icon_cp > 0:
       isz = n.w * 0.54
@@ -1654,10 +1677,11 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
     ip = node_text2_ptr(n)
     hov = (n.action_id > 0 and g_hovered_action == n.action_id)
     if n.checked:
-      pill_bg = if n.color != (0 to u32): n.color else: core.color_lerp(core.rgba(14, 138, 168, 36), core.rgba(34, 184, 207, 46), tree_theme_t())
+      pill_bg = if n.color != (0 to u32): n.color else: core.color_lerp(core.rgba(14, 138, 168, 30), core.rgba(34, 184, 207, 42), tree_theme_t())
       bcol = if n.border_color != (0 to u32): n.border_color else: th.accent
       paint.draw_rect(n.x + 4.0, n.y + 4.0, n.w - 8.0, n.h - 8.0, n.radius, pill_bg)
-      paint.draw_border(n.x + 4.0, n.y + 4.0, n.w - 8.0, n.h - 8.0, n.radius, 1.0, bcol)
+      if n.border_w != 0.0:
+        paint.draw_border(n.x + 4.0, n.y + 4.0, n.w - 8.0, n.h - 8.0, n.radius, if n.border_w > 0.0: n.border_w else: 1.0, bcol)
     else if hov:
       paint.draw_rect(n.x + 4.0, n.y + 4.0, n.w - 8.0, n.h - 8.0, n.radius, th.secondary)
     fg = if n.fg_color != (0 to u32): n.fg_color else: (if n.checked: (if th.dark: th.accent_hi else: th.accent) else: th.text_muted)
@@ -1672,7 +1696,7 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
   else if n.kind == NK_ICON_BTN:
     hov = (n.action_id > 0 and g_hovered_action == n.action_id)
     prs = (n.action_id > 0 and g_pressed_action == n.action_id)
-    dy = if prs: 1.5 else: 0.0
+    dy = if prs: 1.2 else: 0.0
     var bg1 = th.accent_hi
     var bg2 = th.accent
     var fg = core.rgb(255, 255, 255)
@@ -1692,9 +1716,9 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
       bg2 = bg1
       fg = th.text
     if n.fg_color != (0 to u32): fg = n.fg_color
-    sh_blur = if n.shadow_blur >= 0.0: n.shadow_blur else: (if n.variant == BTN_GHOST: 0.0 else: 10.0)
+    sh_blur = if n.shadow_blur >= 0.0: n.shadow_blur else: (if n.variant == BTN_GHOST or n.variant == BTN_SECONDARY: 0.0 else: 6.0)
     if sh_blur > 0.1:
-      paint.draw_shadow(n.x, n.y + 4.0 - dy * 0.5, n.w, n.h, n.radius, sh_blur, th.elev_shadow)
+      paint.draw_shadow(n.x, n.y + 2.5 - dy * 0.5, n.w, n.h, n.radius, sh_blur, th.elev_shadow)
     paint.draw_gradient_rect(n.x, n.y + dy, n.w, n.h, n.radius, bg1, bg2, 0.0)
     if n.border_w > 0.05 or n.variant == BTN_SECONDARY:
       bw = if n.border_w >= 0.0: n.border_w else: 1.0
@@ -1720,7 +1744,7 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
     tp = node_text_ptr(n)
     hov = (n.action_id > 0 and g_hovered_action == n.action_id)
     prs = (n.action_id > 0 and g_pressed_action == n.action_id)
-    dy = if prs: 1.5 else: 0.0
+    dy = if prs: 1.2 else: 0.0
     var bg_top = th.primary_hi
     var bg_bot = th.primary
     var fg = th.primary_text
@@ -1749,11 +1773,11 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
         bg_top = th.primary_hi
         bg_bot = th.primary_hi
     if n.fg_color != (0 to u32): fg = n.fg_color
-    sh_blur = if n.shadow_blur >= 0.0: n.shadow_blur else: (if n.variant == BTN_GHOST or n.variant == BTN_OUTLINED: 0.0 else: 8.0)
+    sh_blur = if n.shadow_blur >= 0.0: n.shadow_blur else: (if n.variant == BTN_GHOST or n.variant == BTN_OUTLINED or n.variant == BTN_SECONDARY: 0.0 else: 4.0)
     if sh_blur > 0.1:
-      paint.draw_shadow(n.x, n.y + 3.0 - dy * 0.5, n.w, n.h, n.radius, sh_blur, th.elev_shadow)
+      paint.draw_shadow(n.x, n.y + 2.0 - dy * 0.5, n.w, n.h, n.radius, sh_blur, th.elev_shadow)
     paint.draw_gradient_rect(n.x, n.y + dy, n.w, n.h, n.radius, bg_top, bg_bot, 0.0)
-    bw = if n.border_w >= 0.0: n.border_w else: (if n.variant == BTN_OUTLINED: 1.4 else: (if n.variant == BTN_SECONDARY: 1.0 else: 0.0))
+    bw = if n.border_w >= 0.0: n.border_w else: (if n.variant == BTN_OUTLINED: 1.3 else: (if n.variant == BTN_SECONDARY: 1.0 else: 0.0))
     if bw > 0.05:
       bc = if n.border_color != (0 to u32): n.border_color else: (if n.variant == BTN_OUTLINED: th.accent else: th.surface_border)
       paint.draw_border(n.x, n.y + dy, n.w, n.h, n.radius, bw, bc)
@@ -1800,40 +1824,47 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
   else if n.kind == NK_LIST_TILE:
     tp = node_text_ptr(n)
     hov = (n.action_id > 0 and g_hovered_action == n.action_id)
-    row_bg = if n.color != (0 to u32): n.color else: (if hov: th.secondary_hi else: core.color_lerp(th.surface, th.secondary, 0.32))
+    row_bg = if n.color != (0 to u32): n.color else: (if hov: th.secondary_hi else: core.color_lerp(th.surface, th.secondary, 0.28))
     paint.draw_rect(n.x, n.y, n.w, n.h, n.radius, row_bg)
-    paint.draw_border(n.x, n.y, n.w, n.h, n.radius, 1.0, if n.border_color != (0 to u32): n.border_color else: th.surface_border)
+    bw = if n.border_w >= 0.0: n.border_w else: 1.0
+    if bw > 0.05:
+      paint.draw_border(n.x, n.y, n.w, n.h, n.radius, bw, if n.border_color != (0 to u32): n.border_color else: th.surface_border)
     var tx0 = n.x + 14.0
     var tw_avail = n.w - 44.0
     if n.icon_cp > 0:
       ib_sz = 34.0
       ib_x = if g_rtl: (n.x + n.w - 12.0 - ib_sz) else: (n.x + 12.0)
       ib_y = n.y + (n.h - ib_sz) * 0.5
-      paint.draw_rect(ib_x, ib_y, ib_sz, ib_sz, 10.0, core.color_lerp(th.secondary, th.accent, 0.22))
+      paint.draw_rect(ib_x, ib_y, ib_sz, ib_sz, 10.0, core.color_lerp(th.secondary, th.accent, 0.20))
       paint.draw_icon(ib_x + 7.0, ib_y + 7.0, 20.0, n.icon_cp, if th.dark: th.accent_hi else: th.accent, paint.WEIGHT_MEDIUM)
       tw_avail = n.w - 86.0
       tx0 = if g_rtl: (n.x + 32.0) else: (n.x + 56.0)
     else:
       tx0 = if g_rtl: (n.x + 32.0) else: (n.x + 14.0)
-    # Trailing directional chevron
     chev = if g_rtl: paint.IC_CHEVRON_LEFT else: paint.IC_CHEVRON_RIGHT
     cx = if g_rtl: (n.x + 12.0) else: (n.x + n.w - 28.0)
     paint.draw_icon(cx, n.y + (n.h - 16.0) * 0.5, 16.0, chev, th.text_muted, paint.WEIGHT_MEDIUM)
     fg = if n.fg_color != (0 to u32): n.fg_color else: th.text
+    pm1 = paint.measure_paragraph_ptr(tp, n.text_len, n.font_size, tw_avail, 2, 1.32, dir)
     if n.text2_len > 0:
       tp2 = node_text2_ptr(n)
-      paint.draw_paragraph_ptr(tx0, n.y + 10.0, tw_avail, tp, n.text_len, n.font_size, fg, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
-      paint.draw_paragraph_ptr(tx0, n.y + 32.0, tw_avail, tp2, n.text2_len, 12.5, th.text_muted, 2, 1.30, paint.ALIGN_START, dir, paint.WEIGHT_REGULAR)
+      pm2 = paint.measure_paragraph_ptr(tp2, n.text2_len, 12.5, tw_avail, 2, 1.30, dir)
+      tot_th = pm1.height + 3.0 + pm2.height
+      y1 = n.y + (n.h - tot_th) * 0.5
+      paint.draw_paragraph_ptr(tx0, y1, tw_avail, tp, n.text_len, n.font_size, fg, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
+      paint.draw_paragraph_ptr(tx0, y1 + pm1.height + 3.0, tw_avail, tp2, n.text2_len, 12.5, th.text_muted, 2, 1.30, paint.ALIGN_START, dir, paint.WEIGHT_REGULAR)
     else:
-      paint.draw_paragraph_ptr(tx0, n.y + (n.h - n.font_size * 1.32) * 0.5, tw_avail, tp, n.text_len, n.font_size, fg, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
+      paint.draw_paragraph_ptr(tx0, n.y + (n.h - pm1.height) * 0.5, tw_avail, tp, n.text_len, n.font_size, fg, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
 
   else if n.kind == NK_CHECKBOX:
     tp = node_text_ptr(n)
     hov = (n.action_id > 0 and g_hovered_action == n.action_id)
     t = spring_value(n.action_id % 32, if n.checked: 1.0 else: 0.0, dt)
-    row_bg = if n.color != (0 to u32): n.color else: (if hov: th.secondary_hi else: core.color_lerp(th.surface, th.secondary, 0.32 + t * 0.22))
+    row_bg = if n.color != (0 to u32): n.color else: (if hov: th.secondary_hi else: core.color_lerp(th.surface, th.secondary, 0.28 + t * 0.20))
     paint.draw_rect(n.x, n.y, n.w, n.h, n.radius, row_bg)
-    paint.draw_border(n.x, n.y, n.w, n.h, n.radius, 1.0, if n.border_color != (0 to u32): n.border_color else: th.surface_border)
+    bw = if n.border_w >= 0.0: n.border_w else: 1.0
+    if bw > 0.05:
+      paint.draw_border(n.x, n.y, n.w, n.h, n.radius, bw, if n.border_color != (0 to u32): n.border_color else: th.surface_border)
     box_sz = 22.0
     box_y = n.y + (n.h - box_sz) * 0.5
     box_x = if g_rtl: (n.x + n.w - 14.0 - box_sz) else: (n.x + 14.0)
@@ -1846,19 +1877,22 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
     tx0 = if g_rtl: (n.x + 14.0) else: (box_x + box_sz + 12.0)
     tw_avail = n.w - 64.0
     txt_col = if n.fg_color != (0 to u32): n.fg_color else: core.color_lerp(th.text, th.text_muted, t * 0.45)
+    pm1 = paint.measure_paragraph_ptr(tp, n.text_len, n.font_size, tw_avail, 2, 1.32, dir)
     if n.text2_len > 0:
       tp2 = node_text2_ptr(n)
-      paint.draw_paragraph_ptr(tx0, n.y + 9.0, tw_avail, tp, n.text_len, n.font_size, txt_col, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
-      paint.draw_paragraph_ptr(tx0, n.y + 31.0, tw_avail, tp2, n.text2_len, 12.5, th.text_muted, 2, 1.30, paint.ALIGN_START, dir, paint.WEIGHT_REGULAR)
+      pm2 = paint.measure_paragraph_ptr(tp2, n.text2_len, 12.5, tw_avail, 2, 1.30, dir)
+      tot_th = pm1.height + 2.0 + pm2.height
+      y1 = n.y + (n.h - tot_th) * 0.5
+      paint.draw_paragraph_ptr(tx0, y1, tw_avail, tp, n.text_len, n.font_size, txt_col, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
+      paint.draw_paragraph_ptr(tx0, y1 + pm1.height + 2.0, tw_avail, tp2, n.text2_len, 12.5, th.text_muted, 2, 1.30, paint.ALIGN_START, dir, paint.WEIGHT_REGULAR)
     else:
-      pm_c = paint.measure_paragraph_ptr(tp, n.text_len, n.font_size, tw_avail, 2, 1.32, dir)
-      paint.draw_paragraph_ptr(tx0, n.y + (n.h - pm_c.height) * 0.5, tw_avail, tp, n.text_len, n.font_size, txt_col, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
+      paint.draw_paragraph_ptr(tx0, n.y + (n.h - pm1.height) * 0.5, tw_avail, tp, n.text_len, n.font_size, txt_col, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
 
   else if n.kind == NK_RADIO:
     tp = node_text_ptr(n)
     hov = (n.action_id > 0 and g_hovered_action == n.action_id)
     t = spring_value(n.action_id % 32, if n.checked: 1.0 else: 0.0, dt)
-    row_bg = if n.color != (0 to u32): n.color else: (if hov: th.secondary_hi else: core.color_lerp(th.surface, th.secondary, 0.25 + t * 0.25))
+    row_bg = if n.color != (0 to u32): n.color else: (if hov: th.secondary_hi else: core.color_lerp(th.surface, th.secondary, 0.22 + t * 0.22))
     paint.draw_rect(n.x, n.y, n.w, n.h, n.radius, row_bg)
     paint.draw_border(n.x, n.y, n.w, n.h, n.radius, 1.0, if n.checked: th.accent else: th.surface_border)
     r_sz = 22.0
@@ -1871,7 +1905,8 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
       paint.draw_rect(r_x + (r_sz - dot) * 0.5, r_y + (r_sz - dot) * 0.5, dot, dot, dot * 0.5, acc)
     tx0 = if g_rtl: (n.x + 14.0) else: (r_x + r_sz + 12.0)
     tw_avail = n.w - 64.0
-    paint.draw_paragraph_ptr(tx0, n.y + (n.h - n.font_size * 1.32) * 0.5, tw_avail, tp, n.text_len, n.font_size, th.text, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
+    pm_r = paint.measure_paragraph_ptr(tp, n.text_len, n.font_size, tw_avail, 2, 1.32, dir)
+    paint.draw_paragraph_ptr(tx0, n.y + (n.h - pm_r.height) * 0.5, tw_avail, tp, n.text_len, n.font_size, th.text, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
 
   else if n.kind == NK_BADGE:
     tp = node_text_ptr(n)
@@ -1903,17 +1938,21 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
     paint.draw_rect(track_x, track_y, track_w, track_h, 13.0, track_col)
     paint.draw_border(track_x, track_y, track_w, track_h, 13.0, 1.0, th.surface_border)
     knob_x = track_x + 3.0 + t * (track_w - 26.0)
-    paint.draw_shadow(knob_x, track_y + 4.0, 20.0, 20.0, 10.0, 4.0, th.elev_shadow)
+    paint.draw_shadow(knob_x, track_y + 3.5, 20.0, 20.0, 10.0, 2.5, th.elev_shadow)
     paint.draw_rect(knob_x, track_y + 3.0, 20.0, 20.0, 10.0, core.rgb(255, 255, 255))
     tx0 = if g_rtl: (n.x + track_w + 12.0) else: n.x
     tw_avail = n.w - track_w - 14.0
     fg = if n.fg_color != (0 to u32): n.fg_color else: th.text
+    pm1 = paint.measure_paragraph_ptr(tp, n.text_len, n.font_size, tw_avail, 2, 1.32, dir)
     if n.text2_len > 0:
       tp2 = node_text2_ptr(n)
-      paint.draw_paragraph_ptr(tx0, n.y + 6.0, tw_avail, tp, n.text_len, n.font_size, fg, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
-      paint.draw_paragraph_ptr(tx0, n.y + 28.0, tw_avail, tp2, n.text2_len, 12.5, th.text_muted, 2, 1.30, paint.ALIGN_START, dir, paint.WEIGHT_REGULAR)
+      pm2 = paint.measure_paragraph_ptr(tp2, n.text2_len, 12.5, tw_avail, 2, 1.30, dir)
+      tot_th = pm1.height + 2.0 + pm2.height
+      y1 = n.y + (n.h - tot_th) * 0.5
+      paint.draw_paragraph_ptr(tx0, y1, tw_avail, tp, n.text_len, n.font_size, fg, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
+      paint.draw_paragraph_ptr(tx0, y1 + pm1.height + 2.0, tw_avail, tp2, n.text2_len, 12.5, th.text_muted, 2, 1.30, paint.ALIGN_START, dir, paint.WEIGHT_REGULAR)
     else:
-      paint.draw_paragraph_ptr(tx0, n.y + (n.h - n.font_size * 1.32) * 0.5, tw_avail, tp, n.text_len, n.font_size, fg, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
+      paint.draw_paragraph_ptr(tx0, n.y + (n.h - pm1.height) * 0.5, tw_avail, tp, n.text_len, n.font_size, fg, 2, 1.32, paint.ALIGN_START, dir, paint.WEIGHT_MEDIUM)
 
   else if n.kind == NK_SLIDER:
     track_x = n.x + 12.0
@@ -1935,7 +1974,7 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
     tr = if is_drag: 12.0 else: 10.0
     if is_drag:
       paint.draw_rect(thumb_cx - 18.0, track_y + 3.0 - 18.0, 36.0, 36.0, 18.0, core.rgba(56, 189, 248, 48))
-    paint.draw_shadow(thumb_cx - tr, track_y + 5.0 - tr, tr * 2.0, tr * 2.0, tr, 6.0, th.elev_shadow)
+    paint.draw_shadow(thumb_cx - tr, track_y + 4.0 - tr, tr * 2.0, tr * 2.0, tr, 3.0, th.elev_shadow)
     paint.draw_rect(thumb_cx - tr, track_y + 3.0 - tr, tr * 2.0, tr * 2.0, tr, core.rgb(255, 255, 255))
     paint.draw_border(thumb_cx - tr, track_y + 3.0 - tr, tr * 2.0, tr * 2.0, tr, 2.2, acc)
 
