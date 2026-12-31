@@ -1,0 +1,78 @@
+# buraq_animation — Curves, Tweens, Springs & AnimationController (100% Pure Quds)
+
+use buraq_core as core
+use buraq_foundation as fnd
+
+public const CURVE_LINEAR: int         = 0
+public const CURVE_EASE_IN: int        = 1
+public const CURVE_EASE_OUT: int       = 2
+public const CURVE_EASE_IN_OUT: int    = 3
+public const CURVE_EASE_OUT_CUBIC: int = 4
+public const CURVE_FAST_OUT_SLOW: int  = 5
+
+public curve_transform(curve: int, raw_t: double) -> double:
+  t = core.clamp_f64(raw_t, 0.0, 1.0)
+  if curve == CURVE_EASE_IN:
+    return t * t
+  if curve == CURVE_EASE_OUT:
+    inv = 1.0 - t
+    return 1.0 - inv * inv
+  if curve == CURVE_EASE_IN_OUT:
+    return if t < 0.5: (2.0 * t * t) else: (1.0 - ((-2.0 * t + 2.0) * (-2.0 * t + 2.0)) * 0.5)
+  if curve == CURVE_EASE_OUT_CUBIC or curve == CURVE_FAST_OUT_SLOW:
+    inv = 1.0 - t
+    return 1.0 - inv * inv * inv
+  return t
+
+public value class Tween:
+  begin: double = 0.0
+  end_v: double = 1.0
+
+  transform(t: double) -> double = core.lerp_f64(begin, end_v, core.clamp_f64(t, 0.0, 1.0))
+
+public value class ColorTween:
+  begin: u32 = 0 to u32
+  end_v: u32 = 0 to u32
+
+  transform(t: double) -> u32 = core.color_lerp(begin, end_v, core.clamp_f64(t, 0.0, 1.0))
+
+public class AnimationController extends fnd.ChangeNotifier implements fnd.Listenable:
+  var cur_val: double = 0.0
+  var target_val: double = 0.0
+  var duration: double = 0.28
+  var curve: int = CURVE_EASE_OUT_CUBIC
+  var animating: bool = false
+
+  forward() -> void:
+    target_val = 1.0
+    animating = true
+
+  reverse() -> void:
+    target_val = 0.0
+    animating = true
+
+  animate_to(target: double) -> void:
+    target_val = core.clamp_f64(target, 0.0, 1.0)
+    animating = true
+
+  curved_value() -> double = curve_transform(curve, cur_val)
+
+  tick_step(dt: double) -> void:
+    if not animating or dt <= 0.0:
+      return
+    dur = if duration > 0.01: duration else: 0.01
+    delta = dt / dur
+    if cur_val < target_val:
+      cur_val = cur_val + delta
+      if cur_val >= target_val:
+        cur_val = target_val
+        animating = false
+      notify_listeners()
+    else if cur_val > target_val:
+      cur_val = cur_val - delta
+      if cur_val <= target_val:
+        cur_val = target_val
+        animating = false
+      notify_listeners()
+    else:
+      animating = false

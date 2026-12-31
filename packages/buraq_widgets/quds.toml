@@ -1,0 +1,26 @@
+[package]
+name = "buraq_widgets"
+version = "1.0.0"
+edition = "2026"
+description = "Buraq Widgets — True 3-Tree (Widget / Element / RenderObject) Declarative UI Framework"
+
+[dependencies]
+buraq_core = { path = "../buraq_core" }
+buraq_paint = { path = "../buraq_paint" }
+buraq_foundation = { path = "../buraq_foundation" }
+buraq_painting = { path = "../buraq_painting" }
+buraq_animation = { path = "../buraq_animation" }
+buraq_gestures = { path = "../buraq_gestures" }
+buraq_rendering = { path = "../buraq_rendering" }
+
+[target.linux.dependencies]
+buraq_platform = { path = "../buraq_platform_linux" }
+
+[target.windows.dependencies]
+buraq_platform = { path = "../buraq_platform_windows" }
+
+[target.android.dependencies]
+buraq_platform = { path = "../buraq_platform_android" }
+
+[target.wasm.dependencies]
+buraq_platform = { path = "../buraq_platform_wasm" }

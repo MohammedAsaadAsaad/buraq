@@ -1,0 +1,96 @@
+# buraq_foundation — Core Reactive & Identity Primitives (100% Pure Quds)
+# Provides Keys, Listenable, ChangeNotifier, and Reactive ValueNotifiers shared across Widgets & Windows.
+
+use buraq_core as core
+
+public value class Key:
+  value_str: String = ""
+
+public value_key(v: String) -> Key = Key(value_str: v)
+public global_key(v: String) -> Key = Key(value_str: "G:" + v)
+public empty_key() -> Key = Key(value_str: "")
+
+public interface Listenable:
+  add_listener(cb: () -> void) -> void
+  listener_count() -> int
+
+static var g_dirty_hook: (() -> void)? = missing
+
+public set_dirty_hook(cb: (() -> void)?) -> void:
+  g_dirty_hook = cb
+
+public class ChangeNotifier implements Listenable:
+  var listeners: List<() -> void> = []
+  var revision: int = 0
+
+  add_listener(cb: () -> void) -> void:
+    listeners.add(cb)
+
+  clear_listeners() -> void:
+    listeners = []
+
+  listener_count() -> int = listeners.length
+
+  notify_listeners() -> void:
+    revision = revision + 1
+    var i = 0
+    while i < listeners.length:
+      cb = listeners[i]
+      cb()
+      i = i + 1
+    if let h = g_dirty_hook:
+      h()
+
+public class IntNotifier extends ChangeNotifier implements Listenable:
+  var cur: int = 0
+
+  get() -> int = cur
+
+  set(next: int) -> void:
+    if cur != next:
+      cur = next
+      notify_listeners()
+
+  increment(delta: int = 1) -> void:
+    cur = cur + delta
+    notify_listeners()
+
+public class BoolNotifier extends ChangeNotifier implements Listenable:
+  var cur: bool = false
+
+  get() -> bool = cur
+
+  set(next: bool) -> void:
+    if cur != next:
+      cur = next
+      notify_listeners()
+
+  toggle() -> void:
+    cur = not cur
+    notify_listeners()
+
+public class DoubleNotifier extends ChangeNotifier implements Listenable:
+  var cur: double = 0.0
+
+  get() -> double = cur
+
+  set(next: double) -> void:
+    if cur != next:
+      cur = next
+      notify_listeners()
+
+public class StringNotifier extends ChangeNotifier implements Listenable:
+  var cur: String = ""
+
+  get() -> String = cur
+
+  set(next: String) -> void:
+    if cur != next:
+      cur = next
+      notify_listeners()
+
+public clamp_f64(v: double, lo: double, hi: double) -> double = core.clamp_f64(v, lo, hi)
+public lerp_f64(a: double, b: double, t: double) -> double = core.lerp_f64(a, b, t)
+public min_f64(a: double, b: double) -> double = if a < b: a else: b
+public max_f64(a: double, b: double) -> double = if a > b: a else: b
+public abs_f64(v: double) -> double = if v < 0.0: -v else: v

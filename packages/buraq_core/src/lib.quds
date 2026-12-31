@@ -454,3 +454,18 @@ public ime_take_request() -> int:
   v = g_ime_req
   g_ime_req = 0
   return v
+
+# =========================================================================
+# Pluggable 3-Tree Frame Pipeline Hook (Connects WidgetsBinding to All 4 Platforms)
+# =========================================================================
+static var g_pipe_runner: CFn<(i32, i32, InputState, double, bool) -> void> = null
+
+public pipeline_set_runner(fn: CFn<(i32, i32, InputState, double, bool) -> void>) -> void:
+  g_pipe_runner = fn
+
+public pipeline_has_runner() -> bool = (g_pipe_runner != null)
+
+public pipeline_run_frame(fb_w: int, fb_h: int, inp: InputState, dt: double, is_overlay: bool) -> void:
+  if g_pipe_runner != null:
+    unsafe:
+      g_pipe_runner(fb_w to i32, fb_h to i32, inp, dt, is_overlay)

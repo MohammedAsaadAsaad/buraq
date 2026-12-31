@@ -1,0 +1,12 @@
+[package]
+name = "buraq_rendering"
+version = "1.0.0"
+edition = "2026"
+description = "Buraq Rendering — Constraints-Down Sizes-Up RenderObject Tree (Flex, Stack, VirtualList, EditableText)"
+
+[dependencies]
+buraq_core = { path = "../buraq_core" }
+buraq_paint = { path = "../buraq_paint" }
+buraq_foundation = { path = "../buraq_foundation" }
+buraq_painting = { path = "../buraq_painting" }
+buraq_gestures = { path = "../buraq_gestures" }

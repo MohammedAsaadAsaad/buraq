@@ -1,0 +1,8 @@
+[package]
+name = "buraq_foundation"
+version = "1.0.0"
+edition = "2026"
+description = "Buraq Foundation — Keys, Listenable, ChangeNotifier, ValueNotifiers & Core Primitives"
+
+[dependencies]
+buraq_core = { path = "../buraq_core" }

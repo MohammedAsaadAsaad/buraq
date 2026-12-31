@@ -3048,6 +3048,9 @@ step_theme_and_overlay(dt: double) -> Theme:
   return current_theme()
 
 public tree_run_frame(root_id: int, fb_w: int, fb_h: int, inp: core.InputState, dt: double) -> int:
+  if root_id == -99 and core.pipeline_has_runner():
+    core.pipeline_run_frame(fb_w, fb_h, inp, dt, false)
+    return 0
   process_text_input(inp, dt)
   th = step_theme_and_overlay(dt)
   bg = if g_transparent_bg: core.rgba(0, 0, 0, 0) else: th.bg
@@ -3070,6 +3073,9 @@ public tree_run_frame(root_id: int, fb_w: int, fb_h: int, inp: core.InputState, 
   return g_clicked_action
 
 public tree_run_overlay_frame(root_id: int, fb_w: int, fb_h: int, inp: core.InputState, dt: double) -> int:
+  if root_id == -99 and core.pipeline_has_runner():
+    core.pipeline_run_frame(fb_w, fb_h, inp, dt, true)
+    return 0
   process_text_input(inp, dt)
   th = step_theme_and_overlay(dt)
   paint.begin_overlay_frame(fb_w, fb_h)

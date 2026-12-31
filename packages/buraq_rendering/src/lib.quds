@@ -1,0 +1,1789 @@
+# buraq_rendering — Authentic Constraints-Down / Sizes-Up RenderObject Tree (100% Pure Quds)
+# Single-pass BoxConstraints layout, GPU SDF painting, Modal Hit-Test Monopoly,
+# Virtualized 100,000-Item RenderVirtualList, Multi-Line RenderEditableText & Floating Windows.
+
+use buraq_core as core
+use buraq_paint as paint
+use buraq_foundation as fnd
+use buraq_painting as pt
+use buraq_gestures as gest
+
+public const INF: double = 1000000.0
+
+# Shared interaction locks so dragging a slider, fast-scroll thumb, or text selection handle
+# NEVER moves an enclosing ScrollView!
+static var g_pointer_lock_kind: int = 0
+static var g_pointer_lock_id: int = 0
+static var g_next_ro_id: int = 1
+static var g_focused_editor_id: int = 0
+static var g_editor_blink: double = 0.0
+static var g_last_tap_t: double = 10.0
+static var g_last_tap_editor: int = 0
+
+# Floating Context Menu shared overlay state (drawn at top of RenderStack / Root!)
+static var g_ctx_menu_editor: RenderEditableText? = missing
+static var g_ctx_menu_x: double = 0.0
+static var g_ctx_menu_y: double = 0.0
+static var g_ctx_menu_hover: int = -1
+
+public alloc_ro_id() -> int:
+  id = g_next_ro_id
+  g_next_ro_id = g_next_ro_id + 1
+  return id
+
+public rendering_tick(dt: double) -> void:
+  if dt > 0.0:
+    g_editor_blink = g_editor_blink + dt
+    if g_editor_blink >= 1.0: g_editor_blink = g_editor_blink - 1.0
+    if g_last_tap_t < 10.0: g_last_tap_t = g_last_tap_t + dt
+
+public context_menu_is_open() -> bool:
+  if let _ = g_ctx_menu_editor:
+    return true
+  return false
+
+public context_menu_close() -> void:
+  g_ctx_menu_editor = missing
+  g_ctx_menu_hover = -1
+
+# =========================================================================
+# BoxConstraints (Constraints Go Down -> Sizes Go Up!)
+# =========================================================================
+public value class BoxConstraints:
+  min_w: double = 0.0
+  max_w: double = INF
+  min_h: double = 0.0
+  max_h: double = INF
+
+  has_bounded_w() -> bool = max_w < 500000.0
+  has_bounded_h() -> bool = max_h < 500000.0
+
+  constrain_w(w: double) -> double = core.clamp_f64(w, min_w, max_w)
+  constrain_h(h: double) -> double = core.clamp_f64(h, min_h, max_h)
+  constrain(s: pt.Size) -> pt.Size = pt.Size(w: constrain_w(s.w), h: constrain_h(s.h))
+
+  loosen() -> BoxConstraints = BoxConstraints(min_w: 0.0, max_w: max_w, min_h: 0.0, max_h: max_h)
+
+  deflate(ins: pt.EdgeInsets) -> BoxConstraints:
+    hw = ins.horizontal()
+    vh = ins.vertical()
+    nw0 = if min_w > hw: (min_w - hw) else: 0.0
+    nw1 = if max_w >= 500000.0: INF else: (if max_w > hw: (max_w - hw) else: 0.0)
+    nh0 = if min_h > vh: (min_h - vh) else: 0.0
+    nh1 = if max_h >= 500000.0: INF else: (if max_h > vh: (max_h - vh) else: 0.0)
+    return BoxConstraints(min_w: nw0, max_w: nw1, min_h: nh0, max_h: nh1)
+
+public constraints_tight(w: double, h: double) -> BoxConstraints = BoxConstraints(min_w: w, max_w: w, min_h: h, max_h: h)
+public constraints_loose(w: double, h: double) -> BoxConstraints = BoxConstraints(min_w: 0.0, max_w: w, min_h: 0.0, max_h: h)
+public constraints_unbounded() -> BoxConstraints = BoxConstraints(min_w: 0.0, max_w: INF, min_h: 0.0, max_h: INF)
+
+# =========================================================================
+# PaintingContext (Clean Translation & Clipping Over GPU SDF Painter)
+# =========================================================================
+public value class PaintingContext:
+  rtl: bool = true
+  dark: bool = false
+  viewport_w: double = 430.0
+  viewport_h: double = 880.0
+  default_text: u32 = 0 to u32
+  muted_text: u32 = 0 to u32
+  primary: u32 = 0 to u32
+  on_primary: u32 = 0 to u32
+  surface: u32 = 0 to u32
+  secondary: u32 = 0 to u32
+  border: u32 = 0 to u32
+  error: u32 = 0 to u32
+  dt: double = 0.016
+  spin_phase: double = 0.0
+
+# =========================================================================
+# RenderBox Interface (Base Contract of Every RenderObject in the Tree)
+# =========================================================================
+static var g_float_drag_y: double = 0.0
+static var g_float_dragging: bool = false
+
+public interface RenderBox:
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void
+  hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool
+  get_size() -> pt.Size
+  get_ro_id() -> int
+  set_ro_id(id: int) -> void
+  set_single_child(ch: RenderBox?) -> void
+  set_multi_children(chs: List<RenderBox>) -> void
+  set_virtual_children(first: int, chs: List<RenderBox>) -> void
+  flex_factor() -> double
+  flex_tight() -> bool
+  is_positioned() -> bool
+  pos_left() -> double
+  pos_top() -> double
+  pos_right() -> double
+  pos_bottom() -> double
+  is_modal() -> bool
+  count_nodes() -> int
+
+# Base helper class providing sensible defaults for all RenderBox implementations
+public class RenderBoxBase implements RenderBox:
+  var size: pt.Size = pt.Size()
+  var ro_id: int = alloc_ro_id()
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    size = constraints.constrain(pt.Size(w: 0.0, h: 0.0))
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    return
+
+  hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool = false
+  get_size() -> pt.Size = size
+  get_ro_id() -> int = ro_id
+  set_ro_id(id: int) -> void:
+    ro_id = id
+  set_single_child(ch: RenderBox?) -> void:
+    return
+  set_multi_children(chs: List<RenderBox>) -> void:
+    return
+  set_virtual_children(first: int, chs: List<RenderBox>) -> void:
+    return
+  flex_factor() -> double = 0.0
+  flex_tight() -> bool = false
+  is_positioned() -> bool = false
+  pos_left() -> double = -INF
+  pos_top() -> double = -INF
+  pos_right() -> double = -INF
+  pos_bottom() -> double = -INF
+  is_modal() -> bool = false
+  count_nodes() -> int = 1
+
+# =========================================================================
+# 1. RenderSizedBox / RenderConstrainedBox
+# =========================================================================
+public class RenderSizedBox extends RenderBoxBase implements RenderBox:
+  var width: double = -1.0
+  var height: double = -1.0
+  var child: RenderBox? = missing
+
+  set_single_child(ch: RenderBox?) -> void:
+    child = ch
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    var c = constraints
+    if width >= 0.0:
+      cw = constraints.constrain_w(width)
+      c.min_w = cw
+      c.max_w = cw
+    if height >= 0.0:
+      ch = constraints.constrain_h(height)
+      c.min_h = ch
+      c.max_h = ch
+    if let ch_box = child:
+      cs = ch_box.layout(c, rtl)
+      size = constraints.constrain(pt.Size(
+        w: if width >= 0.0: width else: cs.w,
+        h: if height >= 0.0: height else: cs.h
+      ))
+    else:
+      size = constraints.constrain(pt.Size(
+        w: if width >= 0.0: width else: 0.0,
+        h: if height >= 0.0: height else: 0.0
+      ))
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    if let ch_box = child:
+      ch_box.paint_box(ctx, offset)
+
+  hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool:
+    if let ch_box = child:
+      return ch_box.hit_test(ev, offset, rtl)
+    return false
+
+  count_nodes() -> int:
+    if let ch_box = child:
+      return 1 + ch_box.count_nodes()
+    return 1
+
+# =========================================================================
+# 2. RenderPadding
+# =========================================================================
+public class RenderPadding extends RenderBoxBase implements RenderBox:
+  var padding: pt.EdgeInsets = pt.insets_zero()
+  var child: RenderBox? = missing
+
+  set_single_child(ch: RenderBox?) -> void:
+    child = ch
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    if let ch_box = child:
+      inner_c = constraints.deflate(padding)
+      cs = ch_box.layout(inner_c, rtl)
+      size = constraints.constrain(pt.Size(w: cs.w + padding.horizontal(), h: cs.h + padding.vertical()))
+    else:
+      size = constraints.constrain(pt.Size(w: padding.horizontal(), h: padding.vertical()))
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    if let ch_box = child:
+      ch_box.paint_box(ctx, offset.translate(padding.left, padding.top))
+
+  hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool:
+    if let ch_box = child:
+      return ch_box.hit_test(ev, offset.translate(padding.left, padding.top), rtl)
+    return false
+
+  count_nodes() -> int:
+    if let ch_box = child:
+      return 1 + ch_box.count_nodes()
+    return 1
+
+# =========================================================================
+# 3. RenderAlign (Powers Center & Align)
+# =========================================================================
+public class RenderAlign extends RenderBoxBase implements RenderBox:
+  var alignment: pt.Alignment = pt.align_center()
+  var child: RenderBox? = missing
+  var child_off: pt.Offset = pt.offset_zero()
+
+  set_single_child(ch: RenderBox?) -> void:
+    child = ch
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    if let ch_box = child:
+      cs = ch_box.layout(constraints.loosen(), rtl)
+      w = if constraints.has_bounded_w(): constraints.max_w else: cs.w
+      h = if constraints.has_bounded_h(): constraints.max_h else: cs.h
+      size = constraints.constrain(pt.Size(w: w, h: h))
+      child_off = alignment.along_offset(size.w, size.h, cs.w, cs.h)
+    else:
+      w = if constraints.has_bounded_w(): constraints.max_w else: 0.0
+      h = if constraints.has_bounded_h(): constraints.max_h else: 0.0
+      size = constraints.constrain(pt.Size(w: w, h: h))
+      child_off = pt.offset_zero()
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    if let ch_box = child:
+      ch_box.paint_box(ctx, offset.add(child_off))
+
+  hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool:
+    if let ch_box = child:
+      return ch_box.hit_test(ev, offset.add(child_off), rtl)
+    return false
+
+  count_nodes() -> int:
+    if let ch_box = child:
+      return 1 + ch_box.count_nodes()
+    return 1
+
+# =========================================================================
+# 4. RenderDecoratedBox (Color, Gradient, Border, BorderRadius, Shadow)
+# =========================================================================
+public class RenderDecoratedBox extends RenderBoxBase implements RenderBox:
+  var decoration: pt.BoxDecoration = pt.BoxDecoration()
+  var child: RenderBox? = missing
+
+  set_single_child(ch: RenderBox?) -> void:
+    child = ch
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    if let ch_box = child:
+      size = ch_box.layout(constraints, rtl)
+    else:
+      size = constraints.constrain(pt.Size(w: 0.0, h: 0.0))
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    rad = if decoration.shape_circle: (fnd.min_f64(size.w, size.h) * 0.5) else: decoration.border_radius.radius
+    if decoration.box_shadow.blur_radius > 0.1 and decoration.box_shadow.color != (0 to u32):
+      paint.draw_shadow(offset.dx + decoration.box_shadow.offset_x, offset.dy + decoration.box_shadow.offset_y, size.w, size.h, rad, decoration.box_shadow.blur_radius, decoration.box_shadow.color)
+    if decoration.gradient.enabled:
+      paint.draw_gradient_rect(offset.dx, offset.dy, size.w, size.h, rad, decoration.gradient.begin_color, decoration.gradient.end_color, 0.0)
+    else if decoration.color != (0 to u32):
+      paint.draw_rect(offset.dx, offset.dy, size.w, size.h, rad, decoration.color)
+    if decoration.border.width > 0.05 and decoration.border.color != (0 to u32):
+      paint.draw_border(offset.dx, offset.dy, size.w, size.h, rad, decoration.border.width, decoration.border.color)
+    if let ch_box = child:
+      ch_box.paint_box(ctx, offset)
+
+  hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool:
+    if let ch_box = child:
+      return ch_box.hit_test(ev, offset, rtl)
+    return false
+
+  count_nodes() -> int:
+    if let ch_box = child:
+      return 1 + ch_box.count_nodes()
+    return 1
+
+# =========================================================================
+# 5. RenderClipRRect
+# =========================================================================
+public class RenderClipRRect extends RenderBoxBase implements RenderBox:
+  var radius: double = 0.0
+  var child: RenderBox? = missing
+
+  set_single_child(ch: RenderBox?) -> void:
+    child = ch
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    if let ch_box = child:
+      size = ch_box.layout(constraints, rtl)
+    else:
+      size = constraints.constrain(pt.Size(w: 0.0, h: 0.0))
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    paint.push_clip(offset.dx, offset.dy, size.w, size.h)
+    if let ch_box = child:
+      ch_box.paint_box(ctx, offset)
+    paint.pop_clip()
+
+  hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool:
+    in_r = ev.x >= offset.dx and ev.x <= (offset.dx + size.w) and ev.y >= offset.dy and ev.y <= (offset.dy + size.h)
+    if not in_r:
+      return false
+    if let ch_box = child:
+      return ch_box.hit_test(ev, offset, rtl)
+    return false
+
+  count_nodes() -> int:
+    if let ch_box = child:
+      return 1 + ch_box.count_nodes()
+    return 1
+
+# =========================================================================
+# 6. RenderFlexChild (Expanded & Flexible Wrapper) & RenderPositioned (Stack)
+# =========================================================================
+public class RenderFlexChild extends RenderBoxBase implements RenderBox:
+  var flex: double = 1.0
+  var tight: bool = true
+  var child: RenderBox? = missing
+
+  set_single_child(ch: RenderBox?) -> void:
+    child = ch
+
+  flex_factor() -> double = flex
+  flex_tight() -> bool = tight
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    if let ch_box = child:
+      size = ch_box.layout(constraints, rtl)
+    else:
+      size = constraints.constrain(pt.Size(w: 0.0, h: 0.0))
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    if let ch_box = child:
+      ch_box.paint_box(ctx, offset)
+
+  hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool:
+    if let ch_box = child:
+      return ch_box.hit_test(ev, offset, rtl)
+    return false
+
+  count_nodes() -> int:
+    if let ch_box = child:
+      return 1 + ch_box.count_nodes()
+    return 1
+
+public class RenderPositioned extends RenderBoxBase implements RenderBox:
+  var left: double = -INF
+  var top: double = -INF
+  var right: double = -INF
+  var bottom: double = -INF
+  var modal: bool = false
+  var child: RenderBox? = missing
+
+  set_single_child(ch: RenderBox?) -> void:
+    child = ch
+
+  is_positioned() -> bool = true
+  pos_left() -> double = left
+  pos_top() -> double = top
+  pos_right() -> double = right
+  pos_bottom() -> double = bottom
+  is_modal() -> bool = modal
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    if let ch_box = child:
+      size = ch_box.layout(constraints, rtl)
+    else:
+      size = constraints.constrain(pt.Size(w: 0.0, h: 0.0))
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    if let ch_box = child:
+      ch_box.paint_box(ctx, offset)
+
+  hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool:
+    if let ch_box = child:
+      return ch_box.hit_test(ev, offset, rtl)
+    return false
+
+  count_nodes() -> int:
+    if let ch_box = child:
+      return 1 + ch_box.count_nodes()
+    return 1
+
+# =========================================================================
+# 7. RenderFlex (Row & Column — True 2-Pass Flex + Main/Cross Align + RTL!)
+# =========================================================================
+public class RenderFlex extends RenderBoxBase implements RenderBox:
+  var axis: int = pt.AXIS_VERTICAL
+  var main_align: int = pt.MAIN_START
+  var cross_align: int = pt.CROSS_STRETCH
+  var main_size: int = pt.MAIN_SIZE_MAX
+  var spacing: double = 0.0
+  var children: List<RenderBox> = []
+  var child_offsets: List<pt.Offset> = []
+
+  set_multi_children(chs: List<RenderBox>) -> void:
+    children = chs
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    n = children.length
+    is_row = (axis == pt.AXIS_HORIZONTAL)
+    max_main = if is_row: constraints.max_w else: constraints.max_h
+    max_cross = if is_row: constraints.max_h else: constraints.max_w
+    bounded_main = max_main < 500000.0
+    bounded_cross = max_cross < 500000.0
+    stretch = (cross_align == pt.CROSS_STRETCH) and bounded_cross
+
+    var total_flex = 0.0
+    var used_main = if n > 1: (((n - 1) to double) * spacing) else: 0.0
+    var max_cross_seen = 0.0
+    var sizes: List<pt.Size> = []
+
+    # Pass 1: Layout all non-flex children
+    var i = 0
+    while i < n:
+      ch = children[i]
+      f = ch.flex_factor()
+      if f > 0.0:
+        total_flex = total_flex + f
+        sizes.add(pt.Size(w: 0.0, h: 0.0))
+      else:
+        var cc = BoxConstraints()
+        if is_row:
+          cc = BoxConstraints(
+            min_w: 0.0, max_w: if bounded_main: max_main else: INF,
+            min_h: if stretch: max_cross else: 0.0, max_h: max_cross
+          )
+        else:
+          cc = BoxConstraints(
+            min_w: if stretch: max_cross else: 0.0, max_w: max_cross,
+            min_h: 0.0, max_h: INF
+          )
+        cs = ch.layout(cc, rtl)
+        sizes.add(cs)
+        used_main = used_main + (if is_row: cs.w else: cs.h)
+        cm = if is_row: cs.h else: cs.w
+        if cm > max_cross_seen: max_cross_seen = cm
+      i = i + 1
+
+    # Pass 2: Distribute remaining main-axis space across Expanded / Flexible children
+    if total_flex > 0.0 and bounded_main:
+      var rem = max_main - used_main
+      if rem < 0.0: rem = 0.0
+      i = 0
+      while i < n:
+        ch = children[i]
+        f = ch.flex_factor()
+        if f > 0.0:
+          share = rem * (f / total_flex)
+          tight_f = ch.flex_tight()
+          var cc = BoxConstraints()
+          if is_row:
+            cc = BoxConstraints(
+              min_w: if tight_f: share else: 0.0, max_w: share,
+              min_h: if stretch: max_cross else: 0.0, max_h: max_cross
+            )
+          else:
+            cc = BoxConstraints(
+              min_w: if stretch: max_cross else: 0.0, max_w: max_cross,
+              min_h: if tight_f: share else: 0.0, max_h: share
+            )
+          cs = ch.layout(cc, rtl)
+          sizes[i] = cs
+          used_main = used_main + (if is_row: cs.w else: cs.h)
+          cm = if is_row: cs.h else: cs.w
+          if cm > max_cross_seen: max_cross_seen = cm
+        i = i + 1
+
+    # Compute own size
+    want_main = if main_size == pt.MAIN_SIZE_MAX and bounded_main: max_main else: used_main
+    want_cross = if stretch: max_cross else: max_cross_seen
+    size = if is_row: constraints.constrain(pt.Size(w: want_main, h: want_cross)) else: constraints.constrain(pt.Size(w: want_cross, h: want_main))
+
+    actual_main = if is_row: size.w else: size.h
+    actual_cross = if is_row: size.h else: size.w
+    var free_main = actual_main - used_main
+    if free_main < 0.0: free_main = 0.0
+
+    var lead = 0.0
+    var gap = spacing
+    if main_align == pt.MAIN_CENTER:
+      lead = free_main * 0.5
+    else if main_align == pt.MAIN_END:
+      lead = free_main
+    else if main_align == pt.MAIN_SPACE_BETWEEN and n > 1:
+      gap = spacing + free_main / ((n - 1) to double)
+    else if main_align == pt.MAIN_SPACE_AROUND and n > 0:
+      sp = free_main / (n to double)
+      lead = sp * 0.5
+      gap = spacing + sp
+    else if main_align == pt.MAIN_SPACE_EVENLY and n > 0:
+      sp = free_main / ((n + 1) to double)
+      lead = sp
+      gap = spacing + sp
+
+    child_offsets = []
+    if is_row:
+      var cur_x = if rtl: (size.w - lead) else: lead
+      i = 0
+      while i < n:
+        cs = sizes[i]
+        var cy = 0.0
+        if cross_align == pt.CROSS_CENTER: cy = (actual_cross - cs.h) * 0.5
+        else if cross_align == pt.CROSS_END: cy = actual_cross - cs.h
+        if rtl:
+          cur_x = cur_x - cs.w
+          child_offsets.add(pt.Offset(dx: cur_x, dy: cy))
+          cur_x = cur_x - gap
+        else:
+          child_offsets.add(pt.Offset(dx: cur_x, dy: cy))
+          cur_x = cur_x + cs.w + gap
+        i = i + 1
+    else:
+      var cur_y = lead
+      i = 0
+      while i < n:
+        cs = sizes[i]
+        var cx = if rtl: (actual_cross - cs.w) else: 0.0
+        if cross_align == pt.CROSS_CENTER:
+          cx = (actual_cross - cs.w) * 0.5
+        else if cross_align == pt.CROSS_END:
+          cx = if rtl: 0.0 else: (actual_cross - cs.w)
+        else if cross_align == pt.CROSS_STRETCH:
+          cx = 0.0
+        child_offsets.add(pt.Offset(dx: cx, dy: cur_y))
+        cur_y = cur_y + cs.h + gap
+        i = i + 1
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    var i = 0
+    while i < children.length and i < child_offsets.length:
+      children[i].paint_box(ctx, offset.add(child_offsets[i]))
+      i = i + 1
+
+  hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool:
+    var hit_any = false
+    var i = children.length - 1
+    while i >= 0:
+      if i < child_offsets.length:
+        if children[i].hit_test(ev, offset.add(child_offsets[i]), rtl):
+          hit_any = true
+      i = i - 1
+    return hit_any
+
+  count_nodes() -> int:
+    var total = 1
+    var i = 0
+    while i < children.length:
+      total = total + children[i].count_nodes()
+      i = i + 1
+    return total
+
+# =========================================================================
+# 8. RenderWrap (Multi-Run Flow Layout with Full RTL)
+# =========================================================================
+public class RenderWrap extends RenderBoxBase implements RenderBox:
+  var spacing: double = 8.0
+  var run_spacing: double = 8.0
+  var children: List<RenderBox> = []
+  var child_offsets: List<pt.Offset> = []
+
+  set_multi_children(chs: List<RenderBox>) -> void:
+    children = chs
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    max_w = if constraints.has_bounded_w(): constraints.max_w else: 400.0
+    n = children.length
+    var sizes: List<pt.Size> = []
+    var i = 0
+    while i < n:
+      sizes.add(children[i].layout(BoxConstraints(min_w: 0.0, max_w: max_w, min_h: 0.0, max_h: INF), rtl))
+      i = i + 1
+
+    child_offsets = []
+    var cur_y = 0.0
+    var run_start = 0
+    while run_start < n:
+      var run_end = run_start
+      var run_w = 0.0
+      var run_h = 0.0
+      while run_end < n:
+        cs = sizes[run_end]
+        next_w = if run_end == run_start: cs.w else: (run_w + spacing + cs.w)
+        if run_end > run_start and next_w > max_w + 0.5:
+          break
+        run_w = next_w
+        if cs.h > run_h: run_h = cs.h
+        run_end = run_end + 1
+
+      var cur_x = if rtl: max_w else: 0.0
+      var k = run_start
+      while k < run_end:
+        cs = sizes[k]
+        cy = cur_y + (run_h - cs.h) * 0.5
+        if rtl:
+          cur_x = cur_x - cs.w
+          child_offsets.add(pt.Offset(dx: cur_x, dy: cy))
+          cur_x = cur_x - spacing
+        else:
+          child_offsets.add(pt.Offset(dx: cur_x, dy: cy))
+          cur_x = cur_x + cs.w + spacing
+        k = k + 1
+      cur_y = cur_y + run_h
+      if run_end < n:
+        cur_y = cur_y + run_spacing
+      run_start = run_end
+
+    size = constraints.constrain(pt.Size(w: max_w, h: cur_y))
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    var i = 0
+    while i < children.length and i < child_offsets.length:
+      children[i].paint_box(ctx, offset.add(child_offsets[i]))
+      i = i + 1
+
+  hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool:
+    var hit_any = false
+    var i = children.length - 1
+    while i >= 0:
+      if i < child_offsets.length:
+        if children[i].hit_test(ev, offset.add(child_offsets[i]), rtl):
+          hit_any = true
+      i = i - 1
+    return hit_any
+
+  count_nodes() -> int:
+    var total = 1
+    var i = 0
+    while i < children.length:
+      total = total + children[i].count_nodes()
+      i = i + 1
+    return total
+
+# =========================================================================
+# 9. RenderStack (Layered Layout + Positioned + 100% Modal Touch Monopoly!)
+# =========================================================================
+public class RenderStack extends RenderBoxBase implements RenderBox:
+  var children: List<RenderBox> = []
+  var child_offsets: List<pt.Offset> = []
+
+  set_multi_children(chs: List<RenderBox>) -> void:
+    children = chs
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    n = children.length
+    var max_w = if constraints.has_bounded_w(): constraints.max_w else: 0.0
+    var max_h = if constraints.has_bounded_h(): constraints.max_h else: 0.0
+    var sizes: List<pt.Size> = []
+    var i = 0
+    while i < n:
+      ch = children[i]
+      if ch.is_positioned():
+        sizes.add(pt.Size())
+      else:
+        cs = ch.layout(constraints, rtl)
+        sizes.add(cs)
+        if cs.w > max_w: max_w = cs.w
+        if cs.h > max_h: max_h = cs.h
+      i = i + 1
+
+    size = constraints.constrain(pt.Size(w: max_w, h: max_h))
+    child_offsets = []
+    i = 0
+    while i < n:
+      ch = children[i]
+      if ch.is_positioned():
+        pl = ch.pos_left()
+        pt_y = ch.pos_top()
+        pr = ch.pos_right()
+        pb = ch.pos_bottom()
+        has_l = pl > -500000.0
+        has_t = pt_y > -500000.0
+        has_r = pr > -500000.0
+        has_b = pb > -500000.0
+        var cw_min = 0.0
+        var cw_max = size.w
+        var ch_min = 0.0
+        var ch_max = size.h
+        if has_l and has_r:
+          tw = if (size.w - pl - pr) > 0.0: (size.w - pl - pr) else: 0.0
+          cw_min = tw
+          cw_max = tw
+        if has_t and has_b:
+          th = if (size.h - pt_y - pb) > 0.0: (size.h - pt_y - pb) else: 0.0
+          ch_min = th
+          ch_max = th
+        cs = ch.layout(BoxConstraints(min_w: cw_min, max_w: cw_max, min_h: ch_min, max_h: ch_max), rtl)
+        var ox = 0.0
+        var oy = 0.0
+        if has_l: ox = pl
+        else if has_r: ox = size.w - pr - cs.w
+        else: ox = (size.w - cs.w) * 0.5
+        if has_t: oy = pt_y
+        else if has_b: oy = size.h - pb - cs.h
+        else: oy = (size.h - cs.h) * 0.5
+        child_offsets.add(pt.Offset(dx: ox, dy: oy))
+      else:
+        child_offsets.add(pt.offset_zero())
+      i = i + 1
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    var i = 0
+    while i < children.length and i < child_offsets.length:
+      children[i].paint_box(ctx, offset.add(child_offsets[i]))
+      i = i + 1
+
+  hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool:
+    # Modal Touch & Drag Monopoly: if a modal layer is mounted, block everything underneath it!
+    var i = children.length - 1
+    while i >= 0:
+      if i < child_offsets.length:
+        ch = children[i]
+        hit = ch.hit_test(ev, offset.add(child_offsets[i]), rtl)
+        if ch.is_modal():
+          return true
+        if hit and (ev.just_pressed or ev.just_released or ev.right_click or ev.scroll_y != 0.0):
+          return true
+      i = i - 1
+    return false
+
+  count_nodes() -> int:
+    var total = 1
+    var i = 0
+    while i < children.length:
+      total = total + children[i].count_nodes()
+      i = i + 1
+    return total
+
+# =========================================================================
+# 10. RenderParagraph, RenderIcon & RenderImage
+# =========================================================================
+public class RenderParagraph extends RenderBoxBase implements RenderBox:
+  var text: String = ""
+  var style: pt.TextSpec = pt.TextSpec()
+  var text_align: int = pt.ALIGN_START
+  var max_lines: int = 0
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    dir = if rtl: pt.DIR_RTL else: pt.DIR_LTR
+    mw = if constraints.has_bounded_w(): constraints.max_w else: 4000.0
+    m = pt.measure_text_paragraph(text, style, mw, max_lines, dir)
+    w = if constraints.min_w > m.width: constraints.min_w else: (if m.width < mw: m.width else: mw)
+    size = constraints.constrain(pt.Size(w: w, h: m.height))
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    dir = if ctx.rtl: pt.DIR_RTL else: pt.DIR_LTR
+    pt.draw_text_paragraph(offset.dx, offset.dy, size.w, text, style, ctx.default_text, max_lines, text_align, dir)
+
+public class RenderIcon extends RenderBoxBase implements RenderBox:
+  var icon_cp: int = 0
+  var icon_size: double = 22.0
+  var color: u32 = 0 to u32
+  var weight: int = pt.WEIGHT_MEDIUM
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    size = constraints.constrain(pt.Size(w: icon_size, h: icon_size))
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    c = if color != (0 to u32): color else: ctx.default_text
+    paint.draw_icon(offset.dx, offset.dy, size.w, icon_cp, c, weight)
+
+public class RenderImage extends RenderBoxBase implements RenderBox:
+  var slot: int = 0
+  var width: double = 0.0
+  var height: double = 120.0
+  var radius: double = 14.0
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    w = if width > 0.0: width else: (if constraints.has_bounded_w(): constraints.max_w else: 240.0)
+    h = if height > 0.0: height else: 120.0
+    size = constraints.constrain(pt.Size(w: w, h: h))
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    paint.draw_image(slot, offset.dx, offset.dy, size.w, size.h, radius, 0 to u32)
+
+# =========================================================================
+# 11. RenderPointerListener (GestureDetector / InkWell)
+# =========================================================================
+public class RenderPointerListener extends RenderBoxBase implements RenderBox:
+  var on_tap: (() -> void)? = missing
+  var on_long_press: (() -> void)? = missing
+  var child: RenderBox? = missing
+  var hovered: bool = false
+  var pressed: bool = false
+  var modal_backdrop: bool = false
+
+  set_single_child(ch: RenderBox?) -> void:
+    child = ch
+
+  is_modal() -> bool = modal_backdrop
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    if let ch_box = child:
+      size = ch_box.layout(constraints, rtl)
+    else:
+      size = constraints.constrain(pt.Size(w: 0.0, h: 0.0))
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    if let ch_box = child:
+      ch_box.paint_box(ctx, offset)
+
+  hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool:
+    in_b = ev.x >= offset.dx and ev.x <= (offset.dx + size.w) and ev.y >= offset.dy and ev.y <= (offset.dy + size.h)
+    hovered = in_b
+    if not in_b:
+      pressed = false
+      return false
+    var child_hit = false
+    if let ch_box = child:
+      child_hit = ch_box.hit_test(ev, offset, rtl)
+    if child_hit:
+      return true
+    if ev.down:
+      pressed = true
+    else:
+      pressed = false
+    if ev.long_press:
+      if let lp = on_long_press:
+        lp()
+        return true
+    if ev.just_released and not ev.dragged:
+      if let cb = on_tap:
+        cb()
+        return true
+    if modal_backdrop:
+      return true
+    if let _ = on_tap:
+      return true
+    return false
+
+  count_nodes() -> int:
+    if let ch_box = child:
+      return 1 + ch_box.count_nodes()
+    return 1
+
+# =========================================================================
+# 12. ScrollController & RenderScrollBox (Inertial Elastic ScrollView)
+# =========================================================================
+public class ScrollController extends fnd.ChangeNotifier implements fnd.Listenable:
+  var scroll_id: int = alloc_ro_id()
+  var offset: double = 0.0
+  var velocity: double = 0.0
+  var max_extent: double = 0.0
+  var viewport_h: double = 500.0
+  var item_stride: double = 76.0
+  var pending_jump_idx: int = -1
+
+  jump_to(px: double) -> void:
+    offset = if px < 0.0: 0.0 else: px
+    velocity = 0.0
+    notify_listeners()
+
+  jump_to_index(index: int) -> void:
+    idx = if index < 0: 0 else: index
+    pending_jump_idx = idx
+    offset = (idx to double) * item_stride
+    velocity = 0.0
+    notify_listeners()
+
+  top_index() -> int:
+    if item_stride < 1.0:
+      return 0
+    idx = ((offset + 0.5) / item_stride) to int
+    return if idx < 0: 0 else: idx
+
+public class RenderScrollBox extends RenderBoxBase implements RenderBox:
+  var controller: ScrollController = ScrollController()
+  var child: RenderBox? = missing
+  var content_h: double = 0.0
+
+  set_single_child(ch: RenderBox?) -> void:
+    child = ch
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    w = if constraints.has_bounded_w(): constraints.max_w else: 400.0
+    h = if constraints.has_bounded_h(): constraints.max_h else: 500.0
+    size = constraints.constrain(pt.Size(w: w, h: h))
+    controller.viewport_h = size.h
+    if let ch_box = child:
+      cs = ch_box.layout(BoxConstraints(min_w: size.w, max_w: size.w, min_h: 0.0, max_h: INF), rtl)
+      content_h = cs.h
+    else:
+      content_h = 0.0
+    var ms = content_h - size.h
+    if ms < 0.0: ms = 0.0
+    controller.max_extent = ms
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    paint.push_clip(offset.dx, offset.dy, size.w, size.h)
+    if let ch_box = child:
+      ch_box.paint_box(ctx, offset.translate(0.0, -controller.offset))
+    if content_h > size.h + 4.0:
+      ratio = size.h / content_h
+      bar_h = core.clamp_f64(size.h * ratio, 28.0, size.h - 16.0)
+      frac = core.clamp_f64(if controller.max_extent > 0.1: (controller.offset / controller.max_extent) else: 0.0, 0.0, 1.0)
+      bar_y = offset.dy + 4.0 + frac * (size.h - bar_h - 8.0)
+      bar_x = if ctx.rtl: (offset.dx + 2.0) else: (offset.dx + size.w - 5.0)
+      paint.draw_rect(bar_x, bar_y, 3.0, bar_h, 1.5, core.rgba(148, 178, 232, 110))
+    paint.pop_clip()
+
+  hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool:
+    in_b = ev.x >= offset.dx and ev.x <= (offset.dx + size.w) and ev.y >= offset.dy and ev.y <= (offset.dy + size.h)
+    dt = if ev.dt < 0.004: 0.004 else: (if ev.dt > 0.05: 0.05 else: ev.dt)
+    var sy = controller.offset
+    var vel = controller.velocity
+    max_s = controller.max_extent
+
+    if ev.dt > 0.0 and g_pointer_lock_kind == 0:
+      if in_b and ev.scroll_y != 0.0:
+        vel = vel - ev.scroll_y * 380.0
+      if in_b and ev.down:
+        if ev.drag_dy != 0.0:
+          over = (sy < 0.0) or (sy > max_s)
+          resist = if over: 0.35 else: 1.0
+          sy = sy - ev.drag_dy * resist
+          inst_v = (-ev.drag_dy) / dt
+          vel = core.lerp_f64(vel, inst_v, 0.45)
+        else:
+          vel = vel * 0.65
+      else:
+        sy = sy + vel * dt
+        damp = 1.0 - core.clamp_f64(5.4 * dt, 0.0, 0.85)
+        vel = vel * damp
+        if vel > -4.0 and vel < 4.0: vel = 0.0
+        if sy < 0.0:
+          sy = sy + (0.0 - sy) * core.clamp_f64(14.0 * dt, 0.0, 0.8)
+          vel = vel * 0.4
+          if sy > -0.5: sy = 0.0
+        else if sy > max_s:
+          sy = sy + (max_s - sy) * core.clamp_f64(14.0 * dt, 0.0, 0.8)
+          vel = vel * 0.4
+          if sy < max_s + 0.5: sy = max_s
+      controller.offset = sy
+      controller.velocity = vel
+
+    if not in_b:
+      return false
+    if let ch_box = child:
+      return ch_box.hit_test(ev, offset.translate(0.0, -controller.offset), rtl)
+    return false
+
+  count_nodes() -> int:
+    if let ch_box = child:
+      return 1 + ch_box.count_nodes()
+    return 1
+
+# =========================================================================
+# 13. RenderVirtualList (O(visible) 100,000-Item ListView.builder + Fast-Scroll Thumb!)
+# =========================================================================
+public class RenderVirtualList extends RenderBoxBase implements RenderBox:
+  var controller: ScrollController = ScrollController()
+  var item_count: int = 0
+  var item_extent: double = 70.0
+  var gap: double = 8.0
+  var first_index: int = 0
+  var visible_children: List<RenderBox> = []
+
+  set_virtual_children(first: int, chs: List<RenderBox>) -> void:
+    first_index = first
+    visible_children = chs
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    w = if constraints.has_bounded_w(): constraints.max_w else: 400.0
+    h = if constraints.has_bounded_h(): constraints.max_h else: 500.0
+    size = constraints.constrain(pt.Size(w: w, h: h))
+    stride = item_extent + gap
+    controller.viewport_h = size.h
+    controller.item_stride = stride
+    if controller.pending_jump_idx >= 0:
+      var j = controller.pending_jump_idx
+      if item_count > 0 and j >= item_count: j = item_count - 1
+      controller.offset = (j to double) * stride
+      controller.velocity = 0.0
+      controller.pending_jump_idx = -1
+    total_h = 8.0 + (item_count to double) * stride - gap
+    var ms = total_h - size.h
+    if ms < 0.0: ms = 0.0
+    controller.max_extent = ms
+    if controller.offset > ms: controller.offset = ms
+
+    inner_w = if size.w > 24.0: (size.w - 18.0) else: size.w
+    var i = 0
+    while i < visible_children.length:
+      visible_children[i].layout(constraints_tight(inner_w, item_extent), rtl)
+      i = i + 1
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    stride = item_extent + gap
+    paint.push_clip(offset.dx, offset.dy, size.w, size.h)
+    ix = if ctx.rtl: (offset.dx + 18.0) else: offset.dx
+    var i = 0
+    while i < visible_children.length:
+      cy = offset.dy + 4.0 + ((first_index + i) to double) * stride - controller.offset
+      visible_children[i].paint_box(ctx, pt.Offset(dx: ix, dy: cy))
+      i = i + 1
+
+    # Draggable Material 3 Fast-Scroll Track & Pill Thumb
+    if controller.max_extent > 4.0:
+      is_drag = (g_pointer_lock_kind == 2 and g_pointer_lock_id == controller.scroll_id)
+      track_x = if ctx.rtl: (offset.dx + 5.0) else: (offset.dx + size.w - 11.0)
+      paint.draw_rect(track_x, offset.dy + 6.0, 6.0, size.h - 12.0, 3.0, core.color_lerp(ctx.surface, ctx.secondary, 0.55))
+      frac = core.clamp_f64(controller.offset / controller.max_extent, 0.0, 1.0)
+      thumb_h = if is_drag: 46.0 else: 38.0
+      thumb_w = if is_drag: 10.0 else: 7.0
+      thumb_x = if ctx.rtl: (offset.dx + 3.0) else: (offset.dx + size.w - thumb_w - 3.0)
+      thumb_y = offset.dy + 6.0 + frac * (size.h - thumb_h - 12.0)
+      thumb_col = if is_drag: ctx.primary else: core.color_lerp(ctx.primary, ctx.secondary, 0.25)
+      paint.draw_rect(thumb_x, thumb_y, thumb_w, thumb_h, thumb_w * 0.5, thumb_col)
+    paint.pop_clip()
+
+  hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool:
+    in_b = ev.x >= offset.dx and ev.x <= (offset.dx + size.w) and ev.y >= offset.dy and ev.y <= (offset.dy + size.h)
+    thumb_x0 = if rtl: offset.dx else: (offset.dx + size.w - 22.0)
+    thumb_x1 = if rtl: (offset.dx + 22.0) else: (offset.dx + size.w)
+    in_thumb = in_b and ev.x >= thumb_x0 and ev.x <= thumb_x1
+    dt = if ev.dt < 0.004: 0.004 else: (if ev.dt > 0.05: 0.05 else: ev.dt)
+    var sy = controller.offset
+    var vel = controller.velocity
+    max_s = controller.max_extent
+    prev_sy = sy
+
+    if ev.dt > 0.0:
+      if ev.just_pressed and in_thumb and max_s > 1.0 and g_pointer_lock_kind == 0:
+        g_pointer_lock_kind = 2
+        g_pointer_lock_id = controller.scroll_id
+      if g_pointer_lock_kind == 2 and g_pointer_lock_id == controller.scroll_id:
+        if ev.down:
+          track_h = if size.h > 56.0: (size.h - 48.0) else: 8.0
+          frac = core.clamp_f64((ev.y - (offset.dy + 24.0)) / track_h, 0.0, 1.0)
+          sy = frac * max_s
+          vel = 0.0
+        else:
+          g_pointer_lock_kind = 0
+          g_pointer_lock_id = 0
+      else if g_pointer_lock_kind == 0:
+        if in_b and ev.scroll_y != 0.0:
+          vel = vel - ev.scroll_y * 620.0
+        if in_b and ev.down:
+          if ev.drag_dy != 0.0:
+            over = (sy < 0.0) or (sy > max_s)
+            resist = if over: 0.30 else: 1.0
+            sy = sy - ev.drag_dy * resist
+            inst_v = (-ev.drag_dy) / dt
+            vel = core.lerp_f64(vel, inst_v, 0.48)
+          else:
+            vel = vel * 0.65
+        else:
+          sy = sy + vel * dt
+          damp = 1.0 - core.clamp_f64(4.6 * dt, 0.0, 0.85)
+          vel = vel * damp
+          if vel > -4.0 and vel < 4.0: vel = 0.0
+          if sy < 0.0:
+            sy = sy + (0.0 - sy) * core.clamp_f64(14.0 * dt, 0.0, 0.8)
+            vel = vel * 0.4
+            if sy > -0.5: sy = 0.0
+          else if sy > max_s:
+            sy = sy + (max_s - sy) * core.clamp_f64(14.0 * dt, 0.0, 0.8)
+            vel = vel * 0.4
+            if sy < max_s + 0.5: sy = max_s
+      controller.offset = sy
+      controller.velocity = vel
+      if fnd.abs_f64(sy - prev_sy) > 0.25:
+        controller.notify_listeners()
+
+    if not in_b or (g_pointer_lock_kind == 2 and g_pointer_lock_id == controller.scroll_id):
+      return in_b
+    stride = item_extent + gap
+    ix = if rtl: (offset.dx + 18.0) else: offset.dx
+    var i = 0
+    while i < visible_children.length:
+      cy = offset.dy + 4.0 + ((first_index + i) to double) * stride - controller.offset
+      if visible_children[i].hit_test(ev, pt.Offset(dx: ix, dy: cy), rtl):
+        return true
+      i = i + 1
+    return false
+
+  count_nodes() -> int:
+    var total = 1
+    var i = 0
+    while i < visible_children.length:
+      total = total + visible_children[i].count_nodes()
+      i = i + 1
+    return total
+
+# =========================================================================
+# 14. TextEditingController & RenderEditableText (Multi-Line + Caret + Handles!)
+# =========================================================================
+public class TextEditingController extends fnd.ChangeNotifier implements fnd.Listenable:
+  var editor_id: int = alloc_ro_id()
+  var text: String = ""
+  var cursor: int = 0
+  var sel_start: int = 0
+  var sel_end: int = 0
+  var scroll_y: double = 0.0
+  var want_open_menu: bool = false
+
+  open_menu() -> void:
+    want_open_menu = true
+    notify_listeners()
+
+  has_selection() -> bool = sel_start != sel_end
+  sel_min() -> int = if sel_start < sel_end: sel_start else: sel_end
+  sel_max() -> int = if sel_start > sel_end: sel_start else: sel_end
+  sel_len() -> int = sel_max() - sel_min()
+
+  clamp_utf8(off: int) -> int:
+    n = text.byteLength
+    var o = off
+    if o < 0: o = 0
+    if o > n: o = n
+    unsafe:
+      p = text.asCStr()
+      while o > 0 and o < n and ((p.offset(o).read() to int) & 0xC0) == 0x80:
+        o = o - 1
+    return o
+
+  set_text(s: String) -> void:
+    text = s
+    n = text.byteLength
+    cursor = n
+    sel_start = n
+    sel_end = n
+    scroll_y = 0.0
+    notify_listeners()
+
+  clear() -> void:
+    set_text("")
+
+  select_range(a: int, b: int) -> void:
+    ca = clamp_utf8(a)
+    cb = clamp_utf8(b)
+    sel_start = ca
+    sel_end = cb
+    cursor = cb
+    notify_listeners()
+
+  select_all() -> void:
+    select_range(0, text.byteLength)
+
+  delete_range(a: int, b: int) -> void:
+    n = text.byteLength
+    s0 = clamp_utf8(if a < b: a else: b)
+    s1 = clamp_utf8(if a < b: b else: a)
+    if s1 <= s0 or s0 >= n:
+      return
+    var out_bytes: List<u8> = []
+    unsafe:
+      p = text.asCStr()
+      var i = 0
+      while i < s0:
+        out_bytes.add(p.offset(i).read())
+        i = i + 1
+      i = s1
+      while i < n:
+        out_bytes.add(p.offset(i).read())
+        i = i + 1
+      out_bytes.add(0 to u8)
+      text = cstr_to_string(out_bytes.asPtr())
+    cursor = s0
+    sel_start = s0
+    sel_end = s0
+    notify_listeners()
+
+  insert_utf8_ptr(src: Ptr<u8>, ins_len: int) -> void:
+    if src == null or ins_len <= 0:
+      return
+    if has_selection():
+      delete_range(sel_min(), sel_max())
+    n = text.byteLength
+    pos = clamp_utf8(cursor)
+    var out_bytes: List<u8> = []
+    unsafe:
+      p = text.asCStr()
+      var i = 0
+      while i < pos:
+        out_bytes.add(p.offset(i).read())
+        i = i + 1
+      var k = 0
+      while k < ins_len:
+        b = src.offset(k).read()
+        if b != (0 to u8):
+          out_bytes.add(b)
+        k = k + 1
+      i = pos
+      while i < n:
+        out_bytes.add(p.offset(i).read())
+        i = i + 1
+      out_bytes.add(0 to u8)
+      text = cstr_to_string(out_bytes.asPtr())
+    cursor = pos + ins_len
+    sel_start = cursor
+    sel_end = cursor
+    notify_listeners()
+
+  insert_newline() -> void:
+    var nl: [u8; 2] = [10 to u8, 0 to u8]
+    unsafe:
+      insert_utf8_ptr(nl.asPtr(), 1)
+
+  backspace() -> void:
+    if has_selection():
+      delete_range(sel_min(), sel_max())
+      return
+    pos = clamp_utf8(cursor)
+    if pos <= 0:
+      return
+    var prev = pos - 1
+    unsafe:
+      p = text.asCStr()
+      while prev > 0 and ((p.offset(prev).read() to int) & 0xC0) == 0x80:
+        prev = prev - 1
+    delete_range(prev, pos)
+
+  select_word_at(byte_off: int) -> void:
+    n = text.byteLength
+    if n <= 0:
+      return
+    var pos = clamp_utf8(byte_off)
+    if pos >= n: pos = n - 1
+    unsafe:
+      p = text.asCStr()
+      while pos > 0 and ((p.offset(pos).read() to int) & 0xC0) == 0x80:
+        pos = pos - 1
+      var s0 = pos
+      while s0 > 0:
+        var q = s0 - 1
+        while q > 0 and ((p.offset(q).read() to int) & 0xC0) == 0x80:
+          q = q - 1
+        b = p.offset(q).read() to int
+        if b == 32 or b == 10 or b == 13 or b == 44 or b == 46 or b == 33:
+          break
+        s0 = q
+      var s1 = pos
+      while s1 < n:
+        b = p.offset(s1).read() to int
+        if b == 32 or b == 10 or b == 13 or b == 44 or b == 46 or b == 33:
+          break
+        s1 = s1 + 1
+        while s1 < n and ((p.offset(s1).read() to int) & 0xC0) == 0x80:
+          s1 = s1 + 1
+      if s1 <= s0:
+        s0 = 0
+        s1 = n
+      sel_start = s0
+      sel_end = s1
+      cursor = s1
+    notify_listeners()
+
+public class RenderEditableText extends RenderBoxBase implements RenderBox:
+  var controller: TextEditingController = TextEditingController()
+  var placeholder: String = ""
+  var multiline: bool = true
+  var font_size: double = 15.0
+  var line_height: double = 1.48
+  var min_height: double = 132.0
+  var text_color: u32 = 0 to u32
+  var hint_color: u32 = 0 to u32
+  var cursor_color: u32 = 0 to u32
+  var selection_color: u32 = 0 to u32
+  var on_submitted: (() -> void)? = missing
+  var on_menu_toast: ((String) -> void)? = missing
+  var last_abs_x: double = 0.0
+  var last_abs_y: double = 0.0
+
+  open_context_menu() -> void:
+    g_focused_editor_id = controller.editor_id
+    g_ctx_menu_editor = self
+    g_ctx_menu_x = last_abs_x + size.w * 0.5
+    g_ctx_menu_y = last_abs_y
+
+  exec_menu_action(item_idx: int, rtl: bool) -> void:
+    has_sel = controller.has_selection()
+    s0 = if has_sel: controller.sel_min() else: 0
+    s1 = if has_sel: controller.sel_max() else: controller.text.byteLength
+    slen = s1 - s0
+    var toast = ""
+    if item_idx == 0:
+      if slen > 0:
+        unsafe:
+          core.clipboard_set_utf8(controller.text.asCStr().offset(s0), slen, false)
+        controller.delete_range(s0, s1)
+        toast = if rtl: "تم قص النص المحدد إلى الحافظة" else: "Selection cut to clipboard"
+    else if item_idx == 1:
+      if slen > 0:
+        unsafe:
+          core.clipboard_set_utf8(controller.text.asCStr().offset(s0), slen, false)
+        toast = if rtl: "تم نسخ النص المحدد إلى الحافظة" else: "Selection copied to clipboard"
+    else if item_idx == 2:
+      cl = core.clipboard_len()
+      if cl > 0:
+        controller.insert_utf8_ptr(core.clipboard_ptr(), cl)
+        toast = if rtl: "تم اللصق من الحافظة" else: "Pasted from clipboard"
+      else:
+        toast = if rtl: "الحافظة فارغة" else: "Clipboard is empty"
+    else if item_idx == 3:
+      controller.select_all()
+    else if item_idx == 4:
+      controller.clear()
+    context_menu_close()
+    if toast.byteLength > 0:
+      if let cb = on_menu_toast:
+        cb(toast)
+
+  process_keyboard(rtl: bool) -> void:
+    if g_focused_editor_id != controller.editor_id:
+      return
+    sc = core.text_input_take_shortcut()
+    if sc == core.SHORTCUT_CUT: exec_menu_action(0, rtl)
+    else if sc == core.SHORTCUT_COPY: exec_menu_action(1, rtl)
+    else if sc == core.SHORTCUT_PASTE: exec_menu_action(2, rtl)
+    else if sc == core.SHORTCUT_SELECT_ALL: exec_menu_action(3, rtl)
+
+    qlen = core.text_input_len()
+    if qlen > 0:
+      controller.insert_utf8_ptr(core.text_input_ptr(), qlen)
+      core.text_input_clear()
+      g_editor_blink = 0.0
+
+    bs = core.text_input_take_backspace()
+    var k = 0
+    while k < bs:
+      controller.backspace()
+      g_editor_blink = 0.0
+      k = k + 1
+
+    if core.text_input_take_enter():
+      if multiline:
+        controller.insert_newline()
+        g_editor_blink = 0.0
+      else:
+        core.ime_request_hide()
+        if let cb = on_submitted:
+          cb()
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    w = if constraints.has_bounded_w(): constraints.max_w else: 320.0
+    h = if multiline: min_height else: 46.0
+    size = constraints.constrain(pt.Size(w: w, h: h))
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    last_abs_x = offset.dx
+    last_abs_y = offset.dy
+    if controller.want_open_menu:
+      controller.want_open_menu = false
+      open_context_menu()
+    dir = if ctx.rtl: pt.DIR_RTL else: pt.DIR_LTR
+    lh_fac = if multiline: line_height else: 1.30
+    focused = (g_focused_editor_id == controller.editor_id)
+    tc = if text_color != (0 to u32): text_color else: ctx.default_text
+    hc = if hint_color != (0 to u32): hint_color else: ctx.muted_text
+    cc = if cursor_color != (0 to u32): cursor_color else: ctx.primary
+    sc = if selection_color != (0 to u32): selection_color else: (if ctx.dark: core.rgba(208, 188, 255, 86) else: core.rgba(103, 80, 164, 58))
+
+    # Menu button in top trailing corner
+    menu_x = if ctx.rtl: (offset.dx + 4.0) else: (offset.dx + size.w - 32.0)
+    menu_y = if multiline: (offset.dy + 4.0) else: (offset.dy + (size.h - 28.0) * 0.5)
+    paint.draw_icon(menu_x + 5.0, menu_y + 5.0, 18.0, paint.IC_MENU, ctx.muted_text, pt.WEIGHT_MEDIUM)
+
+    tx0 = if ctx.rtl: (offset.dx + 36.0) else: (offset.dx + 6.0)
+    var tw = size.w - 42.0
+    if tw < 40.0: tw = 40.0
+    ty = if multiline: (offset.dy + 6.0 - controller.scroll_y) else: (offset.dy + (size.h - font_size * 1.25) * 0.5)
+    blen = controller.text.byteLength
+    has_sel = blen > 0 and controller.has_selection()
+
+    paint.push_clip(offset.dx, offset.dy, size.w, size.h)
+    unsafe:
+      if blen > 0:
+        bp = controller.text.asCStr()
+        if has_sel:
+          paint.draw_text_selection_ptr(tx0, ty, tw, bp, blen, font_size, lh_fac, dir, controller.sel_min(), controller.sel_max(), sc)
+        paint.draw_paragraph_ptr(tx0, ty, tw, bp, blen, font_size, tc, if multiline: 0 else: 1, lh_fac, pt.ALIGN_START, dir, pt.WEIGHT_REGULAR)
+        if focused and not has_sel and (g_editor_blink < 0.55):
+          cp = paint.caret_pos_ptr(bp, blen, font_size, tw, lh_fac, dir, controller.cursor)
+          paint.draw_rect(tx0 + cp.x - 1.0, ty + cp.y + 1.0, 2.2, cp.line_h - 2.0, 1.0, cc)
+      else:
+        if placeholder.byteLength > 0:
+          paint.draw_paragraph_ptr(tx0, ty, tw, placeholder.asCStr(), placeholder.byteLength, font_size, hc, if multiline: 3 else: 1, lh_fac, pt.ALIGN_START, dir, pt.WEIGHT_REGULAR)
+        if focused and (g_editor_blink < 0.55):
+          cx = if ctx.rtl: (tx0 + tw - 2.0) else: tx0
+          paint.draw_rect(cx, ty + 1.0, 2.2, font_size * 1.32, 1.0, cc)
+    paint.pop_clip()
+
+    # Material 3 Teardrop Selection Handles (drawn unclipped so handles stay sharp!)
+    if has_sel:
+      unsafe:
+        bp = controller.text.asCStr()
+        cp0 = paint.caret_pos_ptr(bp, blen, font_size, tw, lh_fac, dir, controller.sel_min())
+        cp1 = paint.caret_pos_ptr(bp, blen, font_size, tw, lh_fac, dir, controller.sel_max())
+        sx0 = tx0 + cp0.x
+        sy0 = ty + cp0.y
+        if sy0 >= offset.dy - 6.0 and sy0 <= (offset.dy + size.h + 6.0):
+          paint.draw_rect(sx0 - 1.1, sy0 + 1.0, 2.2, cp0.line_h, 1.0, cc)
+          paint.draw_shadow(sx0 - 7.5, sy0 + cp0.line_h + 1.5, 15.0, 15.0, 7.5, 4.0, core.rgba(0, 0, 0, 72))
+          paint.draw_circle(sx0, sy0 + cp0.line_h + 7.5, 7.5, cc)
+          paint.draw_circle(sx0, sy0 + cp0.line_h + 7.5, 2.5, ctx.on_primary)
+        sx1 = tx0 + cp1.x
+        sy1 = ty + cp1.y
+        if sy1 >= offset.dy - 6.0 and sy1 <= (offset.dy + size.h + 6.0):
+          paint.draw_rect(sx1 - 1.1, sy1 + 1.0, 2.2, cp1.line_h, 1.0, cc)
+          paint.draw_shadow(sx1 - 7.5, sy1 + cp1.line_h + 1.5, 15.0, 15.0, 7.5, 4.0, core.rgba(0, 0, 0, 72))
+          paint.draw_circle(sx1, sy1 + cp1.line_h + 7.5, 7.5, cc)
+          paint.draw_circle(sx1, sy1 + cp1.line_h + 7.5, 2.5, ctx.on_primary)
+
+  hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool:
+    last_abs_x = offset.dx
+    last_abs_y = offset.dy
+    process_keyboard(rtl)
+    dir = if rtl: pt.DIR_RTL else: pt.DIR_LTR
+    lh_fac = if multiline: line_height else: 1.30
+    tx0 = if rtl: (offset.dx + 36.0) else: (offset.dx + 6.0)
+    var tw = size.w - 42.0
+    if tw < 40.0: tw = 40.0
+    ty = if multiline: (offset.dy + 6.0 - controller.scroll_y) else: (offset.dy + (size.h - font_size * 1.25) * 0.5)
+    blen = controller.text.byteLength
+
+    # 1. Check draggable M3 Teardrop Selection Handles
+    if blen > 0 and controller.has_selection():
+      unsafe:
+        bp = controller.text.asCStr()
+        cp0 = paint.caret_pos_ptr(bp, blen, font_size, tw, lh_fac, dir, controller.sel_min())
+        cp1 = paint.caret_pos_ptr(bp, blen, font_size, tw, lh_fac, dir, controller.sel_max())
+        h0x = tx0 + cp0.x
+        h0y = ty + cp0.y + cp0.line_h + 8.0
+        h1x = tx0 + cp1.x
+        h1y = ty + cp1.y + cp1.line_h + 8.0
+        if ev.just_pressed and g_pointer_lock_kind == 0:
+          d0x = ev.x - h0x
+          d0y = ev.y - h0y
+          d1x = ev.x - h1x
+          d1y = ev.y - h1y
+          if (d0x * d0x + d0y * d0y) <= 440.0:
+            g_pointer_lock_kind = 3
+            g_pointer_lock_id = controller.editor_id
+            g_focused_editor_id = controller.editor_id
+            return true
+          if (d1x * d1x + d1y * d1y) <= 440.0:
+            g_pointer_lock_kind = 4
+            g_pointer_lock_id = controller.editor_id
+            g_focused_editor_id = controller.editor_id
+            return true
+
+    if (g_pointer_lock_kind == 3 or g_pointer_lock_kind == 4) and g_pointer_lock_id == controller.editor_id:
+      if ev.down:
+        unsafe:
+          nhit = paint.hit_test_text_ptr(controller.text.asCStr(), blen, font_size, tw, lh_fac, dir, ev.x - tx0, ev.y - ty - 10.0)
+          if g_pointer_lock_kind == 3:
+            controller.sel_start = nhit
+            controller.cursor = nhit
+          else:
+            controller.sel_end = nhit
+            controller.cursor = nhit
+          controller.notify_listeners()
+          open_context_menu()
+      else:
+        g_pointer_lock_kind = 0
+        g_pointer_lock_id = 0
+      return true
+
+    in_b = ev.x >= offset.dx and ev.x <= (offset.dx + size.w) and ev.y >= offset.dy and ev.y <= (offset.dy + size.h)
+    if not in_b:
+      return false
+
+    menu_x = if rtl: (offset.dx + 4.0) else: (offset.dx + size.w - 34.0)
+    in_menu = ev.x >= menu_x and ev.x <= (menu_x + 30.0) and ev.y <= (offset.dy + 38.0)
+
+    if ev.right_click or ev.long_press:
+      g_focused_editor_id = controller.editor_id
+      if blen > 0 and not controller.has_selection():
+        unsafe:
+          boff = paint.hit_test_text_ptr(controller.text.asCStr(), blen, font_size, tw, lh_fac, dir, ev.x - tx0, ev.y - ty)
+          controller.select_word_at(boff)
+      open_context_menu()
+      return true
+
+    if ev.just_released and not ev.dragged:
+      g_focused_editor_id = controller.editor_id
+      g_editor_blink = 0.0
+      if in_menu:
+        open_context_menu()
+        return true
+      var boff = 0
+      if blen > 0:
+        unsafe:
+          boff = paint.hit_test_text_ptr(controller.text.asCStr(), blen, font_size, tw, lh_fac, dir, ev.x - tx0, ev.y - ty)
+      if g_last_tap_t < 0.36 and g_last_tap_editor == controller.editor_id and blen > 0:
+        controller.select_word_at(boff)
+        open_context_menu()
+        g_last_tap_t = 10.0
+      else:
+        controller.cursor = boff
+        controller.sel_start = boff
+        controller.sel_end = boff
+        controller.notify_listeners()
+        context_menu_close()
+        g_last_tap_t = 0.0
+        g_last_tap_editor = controller.editor_id
+      core.ime_request_show()
+      return true
+    return false
+
+# Paint & Hit-Test the Floating Material 3 Context Menu above everything!
+public paint_floating_context_menu(ctx: PaintingContext) -> void:
+  if let _ = g_ctx_menu_editor:
+    mw = fnd.min_f64(ctx.viewport_w - 20.0, 340.0)
+    mh = 46.0
+    var mx = g_ctx_menu_x - mw * 0.5
+    if mx < 10.0: mx = 10.0
+    if mx + mw > ctx.viewport_w - 10.0: mx = ctx.viewport_w - mw - 10.0
+    var my = g_ctx_menu_y - mh - 10.0
+    if my < core.safe_top() + 8.0: my = g_ctx_menu_y + 56.0
+    if my + mh > ctx.viewport_h - core.safe_bottom() - 12.0: my = ctx.viewport_h - core.safe_bottom() - mh - 12.0
+
+    dir = if ctx.rtl: pt.DIR_RTL else: pt.DIR_LTR
+    menu_bg = if ctx.dark: core.rgb(43, 41, 48) else: core.rgb(255, 255, 255)
+    paint.draw_shadow(mx, my + 4.0, mw, mh, 12.0, 12.0, core.rgba(0, 0, 0, if ctx.dark: 130 else: 48))
+    paint.draw_rect(mx, my, mw, mh, 12.0, menu_bg)
+    paint.draw_border(mx, my, mw, mh, 12.0, 1.0, ctx.border)
+    item_w = mw / 5.0
+    for i in 0..<5:
+      vis_col = if ctx.rtl: (4 - i) else: i
+      ix = mx + (vis_col to double) * item_w
+      if g_ctx_menu_hover == i:
+        paint.draw_rect(ix + 3.0, my + 4.0, item_w - 6.0, mh - 8.0, 8.0, ctx.secondary)
+      if vis_col > 0:
+        paint.draw_rect(ix, my + 10.0, 1.0, mh - 20.0, 0.0, ctx.border)
+      var lbl = ""
+      if i == 0: lbl = if ctx.rtl: "قص" else: "Cut"
+      else if i == 1: lbl = if ctx.rtl: "نسخ" else: "Copy"
+      else if i == 2: lbl = if ctx.rtl: "لصق" else: "Paste"
+      else if i == 3: lbl = if ctx.rtl: "الكل" else: "All"
+      else: lbl = if ctx.rtl: "مسح" else: "Clear"
+      col = if i == 4: ctx.error else: ctx.default_text
+      paint.draw_text_centered(ix, my, item_w, mh, lbl, 13.0, col, dir, pt.WEIGHT_MEDIUM)
+
+public hit_test_floating_context_menu(ev: gest.PointerEvent, vw: double, vh: double, rtl: bool) -> bool:
+  if let ed = g_ctx_menu_editor:
+    mw = fnd.min_f64(vw - 20.0, 340.0)
+    mh = 46.0
+    var mx = g_ctx_menu_x - mw * 0.5
+    if mx < 10.0: mx = 10.0
+    if mx + mw > vw - 10.0: mx = vw - mw - 10.0
+    var my = g_ctx_menu_y - mh - 10.0
+    if my < core.safe_top() + 8.0: my = g_ctx_menu_y + 56.0
+    if my + mh > vh - core.safe_bottom() - 12.0: my = vh - core.safe_bottom() - mh - 12.0
+
+    in_m = ev.x >= mx and ev.x <= (mx + mw) and ev.y >= my and ev.y <= (my + mh)
+    if in_m:
+      item_w = mw / 5.0
+      var raw = ((ev.x - mx) / item_w) to int
+      if raw < 0: raw = 0
+      if raw > 4: raw = 4
+      idx = if rtl: (4 - raw) else: raw
+      g_ctx_menu_hover = idx
+      if ev.just_released and not ev.dragged:
+        ed.exec_menu_action(idx, rtl)
+      return true
+    else:
+      g_ctx_menu_hover = -1
+      if ev.just_released and not ev.dragged:
+        context_menu_close()
+      return true
+  return false
+
+# =========================================================================
+# 15. RenderSlider & RenderProgress & RenderFloatingWindow
+# =========================================================================
+public class RenderSlider extends RenderBoxBase implements RenderBox:
+  var cur_val: double = 0.0
+  var min_v: double = 0.0
+  var max_v: double = 100.0
+  var active_color: u32 = 0 to u32
+  var on_changed: ((double) -> void)? = missing
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    w = if constraints.has_bounded_w(): constraints.max_w else: 220.0
+    size = constraints.constrain(pt.Size(w: w, h: 32.0))
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    tx = offset.dx + 12.0
+    tw = size.w - 24.0
+    ty = offset.dy + size.h * 0.5 - 3.0
+    span = max_v - min_v
+    frac = core.clamp_f64(if span > 0.0001: ((cur_val - min_v) / span) else: 0.0, 0.0, 1.0)
+    acc = if active_color != (0 to u32): active_color else: ctx.primary
+    paint.draw_rect(tx, ty, tw, 6.0, 3.0, ctx.secondary)
+    fw = tw * frac
+    if fw > 2.0:
+      fx = if ctx.rtl: (tx + tw - fw) else: tx
+      paint.draw_rect(fx, ty, fw, 6.0, 3.0, acc)
+    cx = if ctx.rtl: (tx + tw - fw) else: (tx + fw)
+    is_drag = (g_pointer_lock_kind == 1 and g_pointer_lock_id == ro_id)
+    tr = if is_drag: 11.5 else: 9.5
+    paint.draw_shadow(cx - tr, ty + 4.0 - tr, tr * 2.0, tr * 2.0, tr, 3.0, core.rgba(0, 0, 0, 40))
+    paint.draw_circle(cx, ty + 3.0, tr, core.rgb(255, 255, 255))
+    paint.draw_border(cx - tr, ty + 3.0 - tr, tr * 2.0, tr * 2.0, tr, 2.2, acc)
+
+  hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool:
+    in_b = ev.x >= offset.dx and ev.x <= (offset.dx + size.w) and ev.y >= offset.dy and ev.y <= (offset.dy + size.h)
+    if in_b and ev.just_pressed and g_pointer_lock_kind == 0:
+      g_pointer_lock_kind = 1
+      g_pointer_lock_id = ro_id
+    if g_pointer_lock_kind == 1 and g_pointer_lock_id == ro_id:
+      if ev.down or ev.just_released:
+        tx = offset.dx + 12.0
+        tw = size.w - 24.0
+        var frac = if tw > 1.0: ((ev.x - tx) / tw) else: 0.0
+        if rtl: frac = 1.0 - frac
+        frac = core.clamp_f64(frac, 0.0, 1.0)
+        nv = min_v + frac * (max_v - min_v)
+        cur_val = nv
+        if let cb = on_changed:
+          cb(nv)
+      if not ev.down:
+        g_pointer_lock_kind = 0
+        g_pointer_lock_id = 0
+      return true
+    return false
+
+public class RenderProgress extends RenderBoxBase implements RenderBox:
+  var circular: bool = false
+  var ratio: double = 0.5
+  var dim: double = 58.0
+  var stroke: double = 5.0
+  var color: u32 = 0 to u32
+  var track_color: u32 = 0 to u32
+  var label: String = ""
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    if circular:
+      size = constraints.constrain(pt.Size(w: dim, h: dim))
+    else:
+      w = if constraints.has_bounded_w(): constraints.max_w else: 200.0
+      size = constraints.constrain(pt.Size(w: w, h: 6.0))
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    ac = if color != (0 to u32): color else: ctx.primary
+    tc = if track_color != (0 to u32): track_color else: ctx.secondary
+    if circular:
+      if ratio < 0.0:
+        paint.draw_circular_progress(offset.dx, offset.dy, size.w, 0.30, stroke, ac, tc, ctx.spin_phase)
+      else:
+        paint.draw_circular_progress(offset.dx, offset.dy, size.w, core.clamp_f64(ratio, 0.0, 1.0), stroke, ac, tc, -1.5707963)
+      if label.byteLength > 0:
+        dir = if ctx.rtl: pt.DIR_RTL else: pt.DIR_LTR
+        paint.draw_text_centered(offset.dx, offset.dy, size.w, size.h, label, size.w * 0.24, ctx.default_text, dir, pt.WEIGHT_BOLD)
+    else:
+      paint.draw_rect(offset.dx, offset.dy, size.w, size.h, size.h * 0.5, tc)
+      fw = size.w * core.clamp_f64(ratio, 0.0, 1.0)
+      if fw > 1.0:
+        fx = if ctx.rtl: (offset.dx + size.w - fw) else: offset.dx
+        paint.draw_rect(fx, offset.dy, fw, size.h, size.h * 0.5, ac)
+
+public class RenderFloatingWindow extends RenderBoxBase implements RenderBox:
+  var top_anchored: bool = false
+  var max_w: double = 540.0
+  var radius: double = 28.0
+  var bg_color: u32 = 0 to u32
+  var border_color: u32 = 0 to u32
+  var border_w: double = 0.0
+  var show_handle: bool = true
+  var on_dismiss: (() -> void)? = missing
+  var child: RenderBox? = missing
+  var card_rect: pt.Rect = pt.Rect()
+
+  set_single_child(ch: RenderBox?) -> void:
+    child = ch
+
+  layout(constraints: BoxConstraints, rtl: bool) -> pt.Size:
+    vw = if constraints.has_bounded_w(): constraints.max_w else: 430.0
+    vh = if constraints.has_bounded_h(): constraints.max_h else: 880.0
+    size = constraints.constrain(pt.Size(w: vw, h: vh))
+    var cw = fnd.min_f64(max_w, vw - 24.0)
+    if cw < 240.0: cw = 240.0
+    var ch_h = 120.0
+    if let ch_box = child:
+      cs = ch_box.layout(BoxConstraints(min_w: cw, max_w: cw, min_h: 0.0, max_h: vh - 80.0), rtl)
+      ch_h = cs.h
+    cx = (vw - cw) * 0.5
+    cy = if top_anchored: (core.safe_top() + 18.0) else: (vh - ch_h - core.safe_bottom() - 16.0 + g_float_drag_y)
+    card_rect = pt.Rect(left: cx, top: cy, width: cw, height: ch_h)
+    return size
+
+  paint_box(ctx: PaintingContext, offset: pt.Offset) -> void:
+    x = offset.dx + card_rect.left
+    y = offset.dy + card_rect.top
+    w = card_rect.width
+    h = card_rect.height
+    bg = if bg_color != (0 to u32): bg_color else: ctx.surface
+    paint.draw_shadow(x, y + 4.0, w, h, radius, 14.0, core.rgba(2, 6, 18, if ctx.dark: 120 else: 46))
+    paint.draw_rect(x, y, w, h, radius, bg)
+    if border_w > 0.05 and border_color != (0 to u32):
+      paint.draw_border(x, y, w, h, radius, border_w, border_color)
+    if show_handle and not top_anchored:
+      paint.draw_rect(x + (w - 42.0) * 0.5, y + 7.0, 42.0, 4.0, 2.0, ctx.muted_text)
+    if let ch_box = child:
+      ch_box.paint_box(ctx, pt.Offset(dx: x, dy: y))
+
+  hit_test(ev: gest.PointerEvent, offset: pt.Offset, rtl: bool) -> bool:
+    x = offset.dx + card_rect.left
+    y = offset.dy + card_rect.top
+    w = card_rect.width
+    h = card_rect.height
+    in_c = ev.x >= x and ev.x <= (x + w) and ev.y >= y and ev.y <= (y + h)
+    if not top_anchored and ev.dt > 0.0:
+      if ev.just_pressed and in_c: g_float_dragging = true
+      if g_float_dragging and ev.down:
+        if ev.drag_dy != 0.0:
+          g_float_drag_y = g_float_drag_y + ev.drag_dy
+          if g_float_drag_y < 0.0: g_float_drag_y = g_float_drag_y * 0.25
+      else if g_float_dragging and not ev.down:
+        g_float_dragging = false
+        if g_float_drag_y > (h * 0.22) or ev.drag_dy > 14.0:
+          g_float_drag_y = 0.0
+          if let cb = on_dismiss:
+            cb()
+          return true
+      else:
+        g_float_drag_y = g_float_drag_y * (1.0 - core.clamp_f64(14.0 * ev.dt, 0.0, 0.85))
+        if g_float_drag_y > -0.5 and g_float_drag_y < 0.5: g_float_drag_y = 0.0
+    if not in_c:
+      if ev.just_released and not ev.dragged:
+        if let cb = on_dismiss:
+          cb()
+      return true
+    if let ch_box = child:
+      return ch_box.hit_test(ev, pt.Offset(dx: x, dy: y), rtl)
+    return true
+
+  count_nodes() -> int:
+    if let ch_box = child:
+      return 1 + ch_box.count_nodes()
+    return 1

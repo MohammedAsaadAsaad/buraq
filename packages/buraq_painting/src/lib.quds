@@ -1,0 +1,187 @@
+# buraq_painting — Geometry, Decorations, Typography Styles & TextPainter (100% Pure Quds)
+
+use buraq_core as core
+use buraq_paint as paint
+
+# =========================================================================
+# Layout & Typography Constants
+# =========================================================================
+public const AXIS_VERTICAL: int   = 0
+public const AXIS_HORIZONTAL: int = 1
+
+public const MAIN_START: int         = 0
+public const MAIN_CENTER: int        = 1
+public const MAIN_END: int           = 2
+public const MAIN_SPACE_BETWEEN: int = 3
+public const MAIN_SPACE_AROUND: int  = 4
+public const MAIN_SPACE_EVENLY: int  = 5
+
+public const MAIN_SIZE_MAX: int = 0
+public const MAIN_SIZE_MIN: int = 1
+
+public const CROSS_START: int   = 0
+public const CROSS_CENTER: int  = 1
+public const CROSS_END: int     = 2
+public const CROSS_STRETCH: int = 3
+
+public const ALIGN_START: int  = paint.ALIGN_START
+public const ALIGN_CENTER: int = paint.ALIGN_CENTER
+public const ALIGN_END: int    = paint.ALIGN_END
+
+public const DIR_LTR: int = core.DIR_LTR
+public const DIR_RTL: int = core.DIR_RTL
+
+public const WEIGHT_LIGHT: int    = paint.WEIGHT_LIGHT
+public const WEIGHT_REGULAR: int  = paint.WEIGHT_REGULAR
+public const WEIGHT_MEDIUM: int   = paint.WEIGHT_MEDIUM
+public const WEIGHT_SEMIBOLD: int = paint.WEIGHT_SEMIBOLD
+public const WEIGHT_BOLD: int     = paint.WEIGHT_BOLD
+
+public const DECOR_NONE: int         = paint.DECOR_NONE
+public const DECOR_UNDERLINE: int    = paint.DECOR_UNDERLINE
+public const DECOR_LINE_THROUGH: int = paint.DECOR_LINE_THROUGH
+public const DECOR_OVERLINE: int     = paint.DECOR_OVERLINE
+
+# =========================================================================
+# Colors
+# =========================================================================
+public rgba(r: int, g: int, b: int, a: int) -> u32 = core.rgba(r, g, b, a)
+public rgb(r: int, g: int, b: int) -> u32 = core.rgb(r, g, b)
+public color_lerp(a: u32, b: u32, t: double) -> u32 = core.color_lerp(a, b, t)
+public color_with_alpha(c: u32, a: int) -> u32:
+  r = ((c >> (24 to u32)) & (0xFF to u32)) to int
+  g = ((c >> (16 to u32)) & (0xFF to u32)) to int
+  b = ((c >> (8 to u32)) & (0xFF to u32)) to int
+  return core.rgba(r, g, b, a)
+
+public const COLOR_TRANSPARENT: u32 = 0 to u32
+
+# =========================================================================
+# 2D Geometry: Size, Offset, Rect, EdgeInsets, BorderRadius, Alignment
+# =========================================================================
+public value class Size:
+  w: double = 0.0
+  h: double = 0.0
+
+public size_zero() -> Size = Size(w: 0.0, h: 0.0)
+
+public value class Offset:
+  dx: double = 0.0
+  dy: double = 0.0
+
+  add(other: Offset) -> Offset = Offset(dx: dx + other.dx, dy: dy + other.dy)
+  translate(x: double, y: double) -> Offset = Offset(dx: dx + x, dy: dy + y)
+
+public offset_zero() -> Offset = Offset(dx: 0.0, dy: 0.0)
+
+public value class Rect:
+  left: double = 0.0
+  top: double = 0.0
+  width: double = 0.0
+  height: double = 0.0
+
+  right() -> double = left + width
+  bottom() -> double = top + height
+
+  contains(px: double, py: double) -> bool:
+    return px >= left and px <= (left + width) and py >= top and py <= (top + height)
+
+public value class EdgeInsets:
+  left: double = 0.0
+  top: double = 0.0
+  right: double = 0.0
+  bottom: double = 0.0
+
+  horizontal() -> double = left + right
+  vertical() -> double = top + bottom
+
+public insets_zero() -> EdgeInsets = EdgeInsets(left: 0.0, top: 0.0, right: 0.0, bottom: 0.0)
+public insets_all(v: double) -> EdgeInsets = EdgeInsets(left: v, top: v, right: v, bottom: v)
+public insets_symmetric(horizontal: double = 0.0, vertical: double = 0.0) -> EdgeInsets = EdgeInsets(left: horizontal, top: vertical, right: horizontal, bottom: vertical)
+public insets_sym(h: double, v: double) -> EdgeInsets = EdgeInsets(left: h, top: v, right: h, bottom: v)
+public insets_ltrb(l: double, t: double, r: double, b: double) -> EdgeInsets = EdgeInsets(left: l, top: t, right: r, bottom: b)
+public insets_only(left: double = 0.0, top: double = 0.0, right: double = 0.0, bottom: double = 0.0) -> EdgeInsets = EdgeInsets(left: left, top: top, right: right, bottom: bottom)
+
+public value class BorderRadius:
+  radius: double = 0.0
+
+public radius_zero() -> BorderRadius = BorderRadius(radius: 0.0)
+public radius_circular(r: double) -> BorderRadius = BorderRadius(radius: r)
+public radius_all(r: double) -> BorderRadius = BorderRadius(radius: r)
+
+public value class Alignment:
+  x: double = 0.0
+  y: double = 0.0
+
+  along_offset(avail_w: double, avail_h: double, child_w: double, child_h: double) -> Offset:
+    ox = (avail_w - child_w) * ((x + 1.0) * 0.5)
+    oy = (avail_h - child_h) * ((y + 1.0) * 0.5)
+    return Offset(dx: ox, dy: oy)
+
+public align_top_left() -> Alignment      = Alignment(x: -1.0, y: -1.0)
+public align_top_center() -> Alignment    = Alignment(x: 0.0, y: -1.0)
+public align_top_right() -> Alignment     = Alignment(x: 1.0, y: -1.0)
+public align_center_left() -> Alignment   = Alignment(x: -1.0, y: 0.0)
+public align_center() -> Alignment        = Alignment(x: 0.0, y: 0.0)
+public align_center_right() -> Alignment  = Alignment(x: 1.0, y: 0.0)
+public align_bottom_left() -> Alignment   = Alignment(x: -1.0, y: 1.0)
+public align_bottom_center() -> Alignment = Alignment(x: 0.0, y: 1.0)
+public align_bottom_right() -> Alignment  = Alignment(x: 1.0, y: 1.0)
+
+# =========================================================================
+# BoxDecoration, Border, Gradient & Shadow
+# =========================================================================
+public value class BorderSide:
+  color: u32 = 0 to u32
+  width: double = 0.0
+
+public value class BoxShadow:
+  color: u32 = 0 to u32
+  blur_radius: double = 0.0
+  offset_x: double = 0.0
+  offset_y: double = 0.0
+
+public value class LinearGradient:
+  begin_color: u32 = 0 to u32
+  end_color: u32 = 0 to u32
+  enabled: bool = false
+
+public value class BoxDecoration:
+  color: u32 = 0 to u32
+  gradient: LinearGradient = LinearGradient()
+  border: BorderSide = BorderSide()
+  border_radius: BorderRadius = BorderRadius()
+  box_shadow: BoxShadow = BoxShadow()
+  shape_circle: bool = false
+
+# =========================================================================
+# Typography: TextSpec & TextPainter
+# =========================================================================
+public value class TextSpec:
+  font_size: double = 15.0
+  weight: int = WEIGHT_REGULAR
+  color: u32 = 0 to u32
+  height: double = 1.42
+  letter_spacing: double = 0.0
+  word_spacing: double = 0.0
+  decoration: int = DECOR_NONE
+
+public value class TextMetrics:
+  width: double = 0.0
+  height: double = 0.0
+  lines: int = 1
+  base_rtl: bool = false
+
+public measure_text_paragraph(txt: String, style: TextSpec, max_w: double, max_lines: int, dir: int) -> TextMetrics:
+  sz = if style.font_size > 1.0: style.font_size else: 15.0
+  lh = if style.height > 0.5: style.height else: 1.42
+  unsafe:
+    pm = paint.measure_paragraph_ptr(txt.asCStr(), txt.byteLength, sz, max_w, max_lines, lh, dir, style.letter_spacing, style.word_spacing)
+    return TextMetrics(width: pm.width, height: pm.height, lines: pm.lines, base_rtl: pm.base_rtl)
+
+public draw_text_paragraph(x: double, y: double, w: double, txt: String, style: TextSpec, color_fallback: u32, max_lines: int, align: int, dir: int) -> void:
+  sz = if style.font_size > 1.0: style.font_size else: 15.0
+  lh = if style.height > 0.5: style.height else: 1.42
+  col = if style.color != (0 to u32): style.color else: color_fallback
+  unsafe:
+    paint.draw_paragraph_ptr(x, y, w, txt.asCStr(), txt.byteLength, sz, col, max_lines, lh, align, dir, style.weight, style.letter_spacing, style.word_spacing, style.decoration)

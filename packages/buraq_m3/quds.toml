@@ -1,0 +1,10 @@
+[package]
+name = "buraq_m3"
+version = "1.0.0"
+
+[dependencies]
+buraq_core = { path = "../buraq_core" }
+buraq_foundation = { path = "../buraq_foundation" }
+buraq_painting = { path = "../buraq_painting" }
+buraq_rendering = { path = "../buraq_rendering" }
+buraq_widgets = { path = "../buraq_widgets" }

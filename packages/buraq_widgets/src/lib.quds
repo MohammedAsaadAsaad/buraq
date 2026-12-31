@@ -1,0 +1,1240 @@
+# buraq_widgets — Authentic 3-Tree Declarative Framework (Widget -> Element -> RenderObject)
+# 100% Pure Quds • StatefulWidget/State • StatelessWidget • InheritedWidget • BuildContext
+# Element Reconciliation • BuildOwner Dirty Subtree Rebuilds • ListView.builder (100,000+ items)
+# Multi-Line EditableText • Multi-Window / Cut-Out Transparent Activities • Cross-Window Notifiers
+
+use buraq_core as core
+use buraq_paint as paint
+use buraq_foundation as fnd
+use buraq_painting as pt
+use buraq_animation as anim
+use buraq_gestures as gest
+use buraq_rendering as rend
+use buraq_platform as plat
+
+# Widget Architecture Kinds
+public const WK_STATELESS: int    = 0
+public const WK_STATEFUL: int     = 1
+public const WK_INHERITED: int    = 2
+public const WK_RENDER_LEAF: int  = 3
+public const WK_RENDER_SINGLE: int = 4
+public const WK_RENDER_MULTI: int = 5
+public const WK_VIRTUAL_LIST: int = 6
+
+# Re-export Surfaces & 32 Vector Icons for ergonomic app authoring
+public const SURFACE_MAIN: int    = core.SURFACE_MAIN
+public const SURFACE_OVERLAY: int = core.SURFACE_OVERLAY
+public const SURFACE_MINI: int    = core.SURFACE_MINI
+
+public const IC_HOME: int          = paint.IC_HOME
+public const IC_TASKS: int         = paint.IC_TASKS
+public const IC_LAYERS: int        = paint.IC_LAYERS
+public const IC_PALETTE: int       = paint.IC_PALETTE
+public const IC_SUN: int           = paint.IC_SUN
+public const IC_MOON: int          = paint.IC_MOON
+public const IC_GLOBE: int         = paint.IC_GLOBE
+public const IC_PLAY: int          = paint.IC_PLAY
+public const IC_PAUSE: int         = paint.IC_PAUSE
+public const IC_REFRESH: int       = paint.IC_REFRESH
+public const IC_PLUS: int          = paint.IC_PLUS
+public const IC_MINUS: int         = paint.IC_MINUS
+public const IC_CLOSE: int         = paint.IC_CLOSE
+public const IC_CHECK: int         = paint.IC_CHECK
+public const IC_BOLT: int          = paint.IC_BOLT
+public const IC_STAR: int          = paint.IC_STAR
+public const IC_SETTINGS: int      = paint.IC_SETTINGS
+public const IC_SEARCH: int        = paint.IC_SEARCH
+public const IC_BELL: int          = paint.IC_BELL
+public const IC_HEART: int         = paint.IC_HEART
+public const IC_INFO: int          = paint.IC_INFO
+public const IC_TRASH: int         = paint.IC_TRASH
+public const IC_CHEVRON_LEFT: int  = paint.IC_CHEVRON_LEFT
+public const IC_CHEVRON_RIGHT: int = paint.IC_CHEVRON_RIGHT
+public const IC_MENU: int          = paint.IC_MENU
+public const IC_SLIDERS: int       = paint.IC_SLIDERS
+public const IC_CLOCK: int         = paint.IC_CLOCK
+public const IC_USER: int          = paint.IC_USER
+public const IC_SPARKLE: int       = paint.IC_SPARKLE
+public const IC_SWAP: int          = paint.IC_SWAP
+public const IC_FILTER: int        = paint.IC_FILTER
+public const IC_SEND: int          = paint.IC_SEND
+
+# =========================================================================
+# ThemeData, MediaQueryData & Inherited Environment (O(1) Context Propagation)
+# =========================================================================
+public value class ColorScheme:
+  dark: bool = false
+  bg: u32 = 0 to u32
+  surface: u32 = 0 to u32
+  surface_high: u32 = 0 to u32
+  outline: u32 = 0 to u32
+  on_surface: u32 = 0 to u32
+  on_surface_variant: u32 = 0 to u32
+  primary: u32 = 0 to u32
+  on_primary: u32 = 0 to u32
+  secondary_container: u32 = 0 to u32
+  on_secondary_container: u32 = 0 to u32
+  divider: u32 = 0 to u32
+  shadow_col: u32 = 0 to u32
+  success: u32 = 0 to u32
+  error: u32 = 0 to u32
+
+public color_scheme_light() -> ColorScheme:
+  return ColorScheme(
+    dark: false,
+    bg: core.rgb(254, 247, 255),
+    surface: core.rgb(243, 237, 247),
+    surface_high: core.rgb(247, 242, 250),
+    outline: core.rgba(121, 116, 126, 68),
+    on_surface: core.rgb(29, 27, 32),
+    on_surface_variant: core.rgb(73, 69, 79),
+    primary: core.rgb(103, 80, 164),
+    on_primary: core.rgb(255, 255, 255),
+    secondary_container: core.rgb(232, 222, 248),
+    on_secondary_container: core.rgb(29, 25, 43),
+    divider: core.rgba(121, 116, 126, 46),
+    shadow_col: core.rgba(29, 27, 32, 22),
+    success: core.rgb(24, 134, 78),
+    error: core.rgb(179, 38, 30)
+  )
+
+public color_scheme_dark() -> ColorScheme:
+  return ColorScheme(
+    dark: true,
+    bg: core.rgb(20, 18, 24),
+    surface: core.rgb(33, 31, 38),
+    surface_high: core.rgb(43, 41, 48),
+    outline: core.rgba(147, 143, 153, 62),
+    on_surface: core.rgb(230, 224, 233),
+    on_surface_variant: core.rgb(202, 196, 208),
+    primary: core.rgb(208, 188, 255),
+    on_primary: core.rgb(56, 30, 114),
+    secondary_container: core.rgb(74, 68, 88),
+    on_secondary_container: core.rgb(232, 222, 248),
+    divider: core.rgba(147, 143, 153, 42),
+    shadow_col: core.rgba(0, 0, 0, 96),
+    success: core.rgb(112, 219, 156),
+    error: core.rgb(242, 184, 181)
+  )
+
+public color_scheme_lerp(a: ColorScheme, b: ColorScheme, t: double) -> ColorScheme:
+  k = core.clamp_f64(t, 0.0, 1.0)
+  return ColorScheme(
+    dark: k >= 0.5,
+    bg: core.color_lerp(a.bg, b.bg, k),
+    surface: core.color_lerp(a.surface, b.surface, k),
+    surface_high: core.color_lerp(a.surface_high, b.surface_high, k),
+    outline: core.color_lerp(a.outline, b.outline, k),
+    on_surface: core.color_lerp(a.on_surface, b.on_surface, k),
+    on_surface_variant: core.color_lerp(a.on_surface_variant, b.on_surface_variant, k),
+    primary: core.color_lerp(a.primary, b.primary, k),
+    on_primary: core.color_lerp(a.on_primary, b.on_primary, k),
+    secondary_container: core.color_lerp(a.secondary_container, b.secondary_container, k),
+    on_secondary_container: core.color_lerp(a.on_secondary_container, b.on_secondary_container, k),
+    divider: core.color_lerp(a.divider, b.divider, k),
+    shadow_col: core.color_lerp(a.shadow_col, b.shadow_col, k),
+    success: core.color_lerp(a.success, b.success, k),
+    error: core.color_lerp(a.error, b.error, k)
+  )
+
+public value class MediaQueryData:
+  width: double = 430.0
+  height: double = 880.0
+  dpr: double = 1.0
+  safe_top: double = 0.0
+  safe_bottom: double = 0.0
+  compact: bool = true
+
+public value class InheritedEnv:
+  rtl: bool = true
+  dark: bool = false
+  colors: ColorScheme = color_scheme_light()
+  media: MediaQueryData = MediaQueryData()
+  surface_id: int = 0
+
+# =========================================================================
+# BuildContext (Passed to every StatelessWidget.build & State.build!)
+# =========================================================================
+public class BuildContext:
+  var env: InheritedEnv = InheritedEnv()
+
+  colors() -> ColorScheme = env.colors
+  media() -> MediaQueryData = env.media
+  is_rtl() -> bool = env.rtl
+  is_dark() -> bool = env.dark
+  surface_id() -> int = env.surface_id
+  is_overlay() -> bool = (env.surface_id == SURFACE_OVERLAY)
+  is_mini() -> bool = (env.surface_id == SURFACE_MINI)
+  surface_count() -> int = core.app_surface_count()
+  render_node_count() -> int = binding_last_node_count()
+
+  tr(ar: String, en: String) -> String = if env.rtl: ar else: en
+
+  show_snackbar(msg: String, action_label: String = "", on_action: (() -> void)? = missing, duration: double = 3.6) -> void:
+    binding_show_snackbar(msg, action_label, on_action, duration)
+
+  dismiss_snackbar() -> void:
+    binding_dismiss_snackbar()
+
+  open_overlay() -> void:
+    plat.platform_open_overlay()
+    binding_mark_all_dirty()
+
+  close_overlay() -> void:
+    plat.platform_close_overlay()
+    binding_mark_all_dirty()
+
+  open_mini() -> void:
+    plat.platform_open_mini()
+    binding_mark_all_dirty()
+
+  close_mini() -> void:
+    plat.platform_close_mini()
+    binding_mark_all_dirty()
+
+  mark_needs_build() -> void:
+    binding_mark_all_dirty()
+
+# =========================================================================
+# Core Interfaces: Widget & State
+# =========================================================================
+public interface State:
+  init_state() -> void
+  did_update_widget(new_widget: Widget) -> void
+  dispose() -> void
+  build(ctx: BuildContext) -> Widget?
+  attach_element(el: Element) -> void
+
+public interface Widget:
+  widget_kind() -> int
+  widget_type() -> String
+  widget_key() -> String
+  build(ctx: BuildContext) -> Widget?
+  create_state() -> State?
+  create_render_object() -> rend.RenderBox?
+  update_render_object(ro: rend.RenderBox) -> void
+  single_child() -> Widget?
+  multi_children() -> List<Widget>
+  list_item_count() -> int
+  list_item_extent() -> double
+  list_gap() -> double
+  list_controller() -> rend.ScrollController?
+  build_list_item(ctx: BuildContext, index: int) -> Widget?
+  apply_inherited(env: InheritedEnv) -> InheritedEnv
+
+# Base Class for StatelessWidget — Developers override ONLY build(ctx) -> Widget?
+public class StatelessWidget implements Widget:
+  var key: String = ""
+
+  widget_kind() -> int = WK_STATELESS
+  widget_type() -> String = "StatelessWidget"
+  widget_key() -> String = key
+  build(ctx: BuildContext) -> Widget? = missing
+  create_state() -> State? = missing
+  create_render_object() -> rend.RenderBox? = missing
+  update_render_object(ro: rend.RenderBox) -> void:
+    return
+  single_child() -> Widget? = missing
+  multi_children() -> List<Widget> = []
+  list_item_count() -> int = 0
+  list_item_extent() -> double = 70.0
+  list_gap() -> double = 8.0
+  list_controller() -> rend.ScrollController? = missing
+  build_list_item(ctx: BuildContext, index: int) -> Widget? = missing
+  apply_inherited(env: InheritedEnv) -> InheritedEnv = env
+
+# Base Class for StatefulWidget — Developers override ONLY create_state() -> State?
+public class StatefulWidget extends StatelessWidget implements Widget:
+  widget_kind() -> int = WK_STATEFUL
+  widget_type() -> String = "StatefulWidget"
+
+# Base Class for State — Persistent across rebuilds with real set_state()!
+public class StateBase implements State:
+  weak var owner_element: Element? = missing
+
+  attach_element(el: Element) -> void:
+    owner_element = el
+
+  init_state() -> void:
+    return
+
+  did_update_widget(new_widget: Widget) -> void:
+    return
+
+  dispose() -> void:
+    return
+
+  set_state() -> void:
+    if let el = owner_element.upgrade():
+      el.mark_needs_build()
+    binding_mark_all_dirty()
+
+  build(ctx: BuildContext) -> Widget? = missing
+
+# Base Class for InheritedWidget (Theme, Directionality, MediaQuery)
+public class InheritedWidget extends StatelessWidget implements Widget:
+  var child: Widget? = missing
+
+  widget_kind() -> int = WK_INHERITED
+  widget_type() -> String = "InheritedWidget"
+  single_child() -> Widget? = child
+
+# Base Classes for RenderObjectWidgets (Leaf, SingleChild, MultiChild)
+public class LeafRenderWidget extends StatelessWidget implements Widget:
+  widget_kind() -> int = WK_RENDER_LEAF
+  widget_type() -> String = "LeafRenderWidget"
+
+public class SingleChildRenderWidget extends StatelessWidget implements Widget:
+  var child: Widget? = missing
+  widget_kind() -> int = WK_RENDER_SINGLE
+  widget_type() -> String = "SingleChildRenderWidget"
+  single_child() -> Widget? = child
+
+public class MultiChildRenderWidget extends StatelessWidget implements Widget:
+  var children: List<Widget> = []
+  widget_kind() -> int = WK_RENDER_MULTI
+  widget_type() -> String = "MultiChildRenderWidget"
+  multi_children() -> List<Widget> = children
+
+# =========================================================================
+# TREE 2: Persistent Mutable Element Tree & Reconciliation Engine
+# =========================================================================
+can_update(old_w: Widget, new_w: Widget) -> bool:
+  return old_w.widget_kind() == new_w.widget_kind() and old_w.widget_type() == new_w.widget_type() and old_w.widget_key() == new_w.widget_key()
+
+public class Element:
+  var widget: Widget
+  var dirty: bool = true
+  var state: State? = missing
+  var ro: rend.RenderBox? = missing
+  var child_el: Element? = missing
+  var child_els: List<Element> = []
+  var last_env: InheritedEnv = InheritedEnv()
+  var vlist_first: int = 0
+  var vlist_end: int = 0
+
+  mark_needs_build() -> void:
+    dirty = true
+
+  mount(env: InheritedEnv) -> void:
+    last_env = env
+    k = widget.widget_kind()
+    if k == WK_STATEFUL:
+      if let st = widget.create_state():
+        state = st
+        st.attach_element(self)
+        st.init_state()
+    else if k == WK_RENDER_LEAF or k == WK_RENDER_SINGLE or k == WK_RENDER_MULTI or k == WK_VIRTUAL_LIST:
+      ro = widget.create_render_object()
+    dirty = true
+    rebuild(env, true)
+
+  unmount() -> void:
+    if let st = state:
+      st.dispose()
+      state = missing
+    if let c = child_el:
+      c.unmount()
+      child_el = missing
+    var i = 0
+    while i < child_els.length:
+      child_els[i].unmount()
+      i = i + 1
+    child_els = []
+    ro = missing
+
+  update(new_w: Widget, env: InheritedEnv) -> void:
+    widget = new_w
+    last_env = env
+    k = new_w.widget_kind()
+    if k == WK_RENDER_LEAF or k == WK_RENDER_SINGLE or k == WK_RENDER_MULTI or k == WK_VIRTUAL_LIST:
+      var old_id = 0
+      if let old_r = ro:
+        old_id = old_r.get_ro_id()
+      ro = new_w.create_render_object()
+      if old_id > 0:
+        if let nr = ro:
+          nr.set_ro_id(old_id)
+    if let st = state:
+      st.did_update_widget(new_w)
+    dirty = true
+    rebuild(env, true)
+
+  render_box() -> rend.RenderBox?:
+    if let r = ro:
+      return r
+    if let c = child_el:
+      return c.render_box()
+    return missing
+
+  reconcile_single(new_child: Widget?, env: InheritedEnv) -> void:
+    if let nw = new_child:
+      if let cur = child_el:
+        if can_update(cur.widget, nw):
+          cur.update(nw, env)
+        else:
+          cur.unmount()
+          el = Element(widget: nw)
+          child_el = el
+          el.mount(env)
+      else:
+        el = Element(widget: nw)
+        child_el = el
+        el.mount(env)
+    else:
+      if let cur = child_el:
+        cur.unmount()
+        child_el = missing
+
+  reconcile_multi(new_list: List<Widget>, env: InheritedEnv) -> void:
+    var next_els: List<Element> = []
+    old_n = child_els.length
+    new_n = new_list.length
+    var i = 0
+    while i < new_n:
+      nw = new_list[i]
+      if i < old_n and can_update(child_els[i].widget, nw):
+        child_els[i].update(nw, env)
+        next_els.add(child_els[i])
+      else:
+        if i < old_n:
+          child_els[i].unmount()
+        el = Element(widget: nw)
+        el.mount(env)
+        next_els.add(el)
+      i = i + 1
+    while i < old_n:
+      child_els[i].unmount()
+      i = i + 1
+    child_els = next_els
+
+  sync_render_children() -> void:
+    if let r = ro:
+      k = widget.widget_kind()
+      if k == WK_RENDER_SINGLE:
+        var ch_ro: rend.RenderBox? = missing
+        if let ce = child_el:
+          ch_ro = ce.render_box()
+        r.set_single_child(ch_ro)
+      else if k == WK_RENDER_MULTI:
+        var ros: List<rend.RenderBox> = []
+        var i = 0
+        while i < child_els.length:
+          if let cro = child_els[i].render_box():
+            ros.add(cro)
+          i = i + 1
+        r.set_multi_children(ros)
+      else if k == WK_VIRTUAL_LIST:
+        var ros: List<rend.RenderBox> = []
+        var i = 0
+        while i < child_els.length:
+          if let cro = child_els[i].render_box():
+            ros.add(cro)
+          i = i + 1
+        r.set_virtual_children(vlist_first, ros)
+
+  rebuild(env: InheritedEnv, force: bool) -> void:
+    last_env = env
+    if not dirty and not force:
+      return
+    dirty = false
+    k = widget.widget_kind()
+    ctx = BuildContext(env: env)
+    if k == WK_STATELESS:
+      built = widget.build(ctx)
+      reconcile_single(built, env)
+    else if k == WK_STATEFUL:
+      if let st = state:
+        built = st.build(ctx)
+        reconcile_single(built, env)
+    else if k == WK_INHERITED:
+      next_env = widget.apply_inherited(env)
+      last_env = next_env
+      reconcile_single(widget.single_child(), next_env)
+    else if k == WK_RENDER_LEAF:
+      if let r = ro:
+        widget.update_render_object(r)
+    else if k == WK_RENDER_SINGLE:
+      if let r = ro:
+        widget.update_render_object(r)
+      reconcile_single(widget.single_child(), env)
+      sync_render_children()
+    else if k == WK_RENDER_MULTI:
+      if let r = ro:
+        widget.update_render_object(r)
+      reconcile_multi(widget.multi_children(), env)
+      sync_render_children()
+    else if k == WK_VIRTUAL_LIST:
+      if let r = ro:
+        widget.update_render_object(r)
+      cnt = widget.list_item_count()
+      ih = widget.list_item_extent()
+      gp = widget.list_gap()
+      stride = ih + gp
+      var sy = 0.0
+      var vh = 520.0
+      if let sc = widget.list_controller():
+        sc.item_stride = stride
+        if sc.pending_jump_idx >= 0:
+          var j = sc.pending_jump_idx
+          if cnt > 0 and j >= cnt: j = cnt - 1
+          sc.offset = (j to double) * stride
+          sc.velocity = 0.0
+          sc.pending_jump_idx = -1
+        sy = sc.offset
+        if sc.viewport_h > 60.0: vh = sc.viewport_h
+      total_h = 8.0 + (cnt to double) * stride - gp
+      var max_s = total_h - vh
+      if max_s < 0.0: max_s = 0.0
+      if sy < 0.0: sy = 0.0
+      if sy > max_s: sy = max_s
+      var first = (((sy - 4.0) / stride) to int) - 1
+      if first < 0: first = 0
+      if first > cnt: first = cnt
+      vis_n = ((vh / stride) to int) + 4
+      var last_ex = first + vis_n
+      if last_ex > cnt: last_ex = cnt
+      if last_ex - first > 28: last_ex = first + 28
+      vlist_first = first
+      vlist_end = last_ex
+      var built_items: List<Widget> = []
+      var idx = first
+      while idx < last_ex:
+        if let item_w = widget.build_list_item(ctx, idx):
+          built_items.add(item_w)
+        idx = idx + 1
+      reconcile_multi(built_items, env)
+      sync_render_children()
+
+# =========================================================================
+# Built-in RenderObjectWidgets (Typed RenderBox Holders — Zero Casts!)
+# =========================================================================
+public class SizedBox extends SingleChildRenderWidget implements Widget:
+  var width: double = -1.0
+  var height: double = -1.0
+  var typed_ro: rend.RenderSizedBox? = missing
+
+  widget_type() -> String = "SizedBox"
+  create_render_object() -> rend.RenderBox?:
+    r = rend.RenderSizedBox(width: width, height: height)
+    typed_ro = r
+    return r
+  update_render_object(ro: rend.RenderBox) -> void:
+    if let r = typed_ro:
+      r.width = width
+      r.height = height
+
+public class Padding extends SingleChildRenderWidget implements Widget:
+  var padding: pt.EdgeInsets = pt.insets_zero()
+  var typed_ro: rend.RenderPadding? = missing
+
+  widget_type() -> String = "Padding"
+  create_render_object() -> rend.RenderBox?:
+    r = rend.RenderPadding(padding: padding)
+    typed_ro = r
+    return r
+  update_render_object(ro: rend.RenderBox) -> void:
+    if let r = typed_ro:
+      r.padding = padding
+
+public class Align extends SingleChildRenderWidget implements Widget:
+  var alignment: pt.Alignment = pt.align_center()
+  var typed_ro: rend.RenderAlign? = missing
+
+  widget_type() -> String = "Align"
+  create_render_object() -> rend.RenderBox?:
+    r = rend.RenderAlign(alignment: alignment)
+    typed_ro = r
+    return r
+  update_render_object(ro: rend.RenderBox) -> void:
+    if let r = typed_ro:
+      r.alignment = alignment
+
+public Center(child: Widget? = missing) -> Widget = Align(alignment: pt.align_center(), child: child)
+
+public class DecoratedBox extends SingleChildRenderWidget implements Widget:
+  var decoration: pt.BoxDecoration = pt.BoxDecoration()
+  var typed_ro: rend.RenderDecoratedBox? = missing
+
+  widget_type() -> String = "DecoratedBox"
+  create_render_object() -> rend.RenderBox?:
+    r = rend.RenderDecoratedBox(decoration: decoration)
+    typed_ro = r
+    return r
+  update_render_object(ro: rend.RenderBox) -> void:
+    if let r = typed_ro:
+      r.decoration = decoration
+
+public class ClipRRect extends SingleChildRenderWidget implements Widget:
+  var radius: double = 0.0
+  var typed_ro: rend.RenderClipRRect? = missing
+
+  widget_type() -> String = "ClipRRect"
+  create_render_object() -> rend.RenderBox?:
+    r = rend.RenderClipRRect(radius: radius)
+    typed_ro = r
+    return r
+  update_render_object(ro: rend.RenderBox) -> void:
+    if let r = typed_ro:
+      r.radius = radius
+
+public class Expanded extends SingleChildRenderWidget implements Widget:
+  var flex: double = 1.0
+  var tight: bool = true
+  var typed_ro: rend.RenderFlexChild? = missing
+
+  widget_type() -> String = "Expanded"
+  create_render_object() -> rend.RenderBox?:
+    r = rend.RenderFlexChild(flex: flex, tight: tight)
+    typed_ro = r
+    return r
+  update_render_object(ro: rend.RenderBox) -> void:
+    if let r = typed_ro:
+      r.flex = flex
+      r.tight = tight
+
+public Spacer(flex: double = 1.0) -> Widget = Expanded(flex: flex, child: SizedBox(width: 0.0, height: 0.0))
+
+public class Positioned extends SingleChildRenderWidget implements Widget:
+  var left: double = -rend.INF
+  var top: double = -rend.INF
+  var right: double = -rend.INF
+  var bottom: double = -rend.INF
+  var modal: bool = false
+  var typed_ro: rend.RenderPositioned? = missing
+
+  widget_type() -> String = "Positioned"
+  create_render_object() -> rend.RenderBox?:
+    r = rend.RenderPositioned(left: left, top: top, right: right, bottom: bottom, modal: modal)
+    typed_ro = r
+    return r
+  update_render_object(ro: rend.RenderBox) -> void:
+    if let r = typed_ro:
+      r.left = left
+      r.top = top
+      r.right = right
+      r.bottom = bottom
+      r.modal = modal
+
+public class GestureDetector extends SingleChildRenderWidget implements Widget:
+  var on_tap: (() -> void)? = missing
+  var on_long_press: (() -> void)? = missing
+  var modal_backdrop: bool = false
+  var typed_ro: rend.RenderPointerListener? = missing
+
+  widget_type() -> String = "GestureDetector"
+  create_render_object() -> rend.RenderBox?:
+    r = rend.RenderPointerListener(on_tap: on_tap, on_long_press: on_long_press, modal_backdrop: modal_backdrop)
+    typed_ro = r
+    return r
+  update_render_object(ro: rend.RenderBox) -> void:
+    if let r = typed_ro:
+      r.on_tap = on_tap
+      r.on_long_press = on_long_press
+      r.modal_backdrop = modal_backdrop
+
+public class SingleChildScrollView extends SingleChildRenderWidget implements Widget:
+  var controller: rend.ScrollController = rend.ScrollController()
+  var typed_ro: rend.RenderScrollBox? = missing
+
+  widget_type() -> String = "SingleChildScrollView"
+  create_render_object() -> rend.RenderBox?:
+    r = rend.RenderScrollBox(controller: controller)
+    typed_ro = r
+    return r
+  update_render_object(ro: rend.RenderBox) -> void:
+    if let r = typed_ro:
+      r.controller = controller
+
+public class FloatingWindow extends SingleChildRenderWidget implements Widget:
+  var top_anchored: bool = false
+  var max_w: double = 540.0
+  var radius: double = 28.0
+  var bg_color: u32 = 0 to u32
+  var border_color: u32 = 0 to u32
+  var border_w: double = 0.0
+  var show_handle: bool = true
+  var on_dismiss: (() -> void)? = missing
+  var typed_ro: rend.RenderFloatingWindow? = missing
+
+  widget_type() -> String = "FloatingWindow"
+  create_render_object() -> rend.RenderBox?:
+    r = rend.RenderFloatingWindow(
+      top_anchored: top_anchored, max_w: max_w, radius: radius,
+      bg_color: bg_color, border_color: border_color, border_w: border_w,
+      show_handle: show_handle, on_dismiss: on_dismiss
+    )
+    typed_ro = r
+    return r
+  update_render_object(ro: rend.RenderBox) -> void:
+    if let r = typed_ro:
+      r.top_anchored = top_anchored
+      r.max_w = max_w
+      r.radius = radius
+      r.bg_color = bg_color
+      r.border_color = border_color
+      r.border_w = border_w
+      r.show_handle = show_handle
+      r.on_dismiss = on_dismiss
+
+# Multi-Child RenderObjectWidgets: Flex (Row / Column), Wrap, Stack
+public class Flex extends MultiChildRenderWidget implements Widget:
+  var axis: int = pt.AXIS_VERTICAL
+  var main_align: int = pt.MAIN_START
+  var cross_align: int = pt.CROSS_STRETCH
+  var main_size: int = pt.MAIN_SIZE_MAX
+  var spacing: double = 0.0
+  var typed_ro: rend.RenderFlex? = missing
+
+  widget_type() -> String = if axis == pt.AXIS_HORIZONTAL: "Row" else: "Column"
+  create_render_object() -> rend.RenderBox?:
+    r = rend.RenderFlex(axis: axis, main_align: main_align, cross_align: cross_align, main_size: main_size, spacing: spacing)
+    typed_ro = r
+    return r
+  update_render_object(ro: rend.RenderBox) -> void:
+    if let r = typed_ro:
+      r.axis = axis
+      r.main_align = main_align
+      r.cross_align = cross_align
+      r.main_size = main_size
+      r.spacing = spacing
+
+public Column(
+  children: List<Widget>,
+  main_align: int = pt.MAIN_START,
+  cross_align: int = pt.CROSS_STRETCH,
+  main_size: int = pt.MAIN_SIZE_MIN,
+  spacing: double = 0.0,
+  key: String = ""
+) -> Widget:
+  return Flex(key: key, children: children, axis: pt.AXIS_VERTICAL, main_align: main_align, cross_align: cross_align, main_size: main_size, spacing: spacing)
+
+public Row(
+  children: List<Widget>,
+  main_align: int = pt.MAIN_START,
+  cross_align: int = pt.CROSS_CENTER,
+  main_size: int = pt.MAIN_SIZE_MAX,
+  spacing: double = 0.0,
+  key: String = ""
+) -> Widget:
+  return Flex(key: key, children: children, axis: pt.AXIS_HORIZONTAL, main_align: main_align, cross_align: cross_align, main_size: main_size, spacing: spacing)
+
+public class Wrap extends MultiChildRenderWidget implements Widget:
+  var spacing: double = 8.0
+  var run_spacing: double = 8.0
+  var typed_ro: rend.RenderWrap? = missing
+
+  widget_type() -> String = "Wrap"
+  create_render_object() -> rend.RenderBox?:
+    r = rend.RenderWrap(spacing: spacing, run_spacing: run_spacing)
+    typed_ro = r
+    return r
+  update_render_object(ro: rend.RenderBox) -> void:
+    if let r = typed_ro:
+      r.spacing = spacing
+      r.run_spacing = run_spacing
+
+public class Stack extends MultiChildRenderWidget implements Widget:
+  var typed_ro: rend.RenderStack? = missing
+
+  widget_type() -> String = "Stack"
+  create_render_object() -> rend.RenderBox?:
+    r = rend.RenderStack()
+    typed_ro = r
+    return r
+  update_render_object(ro: rend.RenderBox) -> void:
+    return
+
+# Virtualized 100,000-Item ListView.builder Widget!
+public class ListViewBuilder extends StatelessWidget implements Widget:
+  var item_count: int = 0
+  var item_extent: double = 70.0
+  var gap: double = 8.0
+  var controller: rend.ScrollController = rend.ScrollController()
+  var item_builder: ((BuildContext, int) -> Widget)? = missing
+  var typed_ro: rend.RenderVirtualList? = missing
+
+  widget_kind() -> int = WK_VIRTUAL_LIST
+  widget_type() -> String = "ListViewBuilder"
+  list_item_count() -> int = item_count
+  list_item_extent() -> double = item_extent
+  list_gap() -> double = gap
+  list_controller() -> rend.ScrollController? = controller
+  build_list_item(ctx: BuildContext, index: int) -> Widget?:
+    if let b = item_builder:
+      return b(ctx, index)
+    return missing
+  create_render_object() -> rend.RenderBox?:
+    r = rend.RenderVirtualList(controller: controller, item_count: item_count, item_extent: item_extent, gap: gap)
+    typed_ro = r
+    return r
+  update_render_object(ro: rend.RenderBox) -> void:
+    if let r = typed_ro:
+      r.controller = controller
+      r.item_count = item_count
+      r.item_extent = item_extent
+      r.gap = gap
+
+# Leaf RenderObjectWidgets: Text, Icon, Image, EditableText, Slider, Progress
+public class Text extends LeafRenderWidget implements Widget:
+  var data: String
+  var style: pt.TextSpec = pt.TextSpec()
+  var text_align: int = pt.ALIGN_START
+  var max_lines: int = 0
+  var typed_ro: rend.RenderParagraph? = missing
+
+  widget_type() -> String = "Text"
+  create_render_object() -> rend.RenderBox?:
+    r = rend.RenderParagraph(text: data, style: style, text_align: text_align, max_lines: max_lines)
+    typed_ro = r
+    return r
+  update_render_object(ro: rend.RenderBox) -> void:
+    if let r = typed_ro:
+      r.text = data
+      r.style = style
+      r.text_align = text_align
+      r.max_lines = max_lines
+
+public class Icon extends LeafRenderWidget implements Widget:
+  var icon_cp: int
+  var size: double = 22.0
+  var color: u32 = 0 to u32
+  var weight: int = pt.WEIGHT_MEDIUM
+  var typed_ro: rend.RenderIcon? = missing
+
+  widget_type() -> String = "Icon"
+  create_render_object() -> rend.RenderBox?:
+    r = rend.RenderIcon(icon_cp: icon_cp, icon_size: size, color: color, weight: weight)
+    typed_ro = r
+    return r
+  update_render_object(ro: rend.RenderBox) -> void:
+    if let r = typed_ro:
+      r.icon_cp = icon_cp
+      r.icon_size = size
+      r.color = color
+      r.weight = weight
+
+public class Image extends LeafRenderWidget implements Widget:
+  var slot: int = 0
+  var width: double = 0.0
+  var height: double = 110.0
+  var radius: double = 14.0
+  var typed_ro: rend.RenderImage? = missing
+
+  widget_type() -> String = "Image"
+  create_render_object() -> rend.RenderBox?:
+    r = rend.RenderImage(slot: slot, width: width, height: height, radius: radius)
+    typed_ro = r
+    return r
+  update_render_object(ro: rend.RenderBox) -> void:
+    if let r = typed_ro:
+      r.slot = slot
+      r.width = width
+      r.height = height
+      r.radius = radius
+
+public class EditableText extends LeafRenderWidget implements Widget:
+  var controller: rend.TextEditingController
+  var placeholder: String = ""
+  var multiline: bool = true
+  var font_size: double = 15.0
+  var line_height: double = 1.48
+  var min_height: double = 132.0
+  var text_color: u32 = 0 to u32
+  var hint_color: u32 = 0 to u32
+  var cursor_color: u32 = 0 to u32
+  var on_submitted: (() -> void)? = missing
+  var on_menu_toast: ((String) -> void)? = missing
+  var typed_ro: rend.RenderEditableText? = missing
+
+  widget_type() -> String = "EditableText"
+  create_render_object() -> rend.RenderBox?:
+    r = rend.RenderEditableText(
+      controller: controller, placeholder: placeholder, multiline: multiline,
+      font_size: font_size, line_height: line_height, min_height: min_height,
+      text_color: text_color, hint_color: hint_color, cursor_color: cursor_color,
+      on_submitted: on_submitted, on_menu_toast: on_menu_toast
+    )
+    typed_ro = r
+    return r
+  update_render_object(ro: rend.RenderBox) -> void:
+    if let r = typed_ro:
+      r.controller = controller
+      r.placeholder = placeholder
+      r.multiline = multiline
+      r.font_size = font_size
+      r.line_height = line_height
+      r.min_height = min_height
+      r.text_color = text_color
+      r.hint_color = hint_color
+      r.cursor_color = cursor_color
+      r.on_submitted = on_submitted
+      r.on_menu_toast = on_menu_toast
+
+public class SliderWidget extends LeafRenderWidget implements Widget:
+  var cur_val: double = 0.0
+  var min_v: double = 0.0
+  var max_v: double = 100.0
+  var active_color: u32 = 0 to u32
+  var on_changed: ((double) -> void)? = missing
+  var typed_ro: rend.RenderSlider? = missing
+
+  widget_type() -> String = "SliderWidget"
+  create_render_object() -> rend.RenderBox?:
+    r = rend.RenderSlider(cur_val: cur_val, min_v: min_v, max_v: max_v, active_color: active_color, on_changed: on_changed)
+    typed_ro = r
+    return r
+  update_render_object(ro: rend.RenderBox) -> void:
+    if let r = typed_ro:
+      r.cur_val = cur_val
+      r.min_v = min_v
+      r.max_v = max_v
+      r.active_color = active_color
+      r.on_changed = on_changed
+
+public class ProgressWidget extends LeafRenderWidget implements Widget:
+  var circular: bool = false
+  var ratio: double = 0.5
+  var dim: double = 58.0
+  var stroke: double = 5.0
+  var color: u32 = 0 to u32
+  var track_color: u32 = 0 to u32
+  var label: String = ""
+  var typed_ro: rend.RenderProgress? = missing
+
+  widget_type() -> String = "ProgressWidget"
+  create_render_object() -> rend.RenderBox?:
+    r = rend.RenderProgress(circular: circular, ratio: ratio, dim: dim, stroke: stroke, color: color, track_color: track_color, label: label)
+    typed_ro = r
+    return r
+  update_render_object(ro: rend.RenderBox) -> void:
+    if let r = typed_ro:
+      r.circular = circular
+      r.ratio = ratio
+      r.dim = dim
+      r.stroke = stroke
+      r.color = color
+      r.track_color = track_color
+      r.label = label
+
+# =========================================================================
+# Composed Structural Widgets (Built Purely From RenderObjectWidgets!)
+# =========================================================================
+public Container(
+  child: Widget? = missing,
+  padding: pt.EdgeInsets = pt.insets_zero(),
+  width: double = -1.0,
+  height: double = -1.0,
+  color: u32 = 0 to u32,
+  decoration: pt.BoxDecoration = pt.BoxDecoration(),
+  has_decoration: bool = false,
+  alignment: pt.Alignment = pt.align_center(),
+  has_alignment: bool = false,
+  key: String = ""
+) -> Widget:
+  var cur: Widget? = child
+  if has_alignment:
+    cur = Align(alignment: alignment, child: cur)
+  if padding.left > 0.0 or padding.top > 0.0 or padding.right > 0.0 or padding.bottom > 0.0:
+    cur = Padding(padding: padding, child: cur)
+  if has_decoration:
+    cur = DecoratedBox(decoration: decoration, child: cur)
+  else if color != (0 to u32):
+    cur = DecoratedBox(decoration: pt.BoxDecoration(color: color), child: cur)
+  if width >= 0.0 or height >= 0.0:
+    return SizedBox(key: key, width: width, height: height, child: cur)
+  if let res = cur:
+    return res
+  return SizedBox(key: key, width: 0.0, height: 0.0)
+
+public class SafeArea extends StatelessWidget implements Widget:
+  var child: Widget? = missing
+  var extra: pt.EdgeInsets = pt.insets_zero()
+
+  widget_type() -> String = "SafeArea"
+  build(ctx: BuildContext) -> Widget?:
+    ins = pt.EdgeInsets(
+      left: extra.left,
+      top: extra.top + ctx.media().safe_top,
+      right: extra.right,
+      bottom: extra.bottom + ctx.media().safe_bottom
+    )
+    return Padding(padding: ins, child: child)
+
+public scroll_controller() -> rend.ScrollController = rend.ScrollController()
+
+public text_editing_controller(initial_text: String = "") -> rend.TextEditingController:
+  c = rend.TextEditingController()
+  if initial_text.byteLength > 0:
+    c.set_text(initial_text)
+  return c
+
+public class ListenableBuilderState extends StateBase implements State:
+  var builder: ((BuildContext) -> Widget)? = missing
+  build(ctx: BuildContext) -> Widget?:
+    if let b = builder:
+      return b(ctx)
+    return missing
+
+public class ListenableBuilder extends StatefulWidget implements Widget:
+  var listenable: fnd.Listenable? = missing
+  var builder: ((BuildContext) -> Widget)? = missing
+
+  widget_type() -> String = "ListenableBuilder"
+  create_state() -> State?:
+    return ListenableBuilderState(builder: builder)
+
+public class ThemeScope extends InheritedWidget implements Widget:
+  var rtl: bool = true
+  var dark: bool = false
+  var light_scheme: ColorScheme = color_scheme_light()
+  var dark_scheme: ColorScheme = color_scheme_dark()
+
+  widget_type() -> String = "ThemeScope"
+  apply_inherited(env: InheritedEnv) -> InheritedEnv:
+    var next = env
+    next.rtl = rtl
+    next.dark = dark
+    t = binding_theme_t(dark)
+    next.colors = color_scheme_lerp(light_scheme, dark_scheme, t)
+    return next
+
+public class WindowRouter extends StatelessWidget implements Widget:
+  var main_window: Widget
+  var overlay_window: Widget? = missing
+  var mini_window: Widget? = missing
+
+  widget_type() -> String = "WindowRouter"
+  build(ctx: BuildContext) -> Widget?:
+    if ctx.is_mini():
+      if let m = mini_window:
+        return m
+    if ctx.is_overlay():
+      if let o = overlay_window:
+        return o
+    return main_window
+
+# =========================================================================
+# WidgetsBinding — Persistent 3-Surface 3-Tree Runtime Pipeline!
+# =========================================================================
+public class WidgetsBinding:
+  var root_widget: Widget
+  var surf_roots: List<Element?> = [missing, missing, missing]
+  var surf_dirty: List<bool> = [true, true, true]
+  var theme_spring: core.Spring = core.Spring(pos: 0.0, vel: 0.0, target: 0.0, stiffness: 145.0, damping: 21.0)
+  var theme_inited: bool = false
+  var spin_phase: double = 0.0
+  var press_hold_t: double = 0.0
+  var long_press_fired: bool = false
+  var last_node_count: int = 0
+  var sb_msg: String = ""
+  var sb_act: String = ""
+  var sb_cb: (() -> void)? = missing
+  var sb_ttl: double = 0.0
+
+static var g_binding: WidgetsBinding? = missing
+
+public binding_theme_t(target_dark: bool) -> double:
+  if let b = g_binding:
+    tgt = if target_dark: 1.0 else: 0.0
+    if not b.theme_inited:
+      b.theme_spring = core.Spring(pos: tgt, vel: 0.0, target: tgt, stiffness: 145.0, damping: 21.0)
+      b.theme_inited = true
+      return tgt
+    b.theme_spring.target = tgt
+    return core.clamp_f64(b.theme_spring.pos, 0.0, 1.0)
+  return if target_dark: 1.0 else: 0.0
+
+public binding_mark_all_dirty() -> void:
+  if let b = g_binding:
+    b.surf_dirty[0] = true
+    b.surf_dirty[1] = true
+    b.surf_dirty[2] = true
+
+public binding_last_node_count() -> int:
+  if let b = g_binding:
+    return b.last_node_count
+  return 0
+
+public binding_show_snackbar(msg: String, act: String, cb: (() -> void)?, dur: double) -> void:
+  if let b = g_binding:
+    b.sb_msg = msg
+    b.sb_act = act
+    b.sb_cb = cb
+    b.sb_ttl = if dur > 0.5: dur else: 3.5
+    binding_mark_all_dirty()
+
+public binding_dismiss_snackbar() -> void:
+  if let b = g_binding:
+    b.sb_ttl = 0.0
+    b.sb_msg = ""
+    b.sb_cb = missing
+    binding_mark_all_dirty()
+
+public binding_snackbar_msg() -> String:
+  if let b = g_binding:
+    return if b.sb_ttl > 0.0: b.sb_msg else: ""
+  return ""
+
+public binding_snackbar_action() -> String:
+  if let b = g_binding:
+    return if b.sb_ttl > 0.0: b.sb_act else: ""
+  return ""
+
+public binding_trigger_snackbar_action() -> void:
+  if let b = g_binding:
+    if let cb = b.sb_cb:
+      cb()
+    binding_dismiss_snackbar()
+
+binding_build_noop(w: i32, h: i32) -> i32 = -99 to i32
+
+resolve_surface_env(root: Element) -> InheritedEnv:
+  var cur: Element? = root
+  var env = root.last_env
+  var depth = 0
+  while depth < 6:
+    if let e = cur:
+      env = e.last_env
+      if e.widget.widget_kind() == WK_INHERITED:
+        return env
+      cur = e.child_el
+    else:
+      break
+    depth = depth + 1
+  return env
+
+binding_frame_runner(fb_w: i32, fb_h: i32, inp: core.InputState, dt: double, is_ov: bool) -> void:
+  if let b = g_binding:
+    surf = core.active_surface_id() % 3
+    log_w = core.viewport_w()
+    log_h = core.viewport_h()
+    rend.rendering_tick(dt)
+    if dt > 0.0:
+      b.spin_phase = b.spin_phase + dt * 4.5
+      if b.spin_phase > 6.2831853: b.spin_phase = b.spin_phase - 6.2831853
+      if b.theme_inited:
+        prev_pos = b.theme_spring.pos
+        b.theme_spring = core.spring_step(b.theme_spring, dt)
+        if fnd.abs_f64(b.theme_spring.pos - prev_pos) > 0.0005:
+          b.surf_dirty[0] = true
+          b.surf_dirty[1] = true
+          b.surf_dirty[2] = true
+      if b.sb_ttl > 0.0:
+        b.sb_ttl = b.sb_ttl - dt
+        if b.sb_ttl <= 0.0:
+          b.sb_ttl = 0.0
+          b.sb_msg = ""
+          b.surf_dirty[0] = true
+      if inp.down and not inp.dragged:
+        b.press_hold_t = b.press_hold_t + dt
+        if b.press_hold_t >= 0.45 and not b.long_press_fired:
+          b.long_press_fired = true
+      else:
+        b.press_hold_t = 0.0
+        b.long_press_fired = false
+
+    mq = MediaQueryData(
+      width: log_w, height: log_h, dpr: core.viewport_dpr(),
+      safe_top: core.safe_top(), safe_bottom: core.safe_bottom(),
+      compact: core.is_compact()
+    )
+    init_cols = if b.theme_inited: color_scheme_lerp(color_scheme_light(), color_scheme_dark(), b.theme_spring.pos) else: color_scheme_light()
+    env = InheritedEnv(rtl: true, dark: init_cols.dark, colors: init_cols, media: mq, surface_id: surf)
+
+    # 1. Mount or rebuild Element tree for active surface
+    var root_el: Element? = b.surf_roots[surf]
+    if let el = root_el:
+      if b.surf_dirty[surf] or el.dirty:
+        b.surf_dirty[surf] = false
+        el.rebuild(env, true)
+    else:
+      el = Element(widget: b.root_widget)
+      b.surf_roots[surf] = el
+      b.surf_dirty[surf] = false
+      el.mount(env)
+      root_el = el
+
+    # Extract resolved Theme/Directionality from root subtree
+    if let el = root_el:
+      var eff_env = resolve_surface_env(el)
+      var live_cols = eff_env.colors
+
+      # 2. Single-Pass Constraints-Down / Sizes-Up Layout
+      if let root_ro = el.render_box():
+        root_ro.layout(rend.constraints_tight(log_w, log_h), eff_env.rtl)
+
+        # 3. Hit-Testing & Gesture Dispatch (Floating Context Menu -> RenderBox Tree)
+        ev = gest.from_core_input(inp, dt, b.long_press_fired)
+        if b.long_press_fired:
+          b.long_press_fired = false
+        if rend.context_menu_is_open() and surf == 0:
+          rend.hit_test_floating_context_menu(ev, log_w, log_h, eff_env.rtl)
+        else:
+          root_ro.hit_test(ev, pt.offset_zero(), eff_env.rtl)
+
+        # Zero-lag same-frame rebuild if a tap / scroll / text edit marked the tree dirty!
+        if b.surf_dirty[surf] or el.dirty:
+          b.surf_dirty[surf] = false
+          el.rebuild(env, true)
+          eff_env = resolve_surface_env(el)
+          live_cols = eff_env.colors
+          if let next_ro = el.render_box():
+            next_ro.layout(rend.constraints_tight(log_w, log_h), eff_env.rtl)
+
+        # 4. Crisp GPU SDF Paint Pass
+        if is_ov or surf == SURFACE_OVERLAY or surf == SURFACE_MINI:
+          if is_ov:
+            paint.begin_overlay_frame(fb_w to int, fb_h to int)
+          else:
+            paint.begin_frame(fb_w to int, fb_h to int, core.rgba(0, 0, 0, 0))
+        else:
+          paint.begin_frame(fb_w to int, fb_h to int, live_cols.bg)
+
+        pctx = rend.PaintingContext(
+          rtl: eff_env.rtl, dark: live_cols.dark,
+          viewport_w: log_w, viewport_h: log_h,
+          default_text: live_cols.on_surface, muted_text: live_cols.on_surface_variant,
+          primary: live_cols.primary, on_primary: live_cols.on_primary,
+          surface: live_cols.surface, secondary: live_cols.secondary_container,
+          border: live_cols.outline, error: live_cols.error,
+          dt: dt, spin_phase: b.spin_phase
+        )
+        if let final_ro = el.render_box():
+          if surf == 0:
+            b.last_node_count = final_ro.count_nodes()
+          final_ro.paint_box(pctx, pt.offset_zero())
+        if surf == 0 and rend.context_menu_is_open():
+          rend.paint_floating_context_menu(pctx)
+        paint.flush()
+
+public set_overlay_activity(cls_name: String) -> void:
+  core.set_overlay_class_name(cls_name)
+
+public set_mini_activity(cls_name: String) -> void:
+  core.set_mini_class_name(cls_name)
+
+public env_int(name: String, default_val: int) -> int = plat.platform_get_env_int(name, default_val)
+
+public format_mmss(sec: int) -> String:
+  s_clamped = if sec < 0: 0 else: sec
+  m = s_clamped / 60
+  s = s_clamped % 60
+  ms = if m < 10: "0{m}" else: "{m}"
+  ss = if s < 10: "0{s}" else: "{s}"
+  return "{ms}:{ss}"
+
+public run_app(
+  root: Widget,
+  title: String = "Buraq App",
+  on_tick: CFn<(f32) -> void> = null,
+  width: int = 1080,
+  height: int = 720
+) -> void:
+  g_binding = WidgetsBinding(root_widget: root)
+  fnd.set_dirty_hook(() -> void => binding_mark_all_dirty())
+  if on_tick != null:
+    core.service_register(on_tick)
+  unsafe:
+    core.pipeline_set_runner(fn_ptr(binding_frame_runner))
+    plat.platform_run(title, width, height, fn_ptr(binding_build_noop), null)

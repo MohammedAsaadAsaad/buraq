@@ -1,0 +1,9 @@
+[package]
+name = "buraq_painting"
+version = "1.0.0"
+edition = "2026"
+description = "Buraq Painting — Geometry, EdgeInsets, BoxDecoration, TextStyle & OpenType TextPainter"
+
+[dependencies]
+buraq_core = { path = "../buraq_core" }
+buraq_paint = { path = "../buraq_paint" }

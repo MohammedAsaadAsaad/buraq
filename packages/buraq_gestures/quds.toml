@@ -1,0 +1,9 @@
+[package]
+name = "buraq_gestures"
+version = "1.0.0"
+edition = "2026"
+description = "Buraq Gestures — PointerEvent, HitTestResult & Gesture Details"
+
+[dependencies]
+buraq_core = { path = "../buraq_core" }
+buraq_painting = { path = "../buraq_painting" }
