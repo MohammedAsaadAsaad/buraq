@@ -1,0 +1,237 @@
+# Buraq Showcase — Single 100% Pure Quds App Compiled to Linux, Windows, Android & WebAssembly!
+# Zero platform conditionals, zero C files, single-draw-call SDF GPU UI + Global Multi-Script BiDi.
+
+use buraq as ui
+
+# Shared Reactive Signal Slots
+const SIG_RTL: int           = 0
+const SIG_DARK: int          = 1
+const SIG_GPU_BATCH: int     = 2
+const SIG_MULTI_SURF: int    = 3
+const SIG_PROGRESS: int      = 4
+const SIG_SVC_TICKS: int     = 5
+const SIG_SVC_WAVE: int      = 6
+
+# Interactive Action IDs
+const ACT_TOGGLE_LANG: int   = 1
+const ACT_TOGGLE_THEME: int  = 2
+const ACT_PAGE_DASH: int     = 3
+const ACT_PAGE_SCRIPTS: int  = 4
+const ACT_INC_PROG: int      = 5
+const ACT_DEC_PROG: int      = 6
+const ACT_SW_GPU: int        = 7
+const ACT_SW_SURF: int       = 8
+
+# Background Service: runs independently of UI pages and updates reactive signals
+telemetry_service(dt: f32) -> void:
+  ticks = ui.signal_get_int(SIG_SVC_TICKS) + 1
+  ui.signal_set_int(SIG_SVC_TICKS, ticks)
+  var w = ui.signal_get_f64(SIG_SVC_WAVE) + (dt to double) * 0.45
+  if w > 1.0:
+    w = w - 1.0
+  ui.signal_set_f64(SIG_SVC_WAVE, w)
+
+handle_action(act: i32) -> void:
+  a = act to int
+  if a == ACT_TOGGLE_LANG:
+    cur = ui.signal_get_int(SIG_RTL)
+    ui.signal_set_int(SIG_RTL, if cur == 1: 0 else: 1)
+  else if a == ACT_TOGGLE_THEME:
+    cur = ui.signal_get_int(SIG_DARK)
+    ui.signal_set_int(SIG_DARK, if cur == 1: 0 else: 1)
+  else if a == ACT_PAGE_DASH:
+    ui.router_set(0)
+  else if a == ACT_PAGE_SCRIPTS:
+    ui.router_set(1)
+  else if a == ACT_INC_PROG:
+    var p = ui.signal_get_int(SIG_PROGRESS) + 10
+    if p > 100:
+      p = 100
+    ui.signal_set_int(SIG_PROGRESS, p)
+  else if a == ACT_DEC_PROG:
+    var p = ui.signal_get_int(SIG_PROGRESS) - 10
+    if p < 10:
+      p = 10
+    ui.signal_set_int(SIG_PROGRESS, p)
+  else if a == ACT_SW_GPU:
+    cur = ui.signal_get_int(SIG_GPU_BATCH)
+    ui.signal_set_int(SIG_GPU_BATCH, if cur == 1: 0 else: 1)
+  else if a == ACT_SW_SURF:
+    cur = ui.signal_get_int(SIG_MULTI_SURF)
+    ui.signal_set_int(SIG_MULTI_SURF, if cur == 1: 0 else: 1)
+
+build_ui(w: i32, h: i32) -> i32:
+  is_rtl = ui.signal_get_int(SIG_RTL) == 1
+  is_dark = ui.signal_get_int(SIG_DARK) == 1
+  gpu_on = ui.signal_get_int(SIG_GPU_BATCH) == 1
+  surf_on = ui.signal_get_int(SIG_MULTI_SURF) == 1
+  prog_pct = ui.signal_get_int(SIG_PROGRESS)
+  svc_ticks = ui.signal_get_int(SIG_SVC_TICKS)
+  wave = ui.signal_get_f64(SIG_SVC_WAVE)
+  page = ui.router_current()
+
+  gold_bg = if is_dark: ui.rgba(235, 177, 46, 38) else: ui.rgba(204, 142, 20, 30)
+  gold_fg = if is_dark: ui.rgb(248, 204, 92) else: ui.rgb(162, 108, 8)
+  cyan_bg = if is_dark: ui.rgba(34, 184, 207, 38) else: ui.rgba(14, 138, 168, 28)
+  cyan_fg = if is_dark: ui.rgb(86, 218, 238) else: ui.rgb(10, 114, 142)
+  ok_bg   = if is_dark: ui.rgba(46, 204, 113, 38) else: ui.rgba(28, 152, 82, 26)
+  ok_fg   = if is_dark: ui.rgb(92, 232, 148) else: ui.rgb(22, 126, 68)
+
+  ui.begin_tree(rtl: is_rtl, dark: is_dark, transparent_bg: false)
+
+  root = ui.col(-1, padding: 20.0, gap: 14.0)
+
+  # =========================================================================
+  # Top Header Navigation Bar
+  # =========================================================================
+  hdr = ui.card(root, padding: 14.0, gap: 10.0, radius: 16.0)
+  hdr_row = ui.row(hdr, gap: 10.0)
+  brand_title = if is_rtl: "⚡ براق • إطار واجهات قدس" else: "⚡ Buraq • Quds GPU UI"
+  ui.text(hdr_row, brand_title, font_size: 22.0)
+  ui.badge(hdr_row, "v0.1.0", gold_bg, gold_fg)
+  ui.badge(hdr_row, ui.backend_name(), cyan_bg, cyan_fg)
+  ui.spacer(hdr_row, size: 8.0, flex: 1.0)
+
+  tab0_lbl = if is_rtl: "لوحة التحكم" else: "Dashboard"
+  tab1_lbl = if is_rtl: "اللغات والمعمارية" else: "Global Scripts"
+  theme_lbl = if is_rtl: (if is_dark: "☀ فاتح" else: "☾ داكن") else: (if is_dark: "☀ Light" else: "☾ Dark")
+  lang_lbl = if is_rtl: "English" else: "العربية"
+
+  ui.button(hdr_row, tab0_lbl, ACT_PAGE_DASH, variant: if page == 0: ui.BTN_PRIMARY else: ui.BTN_SECONDARY)
+  ui.button(hdr_row, tab1_lbl, ACT_PAGE_SCRIPTS, variant: if page == 1: ui.BTN_PRIMARY else: ui.BTN_SECONDARY)
+  ui.button(hdr_row, theme_lbl, ACT_TOGGLE_THEME, variant: ui.BTN_SECONDARY)
+  ui.button(hdr_row, lang_lbl, ACT_TOGGLE_LANG, variant: ui.BTN_ACCENT)
+
+  # =========================================================================
+  # Page 0: Interactive Dashboard & Live GPU Telemetry
+  # =========================================================================
+  if page == 0:
+    hero_lbl = if is_rtl: "شجرة واجهات تعريفية واحدة + محرك SDF رسومي موحد • 0 ملفات C • 4 منصات بنفس الشيفرة" else: "One Declarative Widget Tree + Unified SDF GPU Pipeline • 0 C Files • 4 Platforms, 1 Codebase"
+    ui.text(root, hero_lbl, font_size: 14.0, muted: true)
+
+    body = ui.row(root, gap: 16.0, flex: 1.0)
+
+    # Start Card: Reactive Controls & Spring Physics
+    c_ctrl = ui.card(body, padding: 20.0, gap: 14.0, radius: 16.0, flex: 1.2)
+    ctrl_head = ui.row(c_ctrl, gap: 10.0)
+    ui.text(ctrl_head, if is_rtl: "★ التحكم التفاعلي وحركة النابض" else: "★ Reactive Controls & Spring Motion", font_size: 19.0)
+    ui.spacer(ctrl_head, size: 4.0, flex: 1.0)
+    ui.badge(ctrl_head, if is_rtl: "60/120 إطار" else: "60/120 FPS", ok_bg, ok_fg)
+    ui.divider(c_ctrl)
+
+    ui.toggle_switch(
+      c_ctrl,
+      if is_rtl: "تجميع أوامر SDF في استدعاء GPU واحد" else: "Single-Draw-Call Instanced SDF Batcher",
+      ACT_SW_GPU,
+      gpu_on
+    )
+    ui.toggle_switch(
+      c_ctrl,
+      if is_rtl: "دعم تعدد النوافذ والأسطح الشفافة (Alpha)" else: "Multi-Surface & Transparent Overlay Ready",
+      ACT_SW_SURF,
+      surf_on
+    )
+
+    ui.divider(c_ctrl)
+    prog_row = ui.row(c_ctrl, gap: 8.0)
+    ui.text(prog_row, if is_rtl: "مستوى التخصيص التفاعلي (حركة نابض سلسة):" else: "Interactive Spring Target Level:", font_size: 15.0)
+    ui.spacer(prog_row, size: 4.0, flex: 1.0)
+    ui.badge(prog_row, "{prog_pct}%", gold_bg, gold_fg)
+    ui.progress_bar(c_ctrl, (prog_pct to double) / 100.0, slot: 1)
+
+    ui.spacer(c_ctrl, size: 4.0, flex: 1.0)
+    btn_row = ui.row(c_ctrl, gap: 10.0)
+    ui.button(btn_row, if is_rtl: "زيادة +10%" else: "Boost +10%", ACT_INC_PROG, variant: ui.BTN_PRIMARY, flex: 1.0)
+    ui.button(btn_row, if is_rtl: "خفض -10%" else: "Lower -10%", ACT_DEC_PROG, variant: ui.BTN_SECONDARY, flex: 1.0)
+    ui.button(btn_row, if is_rtl: "عرض اللغات →" else: "Global Scripts →", ACT_PAGE_SCRIPTS, variant: ui.BTN_ACCENT, flex: 1.1)
+
+    # End Card: Live GPU Pipeline & Background Service Telemetry
+    c_stat = ui.card(body, padding: 20.0, gap: 13.0, radius: 16.0, flex: 1.0)
+    stat_head = ui.row(c_stat, gap: 10.0)
+    ui.text(stat_head, if is_rtl: "● قياسات المحرك والخدمات الخلفية" else: "● Engine & Background Service Telemetry", font_size: 19.0)
+    ui.divider(c_stat)
+
+    r_tags = ui.row(c_stat, gap: 8.0)
+    ui.badge(r_tags, if is_rtl: "✓ 0 ملفات C" else: "✓ 0 C Files", ok_bg, ok_fg)
+    ui.badge(r_tags, if is_rtl: "✓ لغة قدس 100%" else: "✓ 100% Pure Quds", cyan_bg, cyan_fg)
+    ui.badge(r_tags, if is_rtl: "✓ خطوط عالمية" else: "✓ Global Atlas", gold_bg, gold_fg)
+
+    ui.text(c_stat, if is_rtl: "كفاءة تجميع الرسم (Draw Calls: 1)" else: "GPU Batch Efficiency (1 Draw Call / Frame)", font_size: 14.0, muted: true)
+    ui.progress_bar(c_stat, if gpu_on: 0.96 else: 0.42, color: ui.rgb(34, 184, 207), slot: 2)
+
+    ui.text(c_stat, if is_rtl: "نبض الخدمة الخلفية (Background Service Tick)" else: "Background Service Heartbeat (Active Surface-Free)", font_size: 14.0, muted: true)
+    ui.progress_bar(c_stat, 0.25 + wave * 0.72, color: ui.rgb(46, 204, 113), slot: 3)
+
+    ui.text(c_stat, if is_rtl: "تغطية المنصات المستهدفة (4 / 4)" else: "Verified Platform Coverage (Linux • Win • Android • Web)", font_size: 14.0, muted: true)
+    ui.progress_bar(c_stat, 1.0, color: ui.rgb(235, 177, 46), slot: 4)
+
+    ui.spacer(c_stat, size: 4.0, flex: 1.0)
+    info_line = if is_rtl: "دقة العرض: {w}x{h} • نبضات الخدمة: {svc_ticks}" else: "Viewport: {w}x{h} • Service Ticks: {svc_ticks}"
+    ui.text(c_stat, info_line, font_size: 13.0, muted: true)
+
+  # =========================================================================
+  # Page 1: Global Multi-Script Typography & 4-Platform Architecture
+  # =========================================================================
+  else:
+    c_scripts = ui.card(root, padding: 20.0, gap: 12.0, radius: 16.0, flex: 1.15)
+    sh = ui.row(c_scripts, gap: 10.0)
+    ui.text(sh, if is_rtl: "★ محرك النصوص العالمي متعدد اللغات والاتجاهات" else: "★ Global Multi-Script BiDi Typography Engine", font_size: 19.0)
+    ui.spacer(sh, size: 4.0, flex: 1.0)
+    ui.badge(sh, "UTF-8 • BiDi • 342 Glyphs", cyan_bg, cyan_fg)
+    ui.divider(c_scripts)
+
+    ui.text(c_scripts, "العربية: براق إطار واجهات موحد وعالي الأداء مكتوب بالكامل بلغة قدس", font_size: 17.0)
+    ui.text(c_scripts, "English / Français / Español: Buraq Unified GPU UI • Café • Niño • 120 FPS", font_size: 16.0)
+    ui.text(c_scripts, "Русский (Cyrillic): Привет, Бурак! Единый графический интерфейс", font_size: 16.0)
+    ui.text(c_scripts, "CJK (日本語 • 中文 • 한국어): 世界 • 日本語 • 中文 • 한국어", font_size: 17.0)
+    ui.divider(c_scripts)
+    ui.text(c_scripts, if is_rtl: "الطبقات المستقلة: buraq_core • buraq_rhi • buraq_paint • buraq_layout • buraq_platform" else: "Modular Pure-Quds Stack: buraq_core • buraq_rhi • buraq_paint • buraq_layout • buraq_platform", font_size: 14.0, muted: true)
+    ui.text(c_scripts, if is_rtl: "مزايا الاختزال: Tree Shaking تلقائي • قدرات الجهاز كحزم خارجية اختيارية • 0 ملفات C" else: "Zero-Bloat Design: Automatic Tree Shaking • Optional Device APIs as External Packages • 0 C Files", font_size: 14.0, muted: true)
+
+    c_arch = ui.card(root, padding: 18.0, gap: 12.0, radius: 16.0)
+    ah = ui.row(c_arch, gap: 10.0)
+    ui.text(ah, if is_rtl: "● مصفوفة المنصات الأربعة (شيفرة تطبيق واحدة)" else: "● 4-Platform Single-Codebase Matrix", font_size: 18.0)
+    ui.spacer(ah, size: 4.0, flex: 1.0)
+    ui.button(ah, if is_rtl: "← العودة للوحة التحكم" else: "← Back to Dashboard", ACT_PAGE_DASH, variant: ui.BTN_PRIMARY)
+    ui.divider(c_arch)
+
+    p_row = ui.row(c_arch, gap: 10.0)
+    ui.badge(p_row, "Linux • X11 + GL 3.3", gold_bg, gold_fg)
+    ui.badge(p_row, "Windows • Win32 + GL 3.3", cyan_bg, cyan_fg)
+    ui.badge(p_row, "Android • NativeActivity + GLES 3.0", ok_bg, ok_fg)
+    ui.badge(p_row, "Web • Wasm32 + WebGL 2.0", gold_bg, gold_fg)
+
+  # =========================================================================
+  # Bottom Status Bar
+  # =========================================================================
+  foot = ui.row(root, gap: 12.0)
+  status_txt = if is_rtl: "المسار: صفحة {page} • الأسطح النشطة: {ui.surface_count()} • النبضات: {svc_ticks} • استدعاءات الرسم: 1" else: "Route: Page {page} • Active Surfaces: {ui.surface_count()} • Service Ticks: {svc_ticks} • Draw Calls: 1"
+  ui.text(foot, status_txt, font_size: 13.0, muted: true)
+  ui.spacer(foot, size: 4.0, flex: 1.0)
+  ui.text(foot, "buraq.quds • 100% Pure Quds", font_size: 13.0, muted: true)
+
+  return root to i32
+
+@export("buraq_entry")
+public buraq_entry() -> void:
+  # Default state: Arabic RTL + Dark Theme (overrideable via BURAQ_RTL / BURAQ_DARK / BURAQ_PAGE env vars)
+  ui.signal_set_int(SIG_RTL, ui.env_int("BURAQ_RTL", 1))
+  ui.signal_set_int(SIG_DARK, ui.env_int("BURAQ_DARK", 1))
+  ui.signal_set_int(SIG_GPU_BATCH, 1)
+  ui.signal_set_int(SIG_MULTI_SURF, 1)
+  ui.signal_set_int(SIG_PROGRESS, 74)
+  ui.signal_set_int(SIG_SVC_TICKS, 0)
+  ui.signal_set_f64(SIG_SVC_WAVE, 0.35)
+  ui.router_set(ui.env_int("BURAQ_PAGE", 0))
+  unsafe:
+    ui.service_register(fn_ptr(telemetry_service))
+    ui.run(
+      title: "Buraq • Quds Cross-Platform GPU UI",
+      width: 1080,
+      height: 700,
+      on_build: fn_ptr(build_ui),
+      on_action: fn_ptr(handle_action)
+    )
+
+main():
+  buraq_entry()

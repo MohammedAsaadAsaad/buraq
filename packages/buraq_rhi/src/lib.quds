@@ -1,0 +1,20 @@
+# buraq_rhi — Unified Pixel-Consistent GPU Render Hardware Interface (Linux, Windows, Android, Wasm)
+use buraq_rhi_impl as impl
+
+public init_gpu(loader: CFn<(Ptr<u8>) -> Ptr<void>>, atlas_r8: Ptr<u8>, atlas_w: i32, atlas_h: i32) -> bool:
+  return impl.init_gpu(loader, atlas_r8, atlas_w, atlas_h)
+
+public begin_frame(w: i32, h: i32, r: f32, g: f32, b: f32, a: f32) -> void:
+  impl.begin_frame(w, h, r, g, b, a)
+
+public set_scissor(x: i32, y: i32, w: i32, h: i32, fb_h: i32) -> void:
+  impl.set_scissor(x, y, w, h, fb_h)
+
+public clear_scissor() -> void:
+  impl.clear_scissor()
+
+public draw_instances(data: Ptr<f32>, count: i32, fb_w: i32, fb_h: i32) -> void:
+  impl.draw_instances(data, count, fb_w, fb_h)
+
+public read_rgba(w: i32, h: i32, dst: Ptr<u8>) -> void:
+  impl.read_rgba(w, h, dst)

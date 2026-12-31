@@ -1,0 +1,196 @@
+# buraq_core — Core Application State, Multi-Surface Registry, Reactive Signals, Router, Motion & Services
+# 100% Pure Quds — Zero external dependencies, Tree-Shaking friendly.
+
+use std/math as m
+
+# =========================================================================
+# Text Direction & Localization (Global Multi-Script Support)
+# =========================================================================
+public const DIR_AUTO: int = 0
+public const DIR_LTR: int  = 1
+public const DIR_RTL: int  = 2
+
+# =========================================================================
+# Packed RGBA Color (0xRRGGBBAA)
+# =========================================================================
+public rgba(r: int, g: int, b: int, a: int) -> u32:
+  ur = (r & 0xFF) to u32
+  ug = (g & 0xFF) to u32
+  ub = (b & 0xFF) to u32
+  ua = (a & 0xFF) to u32
+  return (ur << (24 to u32)) | (ug << (16 to u32)) | (ub << (8 to u32)) | ua
+
+public rgb(r: int, g: int, b: int) -> u32 = rgba(r, g, b, 255)
+
+public color_r(c: u32) -> double = (((c >> (24 to u32)) & (0xFF to u32)) to double) / 255.0
+public color_g(c: u32) -> double = (((c >> (16 to u32)) & (0xFF to u32)) to double) / 255.0
+public color_b(c: u32) -> double = (((c >> (8 to u32)) & (0xFF to u32)) to double) / 255.0
+public color_a(c: u32) -> double = ((c & (0xFF to u32)) to double) / 255.0
+
+# =========================================================================
+# Multi-Surface / Multi-Window Descriptor (Normal, Transparent, Frameless, Partial)
+# =========================================================================
+public value class SurfaceConfig:
+  id: int = 0
+  width: int = 1080
+  height: int = 720
+  transparent: bool = false
+  frameless: bool = false
+  always_on_top: bool = false
+
+public value class InputState:
+  mx: double = -1000.0
+  my: double = -1000.0
+  down: bool = false
+  just_pressed: bool = false
+  just_released: bool = false
+  scroll_y: double = 0.0
+  key_code: int = 0
+
+# =========================================================================
+# Shared Reactive Store (Signals synchronized across all Surfaces & Services)
+# =========================================================================
+const MAX_SIGNALS: int = 128
+const MAX_SURFACES: int = 16
+const MAX_ROUTES: int = 16
+const MAX_SERVICES: int = 8
+
+static var g_sig_int: [int; 128] = [0; 128]
+static var g_sig_flt: [double; 128] = [0.0; 128]
+static var g_surface_dirty: [i32; 16] = [1 to i32; 16]
+static var g_surface_active: [i32; 16] = [0 to i32; 16]
+static var g_active_surface_count: int = 0
+
+public app_register_surface(surface_id: int) -> void:
+  if surface_id >= 0 and surface_id < MAX_SURFACES:
+    if g_surface_active[surface_id] == (0 to i32):
+      g_surface_active[surface_id] = 1 to i32
+      g_active_surface_count = g_active_surface_count + 1
+    g_surface_dirty[surface_id] = 1 to i32
+
+public app_unregister_surface(surface_id: int) -> void:
+  if surface_id >= 0 and surface_id < MAX_SURFACES:
+    if g_surface_active[surface_id] != (0 to i32):
+      g_surface_active[surface_id] = 0 to i32
+      g_active_surface_count = g_active_surface_count - 1
+
+public app_surface_count() -> int = g_active_surface_count
+
+public mark_all_dirty() -> void:
+  for i in 0..<MAX_SURFACES:
+    g_surface_dirty[i] = 1 to i32
+
+public surface_is_dirty(surface_id: int) -> bool:
+  if surface_id < 0 or surface_id >= MAX_SURFACES:
+    return true
+  return g_surface_dirty[surface_id] != (0 to i32)
+
+public surface_clear_dirty(surface_id: int) -> void:
+  if surface_id >= 0 and surface_id < MAX_SURFACES:
+    g_surface_dirty[surface_id] = 0 to i32
+
+public signal_get_int(slot: int) -> int:
+  if slot < 0 or slot >= MAX_SIGNALS:
+    return 0
+  return g_sig_int[slot]
+
+public signal_set_int(slot: int, val: int) -> void:
+  if slot >= 0 and slot < MAX_SIGNALS:
+    if g_sig_int[slot] != val:
+      g_sig_int[slot] = val
+      mark_all_dirty()
+
+public signal_get_f64(slot: int) -> double:
+  if slot < 0 or slot >= MAX_SIGNALS:
+    return 0.0
+  return g_sig_flt[slot]
+
+public signal_set_f64(slot: int, val: double) -> void:
+  if slot >= 0 and slot < MAX_SIGNALS:
+    if g_sig_flt[slot] != val:
+      g_sig_flt[slot] = val
+      mark_all_dirty()
+
+# =========================================================================
+# Built-in Lightweight Router (Page Stack + Back Navigation)
+# =========================================================================
+static var g_route_stack: [int; 16] = [0; 16]
+static var g_route_depth: int = 1
+
+public router_current() -> int:
+  if g_route_depth <= 0:
+    return 0
+  return g_route_stack[g_route_depth - 1]
+
+public router_depth() -> int = g_route_depth
+
+public router_set(page_id: int) -> void:
+  g_route_stack[0] = page_id
+  g_route_depth = 1
+  mark_all_dirty()
+
+public router_push(page_id: int) -> void:
+  if g_route_depth < MAX_ROUTES:
+    g_route_stack[g_route_depth] = page_id
+    g_route_depth = g_route_depth + 1
+    mark_all_dirty()
+
+public router_pop() -> bool:
+  if g_route_depth > 1:
+    g_route_depth = g_route_depth - 1
+    mark_all_dirty()
+    return true
+  return false
+
+# =========================================================================
+# Background Service Registry (Works even with 0 active Surfaces!)
+# =========================================================================
+static var g_services: [CFn<(f32) -> void>; 8] = [null; 8]
+static var g_service_count: int = 0
+
+public service_register(tick_fn: CFn<(f32) -> void>) -> int:
+  if g_service_count >= MAX_SERVICES:
+    return -1
+  id = g_service_count
+  g_services[id] = tick_fn
+  g_service_count = g_service_count + 1
+  return id
+
+public services_tick(dt: double) -> void:
+  dtf = dt to f32
+  for i in 0..<g_service_count:
+    cb = g_services[i]
+    if cb != null:
+      unsafe:
+        cb(dtf)
+
+# =========================================================================
+# Smooth Spring Physics (60 / 120 FPS Butter-Smooth UI Motion)
+# =========================================================================
+public value class Spring:
+  pos: double = 0.0
+  vel: double = 0.0
+  target: double = 0.0
+  stiffness: double = 220.0
+  damping: double = 24.0
+
+public spring_step(s: Spring, dt: double) -> Spring:
+  var r = s
+  clamped_dt = if dt > 0.033: 0.033 else: (if dt < 0.001: 0.001 else: dt)
+  force = (r.target - r.pos) * r.stiffness
+  acc = force - (r.vel * r.damping)
+  r.vel = r.vel + acc * clamped_dt
+  r.pos = r.pos + r.vel * clamped_dt
+  if m.math_fabs(r.target - r.pos) < 0.0005 and m.math_fabs(r.vel) < 0.001:
+    r.pos = r.target
+    r.vel = 0.0
+  return r
+
+public clamp_f64(v: double, lo: double, hi: double) -> double:
+  if v < lo:
+    return lo
+  if v > hi:
+    return hi
+  return v
+
+public lerp_f64(a: double, b: double, t: double) -> double = a + (b - a) * t

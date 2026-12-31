@@ -1,0 +1,43 @@
+# buraq_rhi_wasm — 100% Pure Quds WebGL 2.0 RHI Backend (WebAssembly)
+# Pixel-identical SDF Instanced Pipeline matching buraq_rhi_desktop and buraq_rhi_android.
+
+const SDF_VERT_SRC: String = embed_text("../../buraq_rhi/shaders/buraq_sdf_es3.vert")
+const SDF_FRAG_SRC: String = embed_text("../../buraq_rhi/shaders/buraq_sdf_es3.frag")
+
+extern "C":
+  buraq_wgl_init(vs_ptr: Ptr<u8>, vs_len: i32, fs_ptr: Ptr<u8>, fs_len: i32, atlas_ptr: Ptr<u8>, atlas_w: i32, atlas_h: i32) -> i32
+  buraq_wgl_begin_frame(w: i32, h: i32, r: f32, g: f32, b: f32, a: f32) -> void
+  buraq_wgl_set_scissor(x: i32, y: i32, w: i32, h: i32, fb_h: i32) -> void
+  buraq_wgl_clear_scissor() -> void
+  buraq_wgl_draw_instances(data: Ptr<f32>, count: i32, fb_w: i32, fb_h: i32) -> void
+
+public init_gpu(loader: CFn<(Ptr<u8>) -> Ptr<void>>, atlas_r8: Ptr<u8>, atlas_w: i32, atlas_h: i32) -> bool:
+  var ok: i32 = 0 to i32
+  unsafe:
+    ok = buraq_wgl_init(
+      SDF_VERT_SRC.asCStr(), SDF_VERT_SRC.byteLength to i32,
+      SDF_FRAG_SRC.asCStr(), SDF_FRAG_SRC.byteLength to i32,
+      atlas_r8, atlas_w, atlas_h
+    )
+  return ok != (0 to i32)
+
+public begin_frame(w: i32, h: i32, r: f32, g: f32, b: f32, a: f32) -> void:
+  unsafe:
+    buraq_wgl_begin_frame(w, h, r, g, b, a)
+
+public set_scissor(x: i32, y: i32, w: i32, h: i32, fb_h: i32) -> void:
+  unsafe:
+    buraq_wgl_set_scissor(x, y, w, h, fb_h)
+
+public clear_scissor() -> void:
+  unsafe:
+    buraq_wgl_clear_scissor()
+
+public draw_instances(data: Ptr<f32>, count: i32, fb_w: i32, fb_h: i32) -> void:
+  if count <= (0 to i32):
+    return
+  unsafe:
+    buraq_wgl_draw_instances(data, count, fb_w, fb_h)
+
+public read_rgba(w: i32, h: i32, dst: Ptr<u8>) -> void:
+  return

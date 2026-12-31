@@ -1,0 +1,22 @@
+[package]
+name = "buraq"
+version = "0.1.0"
+edition = "2026"
+description = "Buraq — 100% Pure Quds Cross-Platform GPU UI Framework (Linux, Windows, Android, WebAssembly)"
+
+[dependencies]
+buraq_core = { path = "../buraq_core" }
+buraq_paint = { path = "../buraq_paint" }
+buraq_layout = { path = "../buraq_layout" }
+
+[target.linux.dependencies]
+buraq_platform = { path = "../buraq_platform_linux" }
+
+[target.windows.dependencies]
+buraq_platform = { path = "../buraq_platform_windows" }
+
+[target.android.dependencies]
+buraq_platform = { path = "../buraq_platform_android" }
+
+[target.wasm.dependencies]
+buraq_platform = { path = "../buraq_platform_wasm" }

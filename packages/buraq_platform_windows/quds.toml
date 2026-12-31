@@ -1,0 +1,13 @@
+[package]
+name = "buraq_platform_windows"
+version = "0.1.0"
+edition = "2026"
+description = "Buraq Windows platform host (100% pure Quds Win32 + dynamic WGL OpenGL 3.3 Core)"
+
+[dependencies]
+buraq_core = { path = "../buraq_core" }
+buraq_paint = { path = "../buraq_paint" }
+buraq_layout = { path = "../buraq_layout" }
+
+[build]
+links = ["user32", "gdi32", "dwmapi"]

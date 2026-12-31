@@ -1,0 +1,8 @@
+[package]
+name = "buraq_showcase"
+version = "0.1.0"
+edition = "2026"
+description = "Unified 4-platform showcase for Buraq UI Framework (Linux, Windows, Android, WebAssembly)"
+
+[dependencies]
+buraq = { path = "../../packages/buraq" }

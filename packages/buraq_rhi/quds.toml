@@ -1,0 +1,16 @@
+[package]
+name = "buraq_rhi"
+version = "0.1.0"
+lib = "src/lib.quds"
+
+[target.linux.dependencies]
+buraq_rhi_impl = { path = "../buraq_rhi_desktop" }
+
+[target.windows.dependencies]
+buraq_rhi_impl = { path = "../buraq_rhi_desktop" }
+
+[target.android.dependencies]
+buraq_rhi_impl = { path = "../buraq_rhi_android" }
+
+[target.wasm.dependencies]
+buraq_rhi_impl = { path = "../buraq_rhi_wasm" }

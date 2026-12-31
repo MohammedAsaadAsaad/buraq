@@ -1,0 +1,155 @@
+# buraq_paint — 120 FPS SDF Instanced Batching GPU Painter
+# Batches up to 4096 rounded rects, soft shadows, borders, rings, and multi-script glyphs into 1 GPU draw call!
+
+use buraq_core as core
+use buraq_rhi as rhi
+use text as txt
+
+const MAX_INSTANCES: int = 4096
+const FLOATS_PER_INST: int = 20
+
+static var g_inst_buf: [f32; 81920] = [0.0 to f32; 81920]
+static var g_inst_count: int = 0
+static var g_fb_w: int = 1080
+static var g_fb_h: int = 720
+static var g_draw_calls: int = 0
+static var g_total_instances: int = 0
+
+public init_painter(loader: CFn<(Ptr<u8>) -> Ptr<void>>) -> bool:
+  atlas_ptr = txt.ensure_atlas_decoded()
+  return rhi.init_gpu(loader, atlas_ptr, txt.ATLAS_W to i32, txt.ATLAS_H to i32)
+
+public begin_frame(w: int, h: int, bg_rgba: u32) -> void:
+  g_fb_w = if w > 0: w else: 1
+  g_fb_h = if h > 0: h else: 1
+  g_inst_count = 0
+  g_draw_calls = 0
+  g_total_instances = 0
+  rhi.begin_frame(
+    g_fb_w to i32, g_fb_h to i32,
+    core.color_r(bg_rgba) to f32,
+    core.color_g(bg_rgba) to f32,
+    core.color_b(bg_rgba) to f32,
+    core.color_a(bg_rgba) to f32
+  )
+
+public flush() -> void:
+  if g_inst_count > 0:
+    unsafe:
+      rhi.draw_instances(g_inst_buf.asPtr(), g_inst_count to i32, g_fb_w to i32, g_fb_h to i32)
+    g_draw_calls = g_draw_calls + 1
+    g_total_instances = g_total_instances + g_inst_count
+    g_inst_count = 0
+
+public frame_draw_calls() -> int = g_draw_calls
+public frame_instances() -> int = g_total_instances
+
+public push_clip(x: double, y: double, w: double, h: double) -> void:
+  flush()
+  rhi.set_scissor(x to i32, y to i32, w to i32, h to i32, g_fb_h to i32)
+
+public pop_clip() -> void:
+  flush()
+  rhi.clear_scissor()
+
+push_instance(
+  x: double, y: double, w: double, h: double,
+  c1: u32, c2: u32,
+  radius: double, param2: double, mode: double, extra: double,
+  u0: double, v0: double, u1: double, v1: double
+) -> void:
+  if g_inst_count >= MAX_INSTANCES:
+    flush()
+  base = g_inst_count * FLOATS_PER_INST
+  g_inst_buf[base + 0] = x to f32
+  g_inst_buf[base + 1] = y to f32
+  g_inst_buf[base + 2] = w to f32
+  g_inst_buf[base + 3] = h to f32
+
+  g_inst_buf[base + 4] = core.color_r(c1) to f32
+  g_inst_buf[base + 5] = core.color_g(c1) to f32
+  g_inst_buf[base + 6] = core.color_b(c1) to f32
+  g_inst_buf[base + 7] = core.color_a(c1) to f32
+
+  g_inst_buf[base + 8] = core.color_r(c2) to f32
+  g_inst_buf[base + 9] = core.color_g(c2) to f32
+  g_inst_buf[base + 10] = core.color_b(c2) to f32
+  g_inst_buf[base + 11] = core.color_a(c2) to f32
+
+  g_inst_buf[base + 12] = radius to f32
+  g_inst_buf[base + 13] = param2 to f32
+  g_inst_buf[base + 14] = mode to f32
+  g_inst_buf[base + 15] = extra to f32
+
+  g_inst_buf[base + 16] = u0 to f32
+  g_inst_buf[base + 17] = v0 to f32
+  g_inst_buf[base + 18] = u1 to f32
+  g_inst_buf[base + 19] = v1 to f32
+
+  g_inst_count = g_inst_count + 1
+
+public draw_rect(x: double, y: double, w: double, h: double, radius: double, color: u32) -> void:
+  push_instance(x, y, w, h, color, color, radius, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0)
+
+public draw_gradient_rect(x: double, y: double, w: double, h: double, radius: double, top_col: u32, bot_col: u32, border_w: double) -> void:
+  push_instance(x, y, w, h, top_col, bot_col, radius, border_w, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0)
+
+public draw_shadow(x: double, y: double, w: double, h: double, radius: double, blur: double, color: u32) -> void:
+  push_instance(x, y, w, h, color, color, radius, blur, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0)
+
+public draw_border(x: double, y: double, w: double, h: double, radius: double, border_w: double, color: u32) -> void:
+  push_instance(x, y, w, h, color, color, radius, border_w, 2.0, 0.0, 0.0, 0.0, 1.0, 1.0)
+
+public draw_circle(cx: double, cy: double, radius: double, color: u32) -> void:
+  push_instance(cx - radius, cy - radius, radius * 2.0, radius * 2.0, color, color, radius, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0)
+
+public measure_text_ptr(p: Ptr<u8>, byte_len: int, font_size: double, dir: int) -> double:
+  return txt.measure_text_width_ptr(p, byte_len, font_size, dir)
+
+public measure_text(s: String, font_size: double, dir: int) -> double:
+  return txt.measure_text_width(s, font_size, dir)
+
+draw_visual_run(x: double, y: double, n: int, font_size: double, color: u32) -> void:
+  if n == 0:
+    return
+  scale = font_size / txt.ATLAS_BASE_PX
+  inv_w = 1.0 / (txt.ATLAS_W to double)
+  inv_h = 1.0 / (txt.ATLAS_H to double)
+  var pen_x = x
+  for i in 0..<n:
+    cp = txt.visual_cp_at(i)
+    gm = txt.lookup_glyph(cp)
+    if gm.found and gm.w > 0 and gm.h > 0:
+      gx = pen_x + (gm.bx to double) * scale
+      gy = y + (gm.by to double) * scale
+      gw = (gm.w to double) * scale
+      gh = (gm.h to double) * scale
+      u0 = (gm.x to double) * inv_w
+      v0 = (gm.y to double) * inv_h
+      u1 = ((gm.x + gm.w) to double) * inv_w
+      v1 = ((gm.y + gm.h) to double) * inv_h
+      push_instance(gx, gy, gw, gh, color, color, 0.0, 0.0, 3.0, 0.0, u0, v0, u1, v1)
+    pen_x = pen_x + gm.adv * scale
+
+public draw_text_ptr(x: double, y: double, p: Ptr<u8>, byte_len: int, font_size: double, color: u32, dir: int) -> void:
+  n = txt.shape_and_bidi_ptr(p, byte_len, dir)
+  draw_visual_run(x, y, n, font_size, color)
+
+public draw_text(x: double, y: double, s: String, font_size: double, color: u32, dir: int) -> void:
+  n = txt.shape_and_bidi(s, dir)
+  draw_visual_run(x, y, n, font_size, color)
+
+public draw_text_centered_ptr(x: double, y: double, w: double, h: double, p: Ptr<u8>, byte_len: int, font_size: double, color: u32, dir: int) -> void:
+  tw = measure_text_ptr(p, byte_len, font_size, dir)
+  tx = x + (w - tw) * 0.5
+  ty = y + (h - font_size * 1.15) * 0.5
+  draw_text_ptr(tx, ty, p, byte_len, font_size, color, dir)
+
+public draw_text_centered(x: double, y: double, w: double, h: double, s: String, font_size: double, color: u32, dir: int) -> void:
+  tw = measure_text(s, font_size, dir)
+  tx = x + (w - tw) * 0.5
+  ty = y + (h - font_size * 1.15) * 0.5
+  draw_text(tx, ty, s, font_size, color, dir)
+
+public read_framebuffer_rgba(w: int, h: int, dst: Ptr<u8>) -> void:
+  rhi.read_rgba(w to i32, h to i32, dst)

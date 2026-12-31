@@ -1,0 +1,177 @@
+# buraq_rhi_android — 100% Pure Quds OpenGL ES 3.0 RHI Backend (Android)
+# Pixel-identical SDF Instanced Pipeline matching buraq_rhi_desktop and buraq_rhi_wasm.
+
+const GL_COLOR_BUFFER_BIT: u32    = 0x00004000 to u32
+const GL_TRIANGLES: u32           = 0x0004 to u32
+const GL_ONE: u32                 = 0x0001 to u32
+const GL_ONE_MINUS_SRC_ALPHA: u32 = 0x0303 to u32
+const GL_BLEND: u32               = 0x0BE2 to u32
+const GL_SCISSOR_TEST: u32        = 0x0C11 to u32
+const GL_UNPACK_ALIGNMENT: u32    = 0x0CF5 to u32
+const GL_TEXTURE_2D: u32          = 0x0DE1 to u32
+const GL_UNSIGNED_BYTE: u32       = 0x1401 to u32
+const GL_FLOAT: u32               = 0x1406 to u32
+const GL_RED: u32                 = 0x1903 to u32
+const GL_LINEAR: i32              = 0x2601 to i32
+const GL_TEXTURE_MAG_FILTER: u32  = 0x2800 to u32
+const GL_TEXTURE_MIN_FILTER: u32  = 0x2801 to u32
+const GL_TEXTURE_WRAP_S: u32      = 0x2802 to u32
+const GL_TEXTURE_WRAP_T: u32      = 0x2803 to u32
+const GL_CLAMP_TO_EDGE: i32       = 0x812F to i32
+const GL_R8: i32                  = 0x8229 to i32
+const GL_TEXTURE0: u32            = 0x84C0 to u32
+const GL_ARRAY_BUFFER: u32        = 0x8892 to u32
+const GL_DYNAMIC_DRAW: u32        = 0x88E8 to u32
+const GL_FRAGMENT_SHADER: u32     = 0x8B30 to u32
+const GL_VERTEX_SHADER: u32       = 0x8B31 to u32
+const GL_COMPILE_STATUS: u32      = 0x8B81 to u32
+const GL_LINK_STATUS: u32         = 0x8B82 to u32
+
+const SDF_VERT_SRC: String = embed_text("../../buraq_rhi/shaders/buraq_sdf_es3.vert")
+const SDF_FRAG_SRC: String = embed_text("../../buraq_rhi/shaders/buraq_sdf_es3.frag")
+
+extern "C":
+  __android_log_write(prio: c_int, tag: Ptr<u8>, text: Ptr<u8>) -> c_int
+  glViewport(x: i32, y: i32, w: i32, h: i32) -> void
+  glClearColor(r: f32, g: f32, b: f32, a: f32) -> void
+  glClear(mask: u32) -> void
+  glEnable(cap: u32) -> void
+  glDisable(cap: u32) -> void
+  glBlendFunc(sf: u32, df: u32) -> void
+  glScissor(x: i32, y: i32, w: i32, h: i32) -> void
+  glPixelStorei(pname: u32, param: i32) -> void
+  glGenTextures(n: i32, texs: Ptr<u32>) -> void
+  glBindTexture(target: u32, tex: u32) -> void
+  glActiveTexture(unit: u32) -> void
+  glTexParameteri(target: u32, pname: u32, param: i32) -> void
+  glTexImage2D(target: u32, lvl: i32, ifmt: i32, w: i32, h: i32, bdr: i32, fmt: u32, tp: u32, px: Ptr<void>) -> void
+  glCreateShader(st: u32) -> u32
+  glShaderSource(sh: u32, cnt: i32, s: Ptr<Ptr<u8>>, l: Ptr<i32>) -> void
+  glCompileShader(sh: u32) -> void
+  glGetShaderiv(sh: u32, pname: u32, out_p: Ptr<i32>) -> void
+  glGetShaderInfoLog(sh: u32, ml: i32, ol: Ptr<i32>, buf: Ptr<u8>) -> void
+  glDeleteShader(sh: u32) -> void
+  glCreateProgram() -> u32
+  glAttachShader(pr: u32, sh: u32) -> void
+  glLinkProgram(pr: u32) -> void
+  glGetProgramiv(pr: u32, pname: u32, out_p: Ptr<i32>) -> void
+  glUseProgram(pr: u32) -> void
+  glGetUniformLocation(pr: u32, nm: Ptr<u8>) -> i32
+  glUniform1i(loc: i32, v0: i32) -> void
+  glUniform2f(loc: i32, v0: f32, v1: f32) -> void
+  glGenVertexArrays(n: i32, a: Ptr<u32>) -> void
+  glBindVertexArray(a: u32) -> void
+  glGenBuffers(n: i32, b: Ptr<u32>) -> void
+  glBindBuffer(t: u32, b: u32) -> void
+  glBufferData(t: u32, sz: isize, d: Ptr<void>, u: u32) -> void
+  glEnableVertexAttribArray(idx: u32) -> void
+  glVertexAttribPointer(idx: u32, sz: i32, tp: u32, nrm: u8, st: i32, p: Ptr<void>) -> void
+  glVertexAttribDivisor(idx: u32, div: u32) -> void
+  glDrawArraysInstanced(mode: u32, first: i32, cnt: i32, primcount: i32) -> void
+
+static var g_prog: u32 = 0 to u32
+static var g_vao: u32 = 0 to u32
+static var g_vbo: u32 = 0 to u32
+static var g_atlas_tex: u32 = 0 to u32
+static var g_u_viewport: i32 = -1 to i32
+static var g_u_atlas: i32 = -1 to i32
+
+compile_sh(stype: u32, src: String) -> u32:
+  unsafe:
+    sh = glCreateShader(stype)
+    var p: Ptr<u8> = src.asCStr()
+    glShaderSource(sh, 1 to i32, addr_of(p), null)
+    glCompileShader(sh)
+    var ok: i32 = 0 to i32
+    glGetShaderiv(sh, GL_COMPILE_STATUS, addr_of(ok))
+    if ok == (0 to i32):
+      var buf: [u8; 512] = [0 to u8; 512]
+      var ll: i32 = 0 to i32
+      glGetShaderInfoLog(sh, 511 to i32, addr_of(ll), buf.asPtr())
+      __android_log_write(6 to c_int, "BuraqRHI".asCStr(), buf.asPtr())
+      glDeleteShader(sh)
+      return 0 to u32
+    return sh
+
+public init_gpu(loader: CFn<(Ptr<u8>) -> Ptr<void>>, atlas_r8: Ptr<u8>, atlas_w: i32, atlas_h: i32) -> bool:
+  unsafe:
+    vs = compile_sh(GL_VERTEX_SHADER, SDF_VERT_SRC)
+    fs = compile_sh(GL_FRAGMENT_SHADER, SDF_FRAG_SRC)
+    if vs == (0 to u32) or fs == (0 to u32):
+      return false
+    g_prog = glCreateProgram()
+    glAttachShader(g_prog, vs)
+    glAttachShader(g_prog, fs)
+    glLinkProgram(g_prog)
+    glDeleteShader(vs)
+    glDeleteShader(fs)
+    var linked: i32 = 0 to i32
+    glGetProgramiv(g_prog, GL_LINK_STATUS, addr_of(linked))
+    if linked == (0 to i32):
+      return false
+    g_u_viewport = glGetUniformLocation(g_prog, "uViewport".asCStr())
+    g_u_atlas = glGetUniformLocation(g_prog, "uAtlas".asCStr())
+
+    var vao: u32 = 0 to u32
+    var vbo: u32 = 0 to u32
+    glGenVertexArrays(1 to i32, addr_of(vao))
+    glGenBuffers(1 to i32, addr_of(vbo))
+    g_vao = vao
+    g_vbo = vbo
+    glBindVertexArray(g_vao)
+    glBindBuffer(GL_ARRAY_BUFFER, g_vbo)
+    for loc in 0..<5:
+      glEnableVertexAttribArray(loc to u32)
+      glVertexAttribPointer(loc to u32, 4 to i32, GL_FLOAT, 0 to u8, 80 to i32, ((loc * 16) to usize) to Ptr<void>)
+      glVertexAttribDivisor(loc to u32, 1 to u32)
+    glBindVertexArray(0 to u32)
+
+    var tex: u32 = 0 to u32
+    glGenTextures(1 to i32, addr_of(tex))
+    g_atlas_tex = tex
+    glActiveTexture(GL_TEXTURE0)
+    glBindTexture(GL_TEXTURE_2D, g_atlas_tex)
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1 to i32)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+    glTexImage2D(GL_TEXTURE_2D, 0 to i32, GL_R8, atlas_w, atlas_h, 0 to i32, GL_RED, GL_UNSIGNED_BYTE, atlas_r8 to Ptr<void>)
+
+    glEnable(GL_BLEND)
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
+  return true
+
+public begin_frame(w: i32, h: i32, r: f32, g: f32, b: f32, a: f32) -> void:
+  unsafe:
+    glDisable(GL_SCISSOR_TEST)
+    glViewport(0 to i32, 0 to i32, w, h)
+    glClearColor(r * a, g * a, b * a, a)
+    glClear(GL_COLOR_BUFFER_BIT)
+
+public set_scissor(x: i32, y: i32, w: i32, h: i32, fb_h: i32) -> void:
+  unsafe:
+    glEnable(GL_SCISSOR_TEST)
+    glScissor(x, fb_h - (y + h), w, h)
+
+public clear_scissor() -> void:
+  unsafe:
+    glDisable(GL_SCISSOR_TEST)
+
+public draw_instances(data: Ptr<f32>, count: i32, fb_w: i32, fb_h: i32) -> void:
+  if count <= (0 to i32) or g_prog == (0 to u32):
+    return
+  unsafe:
+    glUseProgram(g_prog)
+    glUniform2f(g_u_viewport, fb_w to f32, fb_h to f32)
+    glActiveTexture(GL_TEXTURE0)
+    glBindTexture(GL_TEXTURE_2D, g_atlas_tex)
+    glUniform1i(g_u_atlas, 0 to i32)
+    glBindVertexArray(g_vao)
+    glBindBuffer(GL_ARRAY_BUFFER, g_vbo)
+    glBufferData(GL_ARRAY_BUFFER, ((count to int) * 80) to isize, data to Ptr<void>, GL_DYNAMIC_DRAW)
+    glDrawArraysInstanced(GL_TRIANGLES, 0 to i32, 6 to i32, count)
+    glBindVertexArray(0 to u32)
+
+public read_rgba(w: i32, h: i32, dst: Ptr<u8>) -> void:
+  return

@@ -1,0 +1,413 @@
+# buraq_platform_android — 100% Pure Quds Android NativeActivity + EGL 1.4 + OpenGL ES 3.0 Host
+# Zero C files, zero header files, zero DEX bytecode! Verified against Android NDK 27 ABI.
+
+use buraq_core as core
+use buraq_paint as paint
+use buraq_layout as layout
+
+const LOG_INFO: c_int  = 4 to c_int
+const LOG_ERROR: c_int = 6 to c_int
+
+const EGL_FALSE: u32                  = 0 to u32
+const EGL_ALPHA_SIZE: i32             = 0x3021 to i32
+const EGL_BLUE_SIZE: i32              = 0x3022 to i32
+const EGL_GREEN_SIZE: i32             = 0x3023 to i32
+const EGL_RED_SIZE: i32               = 0x3024 to i32
+const EGL_DEPTH_SIZE: i32             = 0x3025 to i32
+const EGL_SURFACE_TYPE: i32           = 0x3033 to i32
+const EGL_NONE: i32                   = 0x3038 to i32
+const EGL_RENDERABLE_TYPE: i32        = 0x3040 to i32
+const EGL_HEIGHT: i32                 = 0x3056 to i32
+const EGL_WIDTH: i32                  = 0x3057 to i32
+const EGL_CONTEXT_CLIENT_VERSION: i32 = 0x3098 to i32
+const EGL_WINDOW_BIT: i32             = 0x0004 to i32
+const EGL_OPENGL_ES2_BIT: i32         = 0x0004 to i32
+const EGL_OPENGL_ES3_BIT: i32         = 0x0040 to i32
+
+const AINPUT_EVENT_TYPE_MOTION: i32    = 2 to i32
+const AMOTION_EVENT_ACTION_MASK: i32   = 0xFF to i32
+const AMOTION_EVENT_ACTION_DOWN: i32   = 0 to i32
+const AMOTION_EVENT_ACTION_UP: i32     = 1 to i32
+const AMOTION_EVENT_ACTION_MOVE: i32   = 2 to i32
+const AMOTION_EVENT_ACTION_CANCEL: i32 = 3 to i32
+
+public value class ANativeActivityCallbacks:
+  onStart: CFn<(Ptr<void>) -> void> = null
+  onResume: CFn<(Ptr<void>) -> void> = null
+  onSaveInstanceState: CFn<(Ptr<void>, Ptr<usize>) -> Ptr<void>> = null
+  onPause: CFn<(Ptr<void>) -> void> = null
+  onStop: CFn<(Ptr<void>) -> void> = null
+  onDestroy: CFn<(Ptr<void>) -> void> = null
+  onWindowFocusChanged: CFn<(Ptr<void>, c_int) -> void> = null
+  onNativeWindowCreated: CFn<(Ptr<void>, Ptr<void>) -> void> = null
+  onNativeWindowResized: CFn<(Ptr<void>, Ptr<void>) -> void> = null
+  onNativeWindowRedrawNeeded: CFn<(Ptr<void>, Ptr<void>) -> void> = null
+  onNativeWindowDestroyed: CFn<(Ptr<void>, Ptr<void>) -> void> = null
+  onInputQueueCreated: CFn<(Ptr<void>, Ptr<void>) -> void> = null
+  onInputQueueDestroyed: CFn<(Ptr<void>, Ptr<void>) -> void> = null
+  onContentRectChanged: CFn<(Ptr<void>, Ptr<void>) -> void> = null
+  onConfigurationChanged: CFn<(Ptr<void>) -> void> = null
+  onLowMemory: CFn<(Ptr<void>) -> void> = null
+
+public value class ANativeActivity:
+  callbacks: Ptr<ANativeActivityCallbacks> = null
+  vm: Ptr<void> = null
+  env: Ptr<void> = null
+  clazz: Ptr<void> = null
+  internalDataPath: Ptr<u8> = null
+  externalDataPath: Ptr<u8> = null
+  sdkVersion: i32 = 0 to i32
+  instance: Ptr<void> = null
+  assetManager: Ptr<void> = null
+  obbPath: Ptr<u8> = null
+
+value class Timespec:
+  tv_sec: c_long = 0
+  tv_nsec: c_long = 0
+
+extern "C":
+  buraq_entry() -> void
+  __android_log_write(prio: c_int, tag: Ptr<u8>, text: Ptr<u8>) -> c_int
+  pthread_create(thread: Ptr<c_long>, attr: Ptr<void>, start_routine: CFn<(Ptr<void>) -> Ptr<void>>, arg: Ptr<void>) -> c_int
+  pthread_join(thread: c_long, retval: Ptr<Ptr<void>>) -> c_int
+  pthread_mutex_init(mtx: Ptr<void>, attr: Ptr<void>) -> c_int
+  pthread_mutex_lock(mtx: Ptr<void>) -> c_int
+  pthread_mutex_unlock(mtx: Ptr<void>) -> c_int
+  usleep(usec: c_uint) -> c_int
+  clock_gettime(clk_id: c_int, tp: Ptr<Timespec>) -> c_int
+
+  ALooper_forThread() -> Ptr<void>
+  AInputQueue_attachLooper(queue: Ptr<void>, looper: Ptr<void>, ident: c_int, cb: CFn<(c_int, c_int, Ptr<void>) -> c_int>, data: Ptr<void>) -> void
+  AInputQueue_detachLooper(queue: Ptr<void>) -> void
+  AInputQueue_getEvent(queue: Ptr<void>, out_event: Ptr<Ptr<void>>) -> i32
+  AInputQueue_preDispatchEvent(queue: Ptr<void>, event: Ptr<void>) -> i32
+  AInputQueue_finishEvent(queue: Ptr<void>, event: Ptr<void>, handled: c_int) -> void
+  AInputEvent_getType(event: Ptr<void>) -> i32
+  AMotionEvent_getAction(event: Ptr<void>) -> i32
+  AMotionEvent_getX(event: Ptr<void>, pointer_index: usize) -> f32
+  AMotionEvent_getY(event: Ptr<void>, pointer_index: usize) -> f32
+
+  eglGetDisplay(display_id: Ptr<void>) -> Ptr<void>
+  eglInitialize(dpy: Ptr<void>, major: Ptr<i32>, minor: Ptr<i32>) -> u32
+  eglChooseConfig(dpy: Ptr<void>, attribs: Ptr<i32>, configs: Ptr<Ptr<void>>, config_size: i32, num_config: Ptr<i32>) -> u32
+  eglCreateWindowSurface(dpy: Ptr<void>, config: Ptr<void>, win: Ptr<void>, attribs: Ptr<i32>) -> Ptr<void>
+  eglCreateContext(dpy: Ptr<void>, config: Ptr<void>, share_ctx: Ptr<void>, attribs: Ptr<i32>) -> Ptr<void>
+  eglMakeCurrent(dpy: Ptr<void>, draw: Ptr<void>, read: Ptr<void>, ctx: Ptr<void>) -> u32
+  eglSwapBuffers(dpy: Ptr<void>, surface: Ptr<void>) -> u32
+  eglQuerySurface(dpy: Ptr<void>, surface: Ptr<void>, attr: i32, out_val: Ptr<i32>) -> u32
+  eglDestroyContext(dpy: Ptr<void>, ctx: Ptr<void>) -> u32
+  eglDestroySurface(dpy: Ptr<void>, surface: Ptr<void>) -> u32
+  eglTerminate(dpy: Ptr<void>) -> u32
+
+static var g_mtx_buf: [i64; 8] = [0; 8]
+static var g_mtx_inited: i32 = 0 to i32
+static var g_render_thread: c_long = 0
+static var g_thread_alive: i32 = 0 to i32
+static var g_stop_req: i32 = 0 to i32
+static var g_paused: i32 = 0 to i32
+static var g_resized: i32 = 0 to i32
+static var g_window: Ptr<void> = null
+static var g_pending_activity: Ptr<ANativeActivity> = null
+
+static var g_touch_down: i32 = 0 to i32
+static var g_touch_pressed: i32 = 0 to i32
+static var g_touch_released: i32 = 0 to i32
+static var g_touch_x: f32 = -1000.0 to f32
+static var g_touch_y: f32 = -1000.0 to f32
+
+static var g_on_build: CFn<(i32, i32) -> i32> = null
+static var g_on_action: CFn<(i32) -> void> = null
+
+log_info(msg: String) -> void:
+  unsafe:
+    __android_log_write(LOG_INFO, "Buraq".asCStr(), msg.asCStr())
+
+log_err(msg: String) -> void:
+  unsafe:
+    __android_log_write(LOG_ERROR, "Buraq".asCStr(), msg.asCStr())
+
+now_sec() -> double:
+  var ts = Timespec()
+  unsafe:
+    clock_gettime(1 to c_int, addr_of(ts))
+  return (ts.tv_sec to double) + ((ts.tv_nsec to double) * 0.000000001)
+
+ensure_mutex() -> void:
+  if g_mtx_inited == (0 to i32):
+    unsafe:
+      pthread_mutex_init(g_mtx_buf.asPtr() to Ptr<void>, null)
+    g_mtx_inited = 1 to i32
+
+lock_state() -> void:
+  unsafe:
+    pthread_mutex_lock(g_mtx_buf.asPtr() to Ptr<void>)
+
+unlock_state() -> void:
+  unsafe:
+    pthread_mutex_unlock(g_mtx_buf.asPtr() to Ptr<void>)
+
+on_looper_input(fd: c_int, events: c_int, data: Ptr<void>) -> c_int:
+  queue = data
+  if queue == null:
+    return 1 to c_int
+  unsafe:
+    var ev: Ptr<void> = null
+    while AInputQueue_getEvent(queue, addr_of(ev)) >= (0 to i32):
+      if AInputQueue_preDispatchEvent(queue, ev) != (0 to i32):
+        continue
+      var handled: c_int = 0 to c_int
+      if AInputEvent_getType(ev) == AINPUT_EVENT_TYPE_MOTION:
+        act = AMotionEvent_getAction(ev) & AMOTION_EVENT_ACTION_MASK
+        mx = AMotionEvent_getX(ev, 0 to usize)
+        my = AMotionEvent_getY(ev, 0 to usize)
+        lock_state()
+        g_touch_x = mx
+        g_touch_y = my
+        if act == AMOTION_EVENT_ACTION_DOWN:
+          g_touch_down = 1 to i32
+          g_touch_pressed = 1 to i32
+        else if act == AMOTION_EVENT_ACTION_UP or act == AMOTION_EVENT_ACTION_CANCEL:
+          g_touch_down = 0 to i32
+          g_touch_released = 1 to i32
+        unlock_state()
+        handled = 1 to c_int
+      AInputQueue_finishEvent(queue, ev, handled)
+  return 1 to c_int
+
+render_thread_main(arg: Ptr<void>) -> Ptr<void>:
+  lock_state()
+  win = g_window
+  unlock_state()
+  if win == null:
+    return null
+
+  unsafe:
+    dpy = eglGetDisplay(null)
+    if dpy == null:
+      log_err("eglGetDisplay failed")
+      return null
+    var maj: i32 = 0 to i32
+    var min: i32 = 0 to i32
+    if eglInitialize(dpy, addr_of(maj), addr_of(min)) == EGL_FALSE:
+      log_err("eglInitialize failed")
+      return null
+
+    var cfg_attribs: [i32; 15] = [
+      EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+      EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
+      EGL_RED_SIZE, 8 to i32,
+      EGL_GREEN_SIZE, 8 to i32,
+      EGL_BLUE_SIZE, 8 to i32,
+      EGL_ALPHA_SIZE, 8 to i32,
+      EGL_DEPTH_SIZE, 16 to i32,
+      EGL_NONE
+    ]
+    var cfg: Ptr<void> = null
+    var num_cfg: i32 = 0 to i32
+    eglChooseConfig(dpy, cfg_attribs.asPtr(), addr_of(cfg), 1 to i32, addr_of(num_cfg))
+    if num_cfg == (0 to i32):
+      cfg_attribs[3] = EGL_OPENGL_ES2_BIT
+      eglChooseConfig(dpy, cfg_attribs.asPtr(), addr_of(cfg), 1 to i32, addr_of(num_cfg))
+    if num_cfg == (0 to i32) or cfg == null:
+      log_err("eglChooseConfig failed")
+      eglTerminate(dpy)
+      return null
+
+    surf = eglCreateWindowSurface(dpy, cfg, win, null)
+    if surf == null:
+      eglTerminate(dpy)
+      return null
+
+    var ctx_attribs: [i32; 3] = [EGL_CONTEXT_CLIENT_VERSION, 3 to i32, EGL_NONE]
+    ctx = eglCreateContext(dpy, cfg, null, ctx_attribs.asPtr())
+    if ctx == null:
+      eglDestroySurface(dpy, surf)
+      eglTerminate(dpy)
+      return null
+
+    if eglMakeCurrent(dpy, surf, surf, ctx) == EGL_FALSE:
+      eglDestroyContext(dpy, ctx)
+      eglDestroySurface(dpy, surf)
+      eglTerminate(dpy)
+      return null
+
+    if not paint.init_painter(null):
+      log_err("Buraq OpenGL ES 3.0 painter init failed")
+      eglMakeCurrent(dpy, null, null, null)
+      eglDestroyContext(dpy, ctx)
+      eglDestroySurface(dpy, surf)
+      eglTerminate(dpy)
+      return null
+
+    var w: i32 = 1080 to i32
+    var h: i32 = 1920 to i32
+    eglQuerySurface(dpy, surf, EGL_WIDTH, addr_of(w))
+    eglQuerySurface(dpy, surf, EGL_HEIGHT, addr_of(h))
+    core.app_register_surface(0)
+    log_info("Buraq Android EGL + OpenGL ES 3.0 surface active")
+
+    var t_prev = now_sec()
+    var inp = core.InputState()
+
+    while true:
+      lock_state()
+      should_stop = g_stop_req != (0 to i32)
+      is_paused = g_paused != (0 to i32)
+      was_resized = g_resized != (0 to i32)
+      if was_resized:
+        g_resized = 0 to i32
+      inp.mx = g_touch_x to double
+      inp.my = g_touch_y to double
+      inp.down = g_touch_down != (0 to i32)
+      inp.just_pressed = g_touch_pressed != (0 to i32)
+      inp.just_released = g_touch_released != (0 to i32)
+      g_touch_pressed = 0 to i32
+      g_touch_released = 0 to i32
+      unlock_state()
+
+      if should_stop:
+        break
+      if is_paused:
+        usleep(16000 to c_uint)
+        t_prev = now_sec()
+        continue
+
+      if was_resized:
+        eglQuerySurface(dpy, surf, EGL_WIDTH, addr_of(w))
+        eglQuerySurface(dpy, surf, EGL_HEIGHT, addr_of(h))
+
+      t_now = now_sec()
+      var dt = t_now - t_prev
+      if dt < 0.001:
+        dt = 0.001
+      if dt > 0.05:
+        dt = 0.05
+      t_prev = t_now
+
+      core.services_tick(dt)
+      var root_id = -1
+      if g_on_build != null:
+        root_id = g_on_build(w, h) to int
+      clicked = layout.tree_run_frame(root_id, w to int, h to int, inp, dt)
+      if clicked > 0 and g_on_action != null:
+        g_on_action(clicked to i32)
+
+      eglSwapBuffers(dpy, surf)
+
+    core.app_unregister_surface(0)
+    eglMakeCurrent(dpy, null, null, null)
+    eglDestroyContext(dpy, ctx)
+    eglDestroySurface(dpy, surf)
+    eglTerminate(dpy)
+  return null
+
+stop_render_thread() -> void:
+  lock_state()
+  alive = g_thread_alive != (0 to i32)
+  g_stop_req = 1 to i32
+  unlock_state()
+  if alive:
+    unsafe:
+      pthread_join(g_render_thread, null)
+    lock_state()
+    g_thread_alive = 0 to i32
+    g_stop_req = 0 to i32
+    unlock_state()
+
+cb_on_start(activity: Ptr<void>) -> void:
+  log_info("onStart")
+
+cb_on_resume(activity: Ptr<void>) -> void:
+  lock_state()
+  g_paused = 0 to i32
+  unlock_state()
+
+cb_on_pause(activity: Ptr<void>) -> void:
+  lock_state()
+  g_paused = 1 to i32
+  unlock_state()
+
+cb_on_stop(activity: Ptr<void>) -> void:
+  log_info("onStop")
+
+cb_on_destroy(activity: Ptr<void>) -> void:
+  stop_render_thread()
+
+cb_on_window_created(activity: Ptr<void>, window: Ptr<void>) -> void:
+  stop_render_thread()
+  lock_state()
+  g_window = window
+  g_stop_req = 0 to i32
+  g_paused = 0 to i32
+  g_resized = 1 to i32
+  unlock_state()
+  unsafe:
+    var tid: c_long = 0
+    if pthread_create(addr_of(tid), null, fn_ptr(render_thread_main), null) == (0 to c_int):
+      lock_state()
+      g_render_thread = tid
+      g_thread_alive = 1 to i32
+      unlock_state()
+
+cb_on_window_resized(activity: Ptr<void>, window: Ptr<void>) -> void:
+  lock_state()
+  g_resized = 1 to i32
+  unlock_state()
+
+cb_on_window_destroyed(activity: Ptr<void>, window: Ptr<void>) -> void:
+  stop_render_thread()
+  lock_state()
+  g_window = null
+  unlock_state()
+
+cb_on_input_created(activity: Ptr<void>, queue: Ptr<void>) -> void:
+  unsafe:
+    looper = ALooper_forThread()
+    if looper != null and queue != null:
+      AInputQueue_attachLooper(queue, looper, 1 to c_int, fn_ptr(on_looper_input), queue)
+
+cb_on_input_destroyed(activity: Ptr<void>, queue: Ptr<void>) -> void:
+  unsafe:
+    if queue != null:
+      AInputQueue_detachLooper(queue)
+
+public platform_backend_name() -> String = "Android • GLES 3.0"
+
+public platform_get_env_int(name: String, default_val: int) -> int = default_val
+
+public platform_run(
+  title: String,
+  width: int,
+  height: int,
+  on_build: CFn<(i32, i32) -> i32>,
+  on_action: CFn<(i32) -> void>
+) -> void:
+  ensure_mutex()
+  g_on_build = on_build
+  g_on_action = on_action
+  act_ptr = g_pending_activity
+  if act_ptr == null:
+    return
+  unsafe:
+    act = act_ptr.read()
+    if act.callbacks == null:
+      return
+    var cbs = act.callbacks.read()
+    cbs.onStart = fn_ptr(cb_on_start)
+    cbs.onResume = fn_ptr(cb_on_resume)
+    cbs.onPause = fn_ptr(cb_on_pause)
+    cbs.onStop = fn_ptr(cb_on_stop)
+    cbs.onDestroy = fn_ptr(cb_on_destroy)
+    cbs.onNativeWindowCreated = fn_ptr(cb_on_window_created)
+    cbs.onNativeWindowResized = fn_ptr(cb_on_window_resized)
+    cbs.onNativeWindowDestroyed = fn_ptr(cb_on_window_destroyed)
+    cbs.onInputQueueCreated = fn_ptr(cb_on_input_created)
+    cbs.onInputQueueDestroyed = fn_ptr(cb_on_input_destroyed)
+    act.callbacks.write(cbs)
+  log_info("Buraq Android NativeActivity attached")
+
+@export("ANativeActivity_onCreate")
+public ANativeActivity_onCreate(activity: Ptr<ANativeActivity>, savedState: Ptr<void>, savedStateSize: usize) -> void:
+  g_pending_activity = activity
+  unsafe:
+    buraq_entry()

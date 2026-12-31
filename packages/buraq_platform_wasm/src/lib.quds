@@ -1,0 +1,81 @@
+# buraq_platform_wasm — 100% Pure Quds WebAssembly + WebGL 2.0 Browser Host
+# Exports buraq_wasm_start / buraq_wasm_frame / buraq_wasm_pointer / buraq_wasm_stats directly to the browser.
+
+use buraq_core as core
+use buraq_paint as paint
+use buraq_layout as layout
+
+extern "C":
+  buraq_entry() -> void
+
+static var g_on_build: CFn<(i32, i32) -> i32> = null
+static var g_on_action: CFn<(i32) -> void> = null
+static var g_inp: core.InputState = core.InputState()
+static var g_ready: bool = false
+
+public platform_backend_name() -> String = "Web • Wasm + WebGL2"
+
+public platform_get_env_int(name: String, default_val: int) -> int = default_val
+
+public platform_run(
+  title: String,
+  width: int,
+  height: int,
+  on_build: CFn<(i32, i32) -> i32>,
+  on_action: CFn<(i32) -> void>
+) -> void:
+  g_on_build = on_build
+  g_on_action = on_action
+  if paint.init_painter(null):
+    core.app_register_surface(0)
+    g_ready = true
+
+@export("buraq_wasm_start")
+public buraq_wasm_start(w: i32, h: i32) -> i32:
+  g_ready = false
+  unsafe:
+    buraq_entry()
+  return if g_ready: (1 to i32) else: (0 to i32)
+
+@export("buraq_wasm_pointer")
+public buraq_wasm_pointer(x: f32, y: f32, down: i32, kind: i32) -> void:
+  g_inp.mx = x to double
+  g_inp.my = y to double
+  g_inp.down = down != (0 to i32)
+  if kind == (1 to i32):
+    g_inp.just_pressed = true
+  else if kind == (2 to i32):
+    g_inp.just_released = true
+
+@export("buraq_wasm_frame")
+public buraq_wasm_frame(w: i32, h: i32, dt: f32) -> void:
+  if not g_ready:
+    return
+  var step_dt = dt to double
+  if step_dt < 0.001:
+    step_dt = 0.016
+  if step_dt > 0.05:
+    step_dt = 0.05
+
+  core.services_tick(step_dt)
+  var root_id = -1
+  if g_on_build != null:
+    unsafe:
+      root_id = g_on_build(w, h) to int
+  clicked = layout.tree_run_frame(root_id, w to int, h to int, g_inp, step_dt)
+  if clicked > 0 and g_on_action != null:
+    unsafe:
+      g_on_action(clicked to i32)
+
+  g_inp.just_pressed = false
+  g_inp.just_released = false
+
+@export("buraq_wasm_stats")
+public buraq_wasm_stats(which: i32) -> i32:
+  if which == (0 to i32):
+    return layout.tree_node_count() to i32
+  if which == (1 to i32):
+    return paint.frame_draw_calls() to i32
+  if which == (2 to i32):
+    return paint.frame_instances() to i32
+  return core.router_current() to i32

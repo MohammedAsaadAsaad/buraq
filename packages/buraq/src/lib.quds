@@ -1,0 +1,94 @@
+# buraq — Unified 100% Pure Quds Cross-Platform GPU UI Framework
+# One declarative widget tree, one instanced SDF GPU pipeline, four targets (Linux, Windows, Android, WebAssembly).
+
+use buraq_core as core
+use buraq_paint as paint
+use buraq_layout as layout
+use buraq_platform as plat
+
+# Re-exported style constants
+public const BTN_PRIMARY: int   = layout.BTN_PRIMARY
+public const BTN_SECONDARY: int = layout.BTN_SECONDARY
+public const BTN_ACCENT: int    = layout.BTN_ACCENT
+public const BTN_GHOST: int     = layout.BTN_GHOST
+
+public const DIR_AUTO: int = core.DIR_AUTO
+public const DIR_LTR: int  = core.DIR_LTR
+public const DIR_RTL: int  = core.DIR_RTL
+
+# Colors
+public rgba(r: int, g: int, b: int, a: int) -> u32 = core.rgba(r, g, b, a)
+public rgb(r: int, g: int, b: int) -> u32 = core.rgb(r, g, b)
+
+# Reactive Signals & Shared Store
+public signal_get_int(slot: int) -> int = core.signal_get_int(slot)
+public signal_set_int(slot: int, val: int) -> void:
+  core.signal_set_int(slot, val)
+
+public signal_get_f64(slot: int) -> double = core.signal_get_f64(slot)
+public signal_set_f64(slot: int, val: double) -> void:
+  core.signal_set_f64(slot, val)
+
+# Built-in Lightweight Router
+public router_current() -> int = core.router_current()
+public router_depth() -> int = core.router_depth()
+public router_set(page_id: int) -> void:
+  core.router_set(page_id)
+public router_push(page_id: int) -> void:
+  core.router_push(page_id)
+public router_pop() -> bool = core.router_pop()
+
+# Background Services (ticked even with 0 visible surfaces)
+public service_register(tick_fn: CFn<(f32) -> void>) -> int = core.service_register(tick_fn)
+public surface_count() -> int = core.app_surface_count()
+
+# Telemetry & Platform Info
+public backend_name() -> String = plat.platform_backend_name()
+public env_int(name: String, default_val: int) -> int = plat.platform_get_env_int(name, default_val)
+public frame_draw_calls() -> int = paint.frame_draw_calls()
+public frame_instances() -> int = paint.frame_instances()
+public tree_node_count() -> int = layout.tree_node_count()
+
+# Declarative Widget Tree Builders
+public begin_tree(rtl: bool = false, dark: bool = true, transparent_bg: bool = false) -> void:
+  layout.tree_begin(rtl, dark, transparent_bg)
+
+public col(parent: int, padding: double = 0.0, gap: double = 12.0, flex: double = 0.0) -> int:
+  return layout.col(parent, padding, gap, flex)
+
+public row(parent: int, padding: double = 0.0, gap: double = 12.0, flex: double = 0.0) -> int:
+  return layout.row(parent, padding, gap, flex)
+
+public card(parent: int, padding: double = 18.0, gap: double = 12.0, radius: double = 16.0, flex: double = 0.0) -> int:
+  return layout.card(parent, padding, gap, radius, flex)
+
+public text(parent: int, label: String, font_size: double = 16.0, muted: bool = false, color: u32 = 0 to u32) -> int:
+  return layout.text(parent, label, font_size, muted, color)
+
+public button(parent: int, label: String, action_id: int, variant: int = BTN_PRIMARY, flex: double = 0.0) -> int:
+  return layout.button(parent, label, action_id, variant, flex)
+
+public badge(parent: int, label: String, bg: u32, fg: u32) -> int:
+  return layout.badge(parent, label, bg, fg)
+
+public toggle_switch(parent: int, label: String, action_id: int, checked: bool) -> int:
+  return layout.toggle_switch(parent, label, action_id, checked)
+
+public progress_bar(parent: int, ratio: double, color: u32 = 0 to u32, slot: int = 0) -> int:
+  return layout.progress_bar(parent, ratio, color, slot)
+
+public divider(parent: int) -> int:
+  return layout.divider(parent)
+
+public spacer(parent: int, size: double = 8.0, flex: double = 0.0) -> int:
+  return layout.spacer(parent, size, flex)
+
+# Unified 4-Platform Application Runner
+public run(
+  title: String,
+  width: int = 1080,
+  height: int = 700,
+  on_build: CFn<(i32, i32) -> i32> = null,
+  on_action: CFn<(i32) -> void> = null
+) -> void:
+  plat.platform_run(title, width, height, on_build, on_action)

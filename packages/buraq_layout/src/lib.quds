@@ -1,0 +1,588 @@
+# buraq_layout — Declarative Retained Widget Tree (Measure -> Layout -> HitTest -> Paint)
+# True 2-pass Flexbox (Column/Row/Card), automatic Global RTL/LTR mirroring, Spring Motion & Zero-Alloc UTF-8 Arena.
+
+use buraq_core as core
+use buraq_paint as paint
+
+# Node kinds
+public const NK_COLUMN: int   = 1
+public const NK_ROW: int      = 2
+public const NK_CARD: int     = 3
+public const NK_TEXT: int     = 4
+public const NK_BUTTON: int   = 5
+public const NK_BADGE: int    = 6
+public const NK_SWITCH: int   = 7
+public const NK_PROGRESS: int = 8
+public const NK_DIVIDER: int  = 9
+public const NK_SPACER: int   = 10
+
+# Button styles
+public const BTN_PRIMARY: int   = 0
+public const BTN_SECONDARY: int = 1
+public const BTN_ACCENT: int    = 2
+public const BTN_GHOST: int     = 3
+
+# Theme Palette (Adaptive Dark / Light)
+public value class Theme:
+  dark: bool = true
+  bg: u32 = 0 to u32
+  surface: u32 = 0 to u32
+  surface_hi: u32 = 0 to u32
+  surface_border: u32 = 0 to u32
+  text: u32 = 0 to u32
+  text_muted: u32 = 0 to u32
+  primary: u32 = 0 to u32
+  primary_hi: u32 = 0 to u32
+  primary_text: u32 = 0 to u32
+  accent: u32 = 0 to u32
+  accent_hi: u32 = 0 to u32
+  secondary: u32 = 0 to u32
+  secondary_hi: u32 = 0 to u32
+  elev_shadow: u32 = 0 to u32
+  divider: u32 = 0 to u32
+
+public theme_dark() -> Theme:
+  return Theme(
+    dark: true,
+    bg: core.rgb(11, 16, 30),
+    surface: core.rgb(20, 29, 52),
+    surface_hi: core.rgb(27, 39, 68),
+    surface_border: core.rgba(148, 178, 232, 42),
+    text: core.rgb(241, 246, 255),
+    text_muted: core.rgb(154, 174, 209),
+    primary: core.rgb(235, 177, 46),
+    primary_hi: core.rgb(248, 200, 78),
+    primary_text: core.rgb(15, 20, 35),
+    accent: core.rgb(34, 184, 207),
+    accent_hi: core.rgb(66, 208, 230),
+    secondary: core.rgb(34, 47, 80),
+    secondary_hi: core.rgb(48, 65, 108),
+    elev_shadow: core.rgba(2, 6, 18, 130),
+    divider: core.rgba(148, 178, 232, 34)
+  )
+
+public theme_light() -> Theme:
+  return Theme(
+    dark: false,
+    bg: core.rgb(243, 246, 252),
+    surface: core.rgb(255, 255, 255),
+    surface_hi: core.rgb(248, 250, 255),
+    surface_border: core.rgba(28, 48, 88, 30),
+    text: core.rgb(18, 28, 48),
+    text_muted: core.rgb(92, 108, 138),
+    primary: core.rgb(204, 142, 20),
+    primary_hi: core.rgb(224, 162, 36),
+    primary_text: core.rgb(255, 255, 255),
+    accent: core.rgb(14, 138, 168),
+    accent_hi: core.rgb(22, 162, 196),
+    secondary: core.rgb(228, 235, 248),
+    secondary_hi: core.rgb(212, 223, 242),
+    elev_shadow: core.rgba(18, 32, 64, 34),
+    divider: core.rgba(28, 48, 88, 24)
+  )
+
+# =========================================================================
+# Retained Node Pool + Zero-Allocation UTF-8 Text Arena
+# =========================================================================
+const MAX_NODES: int = 256
+const STR_ARENA_CAP: int = 32768
+
+public value class Node:
+  kind: int = 0
+  parent: int = -1
+  first_child: int = -1
+  next_sibling: int = -1
+  last_child: int = -1
+  action_id: int = 0
+  variant: int = 0
+  text_off: int = 0
+  text_len: int = 0
+  font_size: double = 16.0
+  padding: double = 0.0
+  gap: double = 12.0
+  radius: double = 12.0
+  fixed_w: double = 0.0
+  fixed_h: double = 0.0
+  flex: double = 0.0
+  color: u32 = 0 to u32
+  color2: u32 = 0 to u32
+  value_f: double = 0.0
+  checked: bool = false
+  # Computed during Measure -> Layout
+  meas_w: double = 0.0
+  meas_h: double = 0.0
+  x: double = 0.0
+  y: double = 0.0
+  w: double = 0.0
+  h: double = 0.0
+
+static var g_nodes: [Node; 256] = [Node(); 256]
+static var g_node_count: int = 0
+static var g_str_arena: [u8; 32768] = [0 to u8; 32768]
+static var g_str_used: int = 0
+static var g_rtl: bool = false
+static var g_dark: bool = true
+static var g_transparent_bg: bool = false
+static var g_hovered_action: int = 0
+static var g_clicked_action: int = 0
+
+arena_push(s: String) -> int:
+  n = s.byteLength
+  off = g_str_used
+  if n <= 0 or off + n + 1 >= STR_ARENA_CAP:
+    return off
+  unsafe:
+    src = s.asCStr()
+    for i in 0..<n:
+      g_str_arena[off + i] = src.offset(i).read()
+    g_str_arena[off + n] = 0 to u8
+  g_str_used = off + n + 1
+  return off
+
+# Smooth spring-animated values keyed by slot (0..31)
+static var g_springs: [core.Spring; 32] = [core.Spring(); 32]
+static var g_spring_inited: [i32; 32] = [0 to i32; 32]
+
+spring_value(slot: int, target: double, dt: double) -> double:
+  if slot < 0 or slot >= 32:
+    return target
+  if g_spring_inited[slot] == (0 to i32):
+    g_springs[slot] = core.Spring(pos: target, vel: 0.0, target: target, stiffness: 260.0, damping: 24.0)
+    g_spring_inited[slot] = 1 to i32
+    return target
+  var s = g_springs[slot]
+  s.target = target
+  s = core.spring_step(s, dt)
+  g_springs[slot] = s
+  return s.pos
+
+# =========================================================================
+# Declarative Tree Builder API (Zero Heap Allocations!)
+# =========================================================================
+public tree_begin(rtl: bool, dark: bool, transparent_bg: bool) -> void:
+  g_node_count = 0
+  g_str_used = 0
+  g_rtl = rtl
+  g_dark = dark
+  g_transparent_bg = transparent_bg
+
+public tree_is_rtl() -> bool = g_rtl
+public tree_is_dark() -> bool = g_dark
+public tree_clicked_action() -> int = g_clicked_action
+public tree_node_count() -> int = g_node_count
+
+alloc_node(kind: int, parent: int) -> int:
+  if g_node_count >= MAX_NODES:
+    return -1
+  id = g_node_count
+  g_node_count = g_node_count + 1
+  g_nodes[id] = Node(kind: kind, parent: parent, first_child: -1, next_sibling: -1, last_child: -1)
+  if parent >= 0 and parent < MAX_NODES:
+    var p = g_nodes[parent]
+    if p.first_child < 0:
+      p.first_child = id
+      p.last_child = id
+    else:
+      var prev = g_nodes[p.last_child]
+      prev.next_sibling = id
+      g_nodes[p.last_child] = prev
+      p.last_child = id
+    g_nodes[parent] = p
+  return id
+
+public col(parent: int, padding: double = 0.0, gap: double = 12.0, flex: double = 0.0) -> int:
+  id = alloc_node(NK_COLUMN, parent)
+  if id >= 0:
+    var n = g_nodes[id]
+    n.padding = padding
+    n.gap = gap
+    n.flex = flex
+    g_nodes[id] = n
+  return id
+
+public row(parent: int, padding: double = 0.0, gap: double = 12.0, flex: double = 0.0) -> int:
+  id = alloc_node(NK_ROW, parent)
+  if id >= 0:
+    var n = g_nodes[id]
+    n.padding = padding
+    n.gap = gap
+    n.flex = flex
+    g_nodes[id] = n
+  return id
+
+public card(parent: int, padding: double = 18.0, gap: double = 12.0, radius: double = 16.0, flex: double = 0.0) -> int:
+  id = alloc_node(NK_CARD, parent)
+  if id >= 0:
+    var n = g_nodes[id]
+    n.padding = padding
+    n.gap = gap
+    n.radius = radius
+    n.flex = flex
+    g_nodes[id] = n
+  return id
+
+public text(parent: int, label: String, font_size: double = 16.0, muted: bool = false, color: u32 = 0 to u32) -> int:
+  id = alloc_node(NK_TEXT, parent)
+  if id >= 0:
+    var n = g_nodes[id]
+    n.text_off = arena_push(label)
+    n.text_len = label.byteLength
+    n.font_size = font_size
+    n.variant = if muted: 1 else: 0
+    n.color = color
+    g_nodes[id] = n
+  return id
+
+public button(parent: int, label: String, action_id: int, variant: int = BTN_PRIMARY, flex: double = 0.0) -> int:
+  id = alloc_node(NK_BUTTON, parent)
+  if id >= 0:
+    var n = g_nodes[id]
+    n.text_off = arena_push(label)
+    n.text_len = label.byteLength
+    n.action_id = action_id
+    n.variant = variant
+    n.font_size = 15.0
+    n.radius = 11.0
+    n.fixed_h = 40.0
+    n.flex = flex
+    g_nodes[id] = n
+  return id
+
+public badge(parent: int, label: String, bg: u32, fg: u32) -> int:
+  id = alloc_node(NK_BADGE, parent)
+  if id >= 0:
+    var n = g_nodes[id]
+    n.text_off = arena_push(label)
+    n.text_len = label.byteLength
+    n.font_size = 13.0
+    n.color = bg
+    n.color2 = fg
+    n.radius = 999.0
+    n.fixed_h = 28.0
+    g_nodes[id] = n
+  return id
+
+public toggle_switch(parent: int, label: String, action_id: int, checked: bool) -> int:
+  id = alloc_node(NK_SWITCH, parent)
+  if id >= 0:
+    var n = g_nodes[id]
+    n.text_off = arena_push(label)
+    n.text_len = label.byteLength
+    n.action_id = action_id
+    n.checked = checked
+    n.font_size = 15.0
+    n.fixed_h = 34.0
+    g_nodes[id] = n
+  return id
+
+public progress_bar(parent: int, ratio: double, color: u32 = 0 to u32, slot: int = 0) -> int:
+  id = alloc_node(NK_PROGRESS, parent)
+  if id >= 0:
+    var n = g_nodes[id]
+    n.value_f = core.clamp_f64(ratio, 0.0, 1.0)
+    n.color = color
+    n.action_id = slot
+    n.fixed_h = 11.0
+    g_nodes[id] = n
+  return id
+
+public divider(parent: int) -> int:
+  id = alloc_node(NK_DIVIDER, parent)
+  if id >= 0:
+    var n = g_nodes[id]
+    n.fixed_h = 1.0
+    g_nodes[id] = n
+  return id
+
+public spacer(parent: int, size: double = 8.0, flex: double = 0.0) -> int:
+  id = alloc_node(NK_SPACER, parent)
+  if id >= 0:
+    var n = g_nodes[id]
+    n.fixed_w = size
+    n.fixed_h = size
+    n.flex = flex
+    g_nodes[id] = n
+  return id
+
+# =========================================================================
+# Pass 1: Measure (Bottom-Up Intrinsic Sizing)
+# =========================================================================
+node_text_ptr(n: Node) -> Ptr<u8>:
+  unsafe:
+    return g_str_arena.asPtr().offset(n.text_off)
+
+measure_node(id: int, avail_w: double) -> void:
+  if id < 0 or id >= g_node_count:
+    return
+  var n = g_nodes[id]
+  dir = if g_rtl: core.DIR_RTL else: core.DIR_LTR
+
+  if n.kind == NK_TEXT:
+    tp = node_text_ptr(n)
+    n.meas_w = paint.measure_text_ptr(tp, n.text_len, n.font_size, core.DIR_AUTO)
+    n.meas_h = n.font_size * 1.38
+  else if n.kind == NK_BUTTON:
+    tp = node_text_ptr(n)
+    tw = paint.measure_text_ptr(tp, n.text_len, n.font_size, dir)
+    n.meas_w = tw + 30.0
+    if n.meas_w < 80.0:
+      n.meas_w = 80.0
+    n.meas_h = n.fixed_h
+  else if n.kind == NK_BADGE:
+    tp = node_text_ptr(n)
+    tw = paint.measure_text_ptr(tp, n.text_len, n.font_size, core.DIR_AUTO)
+    n.meas_w = tw + 22.0
+    n.meas_h = n.fixed_h
+  else if n.kind == NK_SWITCH:
+    tp = node_text_ptr(n)
+    tw = paint.measure_text_ptr(tp, n.text_len, n.font_size, dir)
+    n.meas_w = tw + 64.0
+    n.meas_h = n.fixed_h
+  else if n.kind == NK_PROGRESS:
+    n.meas_w = avail_w
+    n.meas_h = n.fixed_h
+  else if n.kind == NK_DIVIDER:
+    n.meas_w = avail_w
+    n.meas_h = 1.0
+  else if n.kind == NK_SPACER:
+    n.meas_w = n.fixed_w
+    n.meas_h = n.fixed_h
+  else if n.kind == NK_COLUMN or n.kind == NK_CARD:
+    var inner_w = avail_w - n.padding * 2.0
+    if inner_w < 20.0:
+      inner_w = 20.0
+    var total_h = n.padding * 2.0
+    var max_w = 0.0
+    var count = 0
+    var ch = n.first_child
+    while ch >= 0:
+      measure_node(ch, inner_w)
+      cn = g_nodes[ch]
+      if cn.meas_w > max_w:
+        max_w = cn.meas_w
+      total_h = total_h + cn.meas_h
+      count = count + 1
+      ch = cn.next_sibling
+    if count > 1:
+      total_h = total_h + ((count - 1) to double) * n.gap
+    n.meas_w = max_w + n.padding * 2.0
+    n.meas_h = total_h
+  else if n.kind == NK_ROW:
+    inner_w = avail_w - n.padding * 2.0
+    var total_w = n.padding * 2.0
+    var max_h = 0.0
+    var count = 0
+    var ch = n.first_child
+    while ch >= 0:
+      measure_node(ch, inner_w)
+      cn = g_nodes[ch]
+      total_w = total_w + cn.meas_w
+      if cn.meas_h > max_h:
+        max_h = cn.meas_h
+      count = count + 1
+      ch = cn.next_sibling
+    if count > 1:
+      total_w = total_w + ((count - 1) to double) * n.gap
+    n.meas_w = total_w
+    n.meas_h = max_h + n.padding * 2.0
+
+  g_nodes[id] = n
+
+# =========================================================================
+# Pass 2: Layout (Top-Down Flexbox + Automatic Global RTL/LTR Mirroring)
+# =========================================================================
+layout_node(id: int, x: double, y: double, w: double, h: double) -> void:
+  if id < 0 or id >= g_node_count:
+    return
+  var n = g_nodes[id]
+  n.x = x
+  n.y = y
+  n.w = w
+  n.h = h
+  g_nodes[id] = n
+
+  if n.kind == NK_COLUMN or n.kind == NK_CARD:
+    inner_x = x + n.padding
+    inner_w = w - n.padding * 2.0
+    inner_h = h - n.padding * 2.0
+    var fixed_h_sum = 0.0
+    var flex_sum = 0.0
+    var count = 0
+    var ch = n.first_child
+    while ch >= 0:
+      cn = g_nodes[ch]
+      if cn.flex > 0.0:
+        flex_sum = flex_sum + cn.flex
+      else:
+        fixed_h_sum = fixed_h_sum + cn.meas_h
+      count = count + 1
+      ch = cn.next_sibling
+    gaps_h = if count > 1: ((count - 1) to double) * n.gap else: 0.0
+    var rem_h = inner_h - fixed_h_sum - gaps_h
+    if rem_h < 0.0:
+      rem_h = 0.0
+
+    var cur_y = y + n.padding
+    ch = n.first_child
+    while ch >= 0:
+      cn = g_nodes[ch]
+      ch_h = if cn.flex > 0.0 and flex_sum > 0.0: (rem_h * cn.flex / flex_sum) else: cn.meas_h
+      layout_node(ch, inner_x, cur_y, inner_w, ch_h)
+      cur_y = cur_y + ch_h + n.gap
+      ch = cn.next_sibling
+
+  else if n.kind == NK_ROW:
+    inner_w = w - n.padding * 2.0
+    inner_h = h - n.padding * 2.0
+    var fixed_w_sum = 0.0
+    var flex_sum = 0.0
+    var count = 0
+    var ch = n.first_child
+    while ch >= 0:
+      cn = g_nodes[ch]
+      if cn.flex > 0.0:
+        flex_sum = flex_sum + cn.flex
+      else:
+        fixed_w_sum = fixed_w_sum + cn.meas_w
+      count = count + 1
+      ch = cn.next_sibling
+    gaps_w = if count > 1: ((count - 1) to double) * n.gap else: 0.0
+    var rem_w = inner_w - fixed_w_sum - gaps_w
+    if rem_w < 0.0:
+      rem_w = 0.0
+
+    # Automatic RTL/LTR horizontal flow!
+    var cur_x = if g_rtl: (x + w - n.padding) else: (x + n.padding)
+    ch = n.first_child
+    while ch >= 0:
+      cn = g_nodes[ch]
+      ch_w = if cn.flex > 0.0 and flex_sum > 0.0: (rem_w * cn.flex / flex_sum) else: cn.meas_w
+      ch_h = if cn.kind == NK_CARD or cn.kind == NK_COLUMN: inner_h else: (if cn.meas_h < inner_h: cn.meas_h else: inner_h)
+      ch_y = y + n.padding + (inner_h - ch_h) * 0.5
+      if g_rtl:
+        cur_x = cur_x - ch_w
+        layout_node(ch, cur_x, ch_y, ch_w, ch_h)
+        cur_x = cur_x - n.gap
+      else:
+        layout_node(ch, cur_x, ch_y, ch_w, ch_h)
+        cur_x = cur_x + ch_w + n.gap
+      ch = cn.next_sibling
+
+# =========================================================================
+# Pass 3: Hit-Testing + Paint (Batched SDF GPU Submission)
+# =========================================================================
+hit_test_tree(inp: core.InputState) -> void:
+  g_hovered_action = 0
+  g_clicked_action = 0
+  for i in 0..<g_node_count:
+    n = g_nodes[i]
+    if n.action_id > 0 and (n.kind == NK_BUTTON or n.kind == NK_SWITCH):
+      if inp.mx >= n.x and inp.mx <= (n.x + n.w) and inp.my >= n.y and inp.my <= (n.y + n.h):
+        g_hovered_action = n.action_id
+        if inp.just_released:
+          g_clicked_action = n.action_id
+
+paint_node(id: int, th: Theme, dt: double) -> void:
+  if id < 0 or id >= g_node_count:
+    return
+  n = g_nodes[id]
+
+  if n.kind == NK_CARD:
+    paint.draw_shadow(n.x, n.y + 4.0, n.w, n.h, n.radius, 12.0, th.elev_shadow)
+    paint.draw_gradient_rect(n.x, n.y, n.w, n.h, n.radius, th.surface_hi, th.surface, 0.0)
+    paint.draw_border(n.x, n.y, n.w, n.h, n.radius, 1.0, th.surface_border)
+    var ch = n.first_child
+    while ch >= 0:
+      paint_node(ch, th, dt)
+      ch = g_nodes[ch].next_sibling
+
+  else if n.kind == NK_COLUMN or n.kind == NK_ROW:
+    var ch = n.first_child
+    while ch >= 0:
+      paint_node(ch, th, dt)
+      ch = g_nodes[ch].next_sibling
+
+  else if n.kind == NK_TEXT:
+    tp = node_text_ptr(n)
+    col = if n.color != (0 to u32): n.color else: (if n.variant == 1: th.text_muted else: th.text)
+    tw = paint.measure_text_ptr(tp, n.text_len, n.font_size, core.DIR_AUTO)
+    tx = if g_rtl: (n.x + n.w - tw) else: n.x
+    paint.draw_text_ptr(tx, n.y, tp, n.text_len, n.font_size, col, core.DIR_AUTO)
+
+  else if n.kind == NK_BUTTON:
+    tp = node_text_ptr(n)
+    hov = (n.action_id > 0 and g_hovered_action == n.action_id)
+    var bg_top = th.primary_hi
+    var bg_bot = th.primary
+    var fg = th.primary_text
+    if n.variant == BTN_SECONDARY:
+      bg_top = if hov: th.secondary_hi else: th.secondary
+      bg_bot = th.secondary
+      fg = th.text
+    else if n.variant == BTN_ACCENT:
+      bg_top = if hov: th.accent_hi else: th.accent
+      bg_bot = th.accent
+      fg = core.rgb(255, 255, 255)
+    else if n.variant == BTN_GHOST:
+      bg_top = if hov: th.secondary else: core.rgba(0, 0, 0, 0)
+      bg_bot = bg_top
+      fg = th.text
+    else:
+      if hov:
+        bg_top = th.primary_hi
+        bg_bot = th.primary_hi
+    if n.variant != BTN_GHOST:
+      paint.draw_shadow(n.x, n.y + 3.0, n.w, n.h, n.radius, 8.0, th.elev_shadow)
+    paint.draw_gradient_rect(n.x, n.y, n.w, n.h, n.radius, bg_top, bg_bot, 0.0)
+    if n.variant == BTN_SECONDARY or n.variant == BTN_GHOST:
+      paint.draw_border(n.x, n.y, n.w, n.h, n.radius, 1.0, th.surface_border)
+    paint.draw_text_centered_ptr(n.x, n.y, n.w, n.h, tp, n.text_len, n.font_size, fg, core.DIR_AUTO)
+
+  else if n.kind == NK_BADGE:
+    tp = node_text_ptr(n)
+    paint.draw_rect(n.x, n.y, n.w, n.h, n.radius, n.color)
+    paint.draw_text_centered_ptr(n.x, n.y, n.w, n.h, tp, n.text_len, n.font_size, n.color2, core.DIR_AUTO)
+
+  else if n.kind == NK_SWITCH:
+    tp = node_text_ptr(n)
+    t = spring_value(n.action_id % 32, if n.checked: 1.0 else: 0.0, dt)
+    track_w = 48.0
+    track_h = 26.0
+    track_y = n.y + (n.h - track_h) * 0.5
+    track_x = if g_rtl: n.x else: (n.x + n.w - track_w)
+    track_col = if n.checked: th.accent else: th.secondary
+    paint.draw_rect(track_x, track_y, track_w, track_h, 13.0, track_col)
+    paint.draw_border(track_x, track_y, track_w, track_h, 13.0, 1.0, th.surface_border)
+    knob_x = track_x + 3.0 + t * (track_w - 26.0)
+    paint.draw_shadow(knob_x, track_y + 4.0, 20.0, 20.0, 10.0, 4.0, th.elev_shadow)
+    paint.draw_rect(knob_x, track_y + 3.0, 20.0, 20.0, 10.0, core.rgb(255, 255, 255))
+    tw = paint.measure_text_ptr(tp, n.text_len, n.font_size, core.DIR_AUTO)
+    tx = if g_rtl: (n.x + n.w - tw) else: n.x
+    ty = n.y + (n.h - n.font_size * 1.2) * 0.5
+    paint.draw_text_ptr(tx, ty, tp, n.text_len, n.font_size, th.text, core.DIR_AUTO)
+
+  else if n.kind == NK_PROGRESS:
+    t = spring_value(16 + (n.action_id % 16), n.value_f, dt)
+    bar_col = if n.color != (0 to u32): n.color else: th.primary
+    paint.draw_rect(n.x, n.y, n.w, n.h, n.h * 0.5, th.secondary)
+    var fw = n.w * t
+    if fw < n.h and t > 0.01:
+      fw = n.h
+    if fw > 0.5:
+      fx = if g_rtl: (n.x + n.w - fw) else: n.x
+      paint.draw_gradient_rect(fx, n.y, fw, n.h, n.h * 0.5, bar_col, th.accent, 0.0)
+
+  else if n.kind == NK_DIVIDER:
+    paint.draw_rect(n.x, n.y, n.w, 1.0, 0.0, th.divider)
+
+public tree_run_frame(root_id: int, fb_w: int, fb_h: int, inp: core.InputState, dt: double) -> int:
+  th = if g_dark: theme_dark() else: theme_light()
+  bg = if g_transparent_bg: core.rgba(0, 0, 0, 0) else: th.bg
+  paint.begin_frame(fb_w, fb_h, bg)
+  if root_id >= 0 and root_id < g_node_count:
+    measure_node(root_id, fb_w to double)
+    layout_node(root_id, 0.0, 0.0, fb_w to double, fb_h to double)
+    hit_test_tree(inp)
+    paint_node(root_id, th, dt)
+  paint.flush()
+  return g_clicked_action

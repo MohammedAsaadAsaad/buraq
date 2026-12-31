@@ -1,0 +1,13 @@
+[package]
+name = "buraq_platform_android"
+version = "0.1.0"
+edition = "2026"
+description = "Buraq Android platform host (100% pure Quds ANativeActivity + EGL 1.4 + OpenGL ES 3.0)"
+
+[dependencies]
+buraq_core = { path = "../buraq_core" }
+buraq_paint = { path = "../buraq_paint" }
+buraq_layout = { path = "../buraq_layout" }
+
+[target.android]
+links = ["android", "EGL", "GLESv3", "log", "m"]

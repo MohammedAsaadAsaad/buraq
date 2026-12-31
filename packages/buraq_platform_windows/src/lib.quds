@@ -1,0 +1,330 @@
+# buraq_platform_windows — 100% Pure Quds Win32 + Dynamic WGL OpenGL 3.3 Core Host
+# Zero C files, zero header files! Supports mouse/keyboard, dark titlebar & framebuffer verification.
+
+use std/dynlib as dynlib
+use buraq_core as core
+use buraq_paint as paint
+use buraq_layout as layout
+
+value class WndClassExWBuraq:
+  cbSize: u32 = 80 to u32
+  style: u32 = 0 to u32
+  lpfnWndProc: CFn<stdcall (Ptr<void>, u32, u64, i64) -> i64> = null
+  cbClsExtra: i32 = 0 to i32
+  cbWndExtra: i32 = 0 to i32
+  hInstance: Ptr<void> = null
+  hIcon: Ptr<void> = null
+  hCursor: Ptr<void> = null
+  hbrBackground: Ptr<void> = null
+  lpszMenuName: Ptr<u16> = null
+  lpszClassName: Ptr<u16> = null
+  hIconSm: Ptr<void> = null
+
+value class WinMsgBuraq:
+  raw: [u8; 48] = [0 to u8; 48]
+
+value class WinRectBuraq:
+  left: i32 = 0 to i32
+  top: i32 = 0 to i32
+  right: i32 = 0 to i32
+  bottom: i32 = 0 to i32
+
+extern "C" callconv "stdcall":
+  GetModuleHandleW(name: Ptr<u16>) -> Ptr<void>
+  RegisterClassExW(wc: Ptr<WndClassExWBuraq>) -> u16
+  CreateWindowExW(ex: u32, cls: Ptr<u16>, title: Ptr<u16>, style: u32, x: c_int, y: c_int, w: c_int, h: c_int, parent: Ptr<void>, menu: Ptr<void>, inst: Ptr<void>, lp: Ptr<void>) -> Ptr<void>
+  DestroyWindow(hwnd: Ptr<void>) -> c_int
+  ShowWindow(hwnd: Ptr<void>, cmd: c_int) -> c_int
+  UpdateWindow(hwnd: Ptr<void>) -> c_int
+  AdjustWindowRect(rc: Ptr<WinRectBuraq>, style: u32, menu: c_int) -> c_int
+  LoadCursorW(inst: Ptr<void>, id: Ptr<u16>) -> Ptr<void>
+  GetDC(hwnd: Ptr<void>) -> Ptr<void>
+  ReleaseDC(hwnd: Ptr<void>, hdc: Ptr<void>) -> c_int
+  ChoosePixelFormat(hdc: Ptr<void>, pfd: Ptr<void>) -> c_int
+  SetPixelFormat(hdc: Ptr<void>, fmt: c_int, pfd: Ptr<void>) -> c_int
+  SwapBuffers(hdc: Ptr<void>) -> c_int
+  PeekMessageW(msg: Ptr<WinMsgBuraq>, hwnd: Ptr<void>, fmin: u32, fmax: u32, rem: u32) -> c_int
+  TranslateMessage(msg: Ptr<WinMsgBuraq>) -> c_int
+  DispatchMessageW(msg: Ptr<WinMsgBuraq>) -> i64
+  DefWindowProcW(hwnd: Ptr<void>, msg: u32, wp: u64, lp: i64) -> i64
+  PostQuitMessage(code: c_int) -> void
+  DwmSetWindowAttribute(hwnd: Ptr<void>, attr: u32, pv: Ptr<void>, cb: u32) -> i32
+  GetTickCount64() -> u64
+  Sleep(ms: u32) -> void
+
+extern "C":
+  getenv(name: Ptr<u8>) -> Ptr<u8>
+  fopen(path: Ptr<u8>, mode: Ptr<u8>) -> Ptr<void>
+  fwrite(ptr: Ptr<void>, sz: usize, n: usize, f: Ptr<void>) -> usize
+  fclose(f: Ptr<void>) -> c_int
+  malloc(sz: usize) -> Ptr<void>
+  free(ptr: Ptr<void>) -> void
+
+static var g_gl_lib: Ptr<void> = null
+static var g_wglCreateContext: CFn<stdcall (Ptr<void>) -> Ptr<void>> = null
+static var g_wglMakeCurrent: CFn<stdcall (Ptr<void>, Ptr<void>) -> c_int> = null
+static var g_wglDeleteContext: CFn<stdcall (Ptr<void>) -> c_int> = null
+static var g_wglGetProcAddress: CFn<stdcall (Ptr<u8>) -> Ptr<void>> = null
+
+static var g_hwnd: Ptr<void> = null
+static var g_hdc: Ptr<void> = null
+static var g_hglrc: Ptr<void> = null
+static var g_running: bool = false
+static var g_w: int = 1080
+static var g_h: int = 700
+static var g_inp: core.InputState = core.InputState()
+
+@callconv("stdcall")
+wnd_proc_buraq(hwnd: Ptr<void>, msg: u32, wp: u64, lp: i64) -> i64:
+  if msg == (0x0010 to u32) or msg == (0x0002 to u32):
+    g_running = false
+    unsafe:
+      PostQuitMessage(0 to c_int)
+    return 0 to i64
+  if msg == (0x0005 to u32):
+    nw = (lp & 0xFFFF) to int
+    nh = ((lp >> 16) & 0xFFFF) to int
+    if nw > 32 and nh > 32:
+      g_w = nw
+      g_h = nh
+    return 0 to i64
+  if msg == (0x0200 to u32):
+    g_inp.mx = ((lp & 0xFFFF) to i16) to double
+    g_inp.my = (((lp >> 16) & 0xFFFF) to i16) to double
+    return 0 to i64
+  if msg == (0x0201 to u32):
+    g_inp.mx = ((lp & 0xFFFF) to i16) to double
+    g_inp.my = (((lp >> 16) & 0xFFFF) to i16) to double
+    g_inp.down = true
+    g_inp.just_pressed = true
+    return 0 to i64
+  if msg == (0x0202 to u32):
+    g_inp.mx = ((lp & 0xFFFF) to i16) to double
+    g_inp.my = (((lp >> 16) & 0xFFFF) to i16) to double
+    g_inp.down = false
+    g_inp.just_released = true
+    return 0 to i64
+  if msg == (0x0100 to u32):
+    g_inp.key_code = wp to int
+    if wp == (27 to u64):
+      g_running = false
+    return 0 to i64
+  unsafe:
+    return DefWindowProcW(hwnd, msg, wp, lp)
+
+gl_loader(name: Ptr<u8>) -> Ptr<void>:
+  unsafe:
+    if g_wglGetProcAddress != null:
+      p = g_wglGetProcAddress(name)
+      iv = p to int
+      if iv != 0 and iv != 1 and iv != 2 and iv != 3 and iv != -1:
+        return p
+  if g_gl_lib != null:
+    lib = dynlib.DynLib(handle: g_gl_lib)
+    unsafe:
+      return lib.sym(cstr_to_string(name))
+  return null
+
+save_rgba_shot(path: Ptr<u8>, w: int, h: int) -> void:
+  if path == null or w <= 0 or h <= 0:
+    return
+  bytes = (w * h * 4) to usize
+  unsafe:
+    buf = malloc(bytes) to Ptr<u8>
+    if buf == null:
+      return
+    paint.read_framebuffer_rgba(w, h, buf)
+    f = fopen(path, "wb".asCStr())
+    if f != null:
+      var hdr: [u32; 2] = [w to u32, h to u32]
+      fwrite(hdr.asPtr() to Ptr<void>, 4 to usize, 2 to usize, f)
+      fwrite(buf to Ptr<void>, 1 to usize, bytes, f)
+      fclose(f)
+    free(buf to Ptr<void>)
+
+init_window(title: String, width: int, height: int) -> bool:
+  res = dynlib.open("opengl32.dll")
+  if res.isError:
+    return false
+  lib = res.unwrap()
+  g_gl_lib = lib.handle
+
+  unsafe:
+    g_wglCreateContext = lib.sym("wglCreateContext") to CFn<stdcall (Ptr<void>) -> Ptr<void>>
+    g_wglMakeCurrent = lib.sym("wglMakeCurrent") to CFn<stdcall (Ptr<void>, Ptr<void>) -> c_int>
+    g_wglDeleteContext = lib.sym("wglDeleteContext") to CFn<stdcall (Ptr<void>) -> c_int>
+    g_wglGetProcAddress = lib.sym("wglGetProcAddress") to CFn<stdcall (Ptr<u8>) -> Ptr<void>>
+    if g_wglCreateContext == null or g_wglMakeCurrent == null:
+      return false
+
+    hinst = GetModuleHandleW(null)
+    wcls = "BuraqGLWindow".toUtf16()
+    wtitle = title.toUtf16()
+
+    var wc = WndClassExWBuraq(
+      cbSize: 80 to u32,
+      style: 0x0023 to u32,
+      lpfnWndProc: fn_ptr(wnd_proc_buraq),
+      hInstance: hinst,
+      hCursor: LoadCursorW(null, (32512 to usize) to Ptr<u16>),
+      lpszClassName: wcls.asPtr()
+    )
+    RegisterClassExW(addr_of(wc))
+
+    style = 0x00CF0000 to u32
+    var rc = WinRectBuraq(left: 0 to i32, top: 0 to i32, right: width to i32, bottom: height to i32)
+    AdjustWindowRect(addr_of(rc), style, 0 to c_int)
+    ww = (rc.right - rc.left) to c_int
+    wh = (rc.bottom - rc.top) to c_int
+
+    g_w = width
+    g_h = height
+    g_hwnd = CreateWindowExW(0 to u32, wcls.asPtr(), wtitle.asPtr(), style, 40 to c_int, 40 to c_int, ww, wh, null, null, hinst, null)
+    if g_hwnd == null:
+      return false
+
+    var dark: i32 = 1 to i32
+    DwmSetWindowAttribute(g_hwnd, 20 to u32, addr_of(dark) to Ptr<void>, 4 to u32)
+
+    g_hdc = GetDC(g_hwnd)
+    if g_hdc == null:
+      return false
+
+    var pfd: [u8; 40] = [0 to u8; 40]
+    pp = pfd.asPtr()
+    (pp to Ptr<u16>).write(40 to u16)
+    ((pp.offset(2)) to Ptr<u16>).write(1 to u16)
+    ((pp.offset(4)) to Ptr<u32>).write(0x25 to u32)
+    pp.offset(8).write(0 to u8)
+    pp.offset(9).write(32 to u8)
+    pp.offset(16).write(8 to u8)
+    pp.offset(23).write(24 to u8)
+    pp.offset(24).write(8 to u8)
+    pp.offset(26).write(0 to u8)
+
+    pf = ChoosePixelFormat(g_hdc, pp to Ptr<void>)
+    if pf == (0 to c_int):
+      return false
+    if SetPixelFormat(g_hdc, pf, pp to Ptr<void>) == (0 to c_int):
+      return false
+
+    g_hglrc = g_wglCreateContext(g_hdc)
+    if g_hglrc == null:
+      return false
+    if g_wglMakeCurrent(g_hdc, g_hglrc) == (0 to c_int):
+      return false
+
+    ShowWindow(g_hwnd, 5 to c_int)
+    UpdateWindow(g_hwnd)
+
+  g_running = true
+  return true
+
+poll_events() -> bool:
+  if not g_running or g_hwnd == null:
+    return false
+  g_inp.just_pressed = false
+  g_inp.just_released = false
+  g_inp.key_code = 0
+  unsafe:
+    var msg = WinMsgBuraq()
+    while PeekMessageW(addr_of(msg), null, 0 to u32, 0 to u32, 1 to u32) != (0 to c_int):
+      m_id = ((msg.raw.asPtr().offset(8)) to Ptr<u32>).read()
+      if m_id == (0x0012 to u32):
+        g_running = false
+      TranslateMessage(addr_of(msg))
+      DispatchMessageW(addr_of(msg))
+  return g_running
+
+shutdown_window() -> void:
+  g_running = false
+  unsafe:
+    if g_wglMakeCurrent != null:
+      g_wglMakeCurrent(null, null)
+    if g_hglrc != null and g_wglDeleteContext != null:
+      g_wglDeleteContext(g_hglrc)
+      g_hglrc = null
+    if g_hdc != null and g_hwnd != null:
+      ReleaseDC(g_hwnd, g_hdc)
+      g_hdc = null
+    if g_hwnd != null:
+      DestroyWindow(g_hwnd)
+      g_hwnd = null
+  if g_gl_lib != null:
+    lib = dynlib.DynLib(handle: g_gl_lib)
+    lib.close()
+    g_gl_lib = null
+
+public platform_backend_name() -> String = "Windows • GL 3.3"
+
+public platform_get_env_int(name: String, default_val: int) -> int:
+  unsafe:
+    p = getenv(name.asCStr())
+    if p == null:
+      return default_val
+    c = p.read() to int
+    if c >= 48 and c <= 57:
+      return c - 48
+  return default_val
+
+public platform_run(
+  title: String,
+  width: int,
+  height: int,
+  on_build: CFn<(i32, i32) -> i32>,
+  on_action: CFn<(i32) -> void>
+) -> void:
+  if not init_window(title, width, height):
+    print "[buraq_windows] Failed to create Win32/WGL window"
+    return
+  var ok_paint = false
+  unsafe:
+    ok_paint = paint.init_painter(fn_ptr(gl_loader))
+  if not ok_paint:
+    print "[buraq_windows] Failed to initialize OpenGL 3.3 SDF GPU painter"
+    shutdown_window()
+    return
+
+  core.app_register_surface(0)
+  var shot_path: Ptr<u8> = null
+  var t_prev: u64 = 0 to u64
+  unsafe:
+    shot_path = getenv("BURAQ_SHOT".asCStr())
+    t_prev = GetTickCount64()
+  var frame_num = 0
+
+  while poll_events():
+    var t_now: u64 = 0 to u64
+    unsafe:
+      t_now = GetTickCount64()
+    var dt = ((t_now - t_prev) to double) * 0.001
+    if dt < 0.001:
+      dt = 0.016
+    if dt > 0.05:
+      dt = 0.05
+    t_prev = t_now
+
+    core.services_tick(dt)
+    var root_id = -1
+    if on_build != null:
+      unsafe:
+        root_id = on_build(g_w to i32, g_h to i32) to int
+    clicked = layout.tree_run_frame(root_id, g_w, g_h, g_inp, dt)
+    if clicked > 0 and on_action != null:
+      unsafe:
+        on_action(clicked to i32)
+
+    unsafe:
+      if g_hdc != null:
+        SwapBuffers(g_hdc)
+
+    frame_num = frame_num + 1
+    if shot_path != null and frame_num >= 8:
+      save_rgba_shot(shot_path, g_w, g_h)
+      break
+
+    unsafe:
+      Sleep(12 to u32)
+
+  core.app_unregister_surface(0)
+  shutdown_window()

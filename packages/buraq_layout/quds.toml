@@ -1,0 +1,8 @@
+[package]
+name = "buraq_layout"
+version = "0.1.0"
+lib = "src/lib.quds"
+
+[dependencies]
+buraq_core = { path = "../buraq_core" }
+buraq_paint = { path = "../buraq_paint" }
