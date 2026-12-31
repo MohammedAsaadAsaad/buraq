@@ -1950,10 +1950,11 @@ paint_node(id: int, th: Theme, log_w: double, log_h: double, dt: double) -> void
   dir = if g_rtl: core.DIR_RTL else: core.DIR_LTR
 
   if n.kind == NK_SHEET or n.kind == NK_DIALOG:
-    drag_fade = if n.kind == NK_SHEET and n.h > 1.0: core.clamp_f64(1.0 - (g_sheet_drag_y / (n.h * 0.85)), 0.15, 1.0) else: 1.0
-    fade_t = (if n.kind == NK_SHEET and n.parent < 0: core.clamp_f64(g_overlay_spring.pos, 0.0, 1.0) else: 1.0) * drag_fade
-    scrim_a = (96.0 * fade_t) to int
-    paint.draw_rect(0.0, 0.0, log_w, log_h, 0.0, core.rgba(4, 8, 20, scrim_a))
+    is_floating_act = (n.kind == NK_SHEET and n.parent < 0)
+    if not is_floating_act:
+      drag_fade = if n.kind == NK_SHEET and n.h > 1.0: core.clamp_f64(1.0 - (g_sheet_drag_y / (n.h * 0.85)), 0.15, 1.0) else: 1.0
+      scrim_a = (96.0 * drag_fade) to int
+      paint.draw_rect(0.0, 0.0, log_w, log_h, 0.0, core.rgba(4, 8, 20, scrim_a))
     sh_blur = if n.shadow_blur >= 0.0: n.shadow_blur else: 14.0
     if sh_blur > 0.1:
       paint.draw_shadow(n.x, n.y + 4.0, n.w, n.h, n.radius, sh_blur, core.rgba(2, 6, 18, if th.dark: 120 else: 46))
