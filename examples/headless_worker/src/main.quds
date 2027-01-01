@@ -1,0 +1,12 @@
+# A bounded producer hands off two values to the owning thread.
+main():
+  queue = Channel(2)
+  worker = spawn capture(queue) () -> int => if queue.send(13) and queue.send(29): 2 else: 0
+  var sum = 0
+  for i in 0..<2:
+    if let v = queue.recv():
+      sum += v
+  queue.close()
+  if worker.join() != 2:
+    panic "worker cancelled"
+  print sum

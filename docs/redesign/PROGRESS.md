@@ -1,0 +1,11 @@
+# 3.0 development status
+
+- [x] Recovery tag and checkout baseline verified.
+- [x] Linux service-only and worker examples pass without display variables.
+- [x] Keyed sibling reorder, duplicate rejection, removal and box positioning pass.
+- [x] Native PNG alpha and Xvfb window lifecycle examples pass.
+- [x] Hybrid counter survives closing and reopening its window.
+- [~] Historical audit, runtime, graphics, window and view milestones remain partial.
+- [ ] Interactive event pipeline and remaining [roadmap](../architecture/IMPLEMENTATION_ROADMAP.md).
+
+See [test results](TEST_RESULTS.md) and [next session](NEXT_SESSION.md). No release or umbrella cutover.

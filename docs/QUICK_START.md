@@ -1,0 +1,18 @@
+# Buraq 3 development preview
+
+Use Quds commit `3c24241` on branch `buraq-3` with the interpolation ownership and class-list fixes. With both checkouts side by side, run from the Buraq root on Linux x86-64.
+
+```sh
+make -C ../quds build
+export QUDS_HOME="$(cd ../quds && pwd)"
+export PATH="$QUDS_HOME/build:$PATH"
+tests/check.sh --headless
+tests/check.sh
+tests/check.sh --windows
+```
+
+The first command group needs GCC, sanitizer runtimes, binutils and standard Linux utilities. The default suite adds ImageMagick convert and the shared libraries listed in [Native graphics](architecture/NATIVE_GRAPHICS.md). The final invocation requires an X server with depth 32 TrueColor and Shape 1.1. Use an isolated display for integration tests.
+
+Run a finite service with `(cd examples/service_only && quds run src/main.quds)`. It emits three ticks, then stops itself. The worker example uses Quds channels directly. The custom rendering example writes buraq.png to the current directory. Multi-window and hybrid examples are short automated demonstrations and exit on their own.
+
+Use the example manifests for imports. The old umbrella and CLI still target the historical showcase. See [progress](redesign/PROGRESS.md) before choosing APIs.

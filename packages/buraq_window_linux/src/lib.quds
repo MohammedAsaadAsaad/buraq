@@ -1,0 +1,108 @@
+# Linux Xlib LP64 adapter. One connection per independently owned window.
+use buraq_graphics as gfx
+use buraq_view as ui
+
+extern "C":
+  XOpenDisplay(name: Ptr<u8>) -> Ptr<void>
+  XDefaultScreen(d: Ptr<void>) -> i32
+  XRootWindow(d: Ptr<void>, screen: i32) -> u64
+  XMatchVisualInfo(d: Ptr<void>, screen: i32, depth: i32, kind: i32, info: Ptr<u64>) -> i32
+  XCreateColormap(d: Ptr<void>, root: u64, visual: Ptr<void>, alloc: i32) -> u64
+  XCreateWindow(d: Ptr<void>, parent: u64, x: i32, y: i32, w: u32, h: u32, border: u32, depth: i32, kind: u32, visual: Ptr<void>, mask: u64, attrs: Ptr<u64>) -> u64
+  XStoreName(d: Ptr<void>, win: u64, title: Ptr<u8>) -> i32
+  XMapWindow(d: Ptr<void>, win: u64) -> i32
+  XSync(d: Ptr<void>, discard: i32) -> i32
+  XDestroyWindow(d: Ptr<void>, win: u64) -> i32
+  XFreeColormap(d: Ptr<void>, cmap: u64) -> i32
+  XCloseDisplay(d: Ptr<void>) -> i32
+  XShapeQueryVersion(d: Ptr<void>, major: Ptr<i32>, minor: Ptr<i32>) -> i32
+  XShapeCombineRectangles(d: Ptr<void>, win: u64, kind: i32, x: i32, y: i32, rects: Ptr<u16>, count: i32, op: i32, ordering: i32) -> void
+  cairo_xlib_surface_create(d: Ptr<void>, win: u64, visual: Ptr<void>, w: i32, h: i32) -> Ptr<void>
+  cairo_surface_flush(target: Ptr<void>) -> void
+
+paint(canvas: gfx.Canvas, box: ui.RenderBox) -> void:
+  if box.text != "":
+    canvas.text(box.bounds.x, box.bounds.y, box.text)
+  for child in box.children:
+    paint(canvas, child)
+
+public class Window:
+  var display: Ptr<void> = null
+  var handle: u64 = 0
+  var cmap: u64 = 0
+  var canvas: gfx.Canvas = gfx.Canvas()
+  var view: ui.View = ui.View()
+  var width: int = 0
+  var height: int = 0
+
+  close() -> void:
+    if display == null:
+      return
+    view.root.unmount()
+    canvas.dispose()
+    unsafe:
+      if handle != 0:
+        XDestroyWindow(display, handle)
+      if cmap != 0:
+        XFreeColormap(display, cmap)
+      XCloseDisplay(display)
+    display = null
+    handle = 0
+    cmap = 0
+
+  open(title: String, x: int, y: int, w: int, h: int, alpha: bool = false) -> bool:
+    if display != null or w <= 0 or h <= 0 or w > 32767 or h > 32767:
+      return false
+    unsafe:
+      display = XOpenDisplay(null)
+      if display == null:
+        return false
+      screen = XDefaultScreen(display)
+      root = XRootWindow(display, screen)
+      depth = if alpha: 32 else: 24
+      var info: [u64; 8] = [0 to u64; 8]
+      if XMatchVisualInfo(display, screen, depth to i32, 4, info.asPtr()) == 0:
+        close()
+        return false
+      visual = info[0] to Ptr<void>
+      cmap = XCreateColormap(display, root, visual, 0)
+      # XSetWindowAttributes LP64, zero border pixel and explicit colormap.
+      var attrs: [u64; 14] = [0 to u64; 14]
+      attrs[12] = cmap
+      handle = XCreateWindow(display, root, x to i32, y to i32, w to u32, h to u32, 0, depth to i32, 1, visual, 0x2008, attrs.asPtr())
+      if handle == 0 or not canvas.attach(cairo_xlib_surface_create(display, handle, visual, w to i32, h to i32)):
+        close()
+        return false
+      XStoreName(display, handle, title.asCStr())
+      XMapWindow(display, handle)
+      XSync(display, 0)
+    view = ui.View()
+    width = w
+    height = h
+    return true
+
+  input_region(x: int, y: int, w: int, h: int) -> bool:
+    if display == null or x < 0 or y < 0 or x > width or y > height or w < 0 or h < 0 or w > width - x or h > height - y:
+      return false
+    unsafe:
+      var major: i32 = 0
+      var minor: i32 = 0
+      if XShapeQueryVersion(display, addr_of(major), addr_of(minor)) == 0 or (major == 1 and minor < 1):
+        return false
+      var bounds: [u16; 4] = [x to u16, y to u16, w to u16, h to u16]
+      count = if w == 0 or h == 0: 0 else: 1
+      XShapeCombineRectangles(display, handle, 2, 0, 0, bounds.asPtr(), count to i32, 0, 0)
+      XSync(display, 0)
+    return true
+
+  present(config: ui.Widget) -> bool:
+    if display == null or not view.build(config):
+      return false
+    view.layout(width to double, height to double)
+    canvas.clear()
+    canvas.color(0.1, 0.35, 0.6)
+    paint(canvas, view.root.box)
+    unsafe:
+      cairo_surface_flush(canvas.surface)
+      XSync(display, 0)
+    return true

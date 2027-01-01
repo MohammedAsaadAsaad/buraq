@@ -1,0 +1,14 @@
+use buraq_graphics as gfx
+
+main():
+  canvas = gfx.Canvas()
+  if not canvas.image(320, 120):
+    panic "surface creation failed"
+  defer canvas.dispose()
+  canvas.clear()
+  canvas.color(0.0, 0.4, 0.8, 0.5)
+  canvas.rect(8.0, 8.0, 304.0, 104.0)
+  canvas.color(1.0, 1.0, 1.0)
+  canvas.text(24.0, 44.0, "مرحباً بالعالم • Buraq 3")
+  if not canvas.save_png("buraq.png"):
+    panic "PNG export failed"

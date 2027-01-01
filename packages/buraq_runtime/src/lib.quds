@@ -1,0 +1,150 @@
+# Hosted, single-owner service dispatcher. All deadlines are monotonic ms.
+use std/time as clock
+
+public const START: int = 1
+public const TICK: int = 2
+public const STOP: int = 3
+public const EXIT: int = 2
+public const DONE: int = 1
+
+public class Service:
+  name: String
+  period: int
+  handler: (int) -> int
+  dependencies: List<String> = []
+  var active: bool = false
+  var deadline: int = 0
+
+  send(event: int) -> int:
+    callback = handler
+    return callback(event)
+
+public class Application:
+  var services: List<Service> = []
+  var order: List<Service> = []
+  var running: bool = false
+  var dispatching: bool = false
+  var error: String = ""
+
+  register(service: Service) -> bool:
+    if running or service.active or service.period <= 0 or service.period > 2147483647 or service.name == "":
+      return false
+    for item in services:
+      if item.name == service.name:
+        return false
+    services.add(Service(service.name, service.period, service.handler, service.dependencies))
+    return true
+
+  # Resolve the complete graph before invoking user code.
+  resolve() -> bool:
+    if running:
+      return false
+    order = []
+    while order.length < services.length:
+      before = order.length
+      for item in services:
+        var ready = true
+        for previous in order:
+          if previous.name == item.name:
+            ready = false
+        for dependency in item.dependencies:
+          var found = false
+          for previous in order:
+            if previous.name == dependency:
+              found = true
+          if not found:
+            ready = false
+        if ready:
+          order.add(item)
+      if order.length == before:
+        error = "missing or cyclic service dependency"
+        return false
+    return true
+
+  dispatch(item: Service, event: int) -> int:
+    dispatching = true
+    result = item.send(event)
+    dispatching = false
+    return result
+
+  # Dependents occur later in topological order.
+  stop(name: String) -> bool:
+    if not running or dispatching:
+      return false
+    for item in order:
+      if item.active and item.name == name:
+        for other in order:
+          if other.active:
+            for dep in other.dependencies:
+              if dep == name:
+                return false
+        item.active = false
+        if dispatch(item, STOP) != 0:
+          error = "stop failed: {name}"
+          return false
+        return true
+    return false
+
+  shutdown() -> void:
+    if dispatching:
+      return
+    var i = order.length
+    while i > 0:
+      i -= 1
+      item = order[i]
+      if item.active:
+        item.active = false
+        if dispatch(item, STOP) != 0 and error == "":
+          error = "stop failed: {item.name}"
+    running = false
+
+  start(now: int) -> bool:
+    if running or not resolve():
+      return false
+    error = ""
+    running = true
+    for item in order:
+      if dispatch(item, START) != 0:
+        error = "start failed: {item.name}"
+        shutdown()
+        return false
+      item.active = true
+      item.deadline = now + item.period
+    return true
+
+  # Return the delay to the next deadline, or -1 after completion.
+  pump(now: int) -> int:
+    if not running or dispatching:
+      return -1
+    var delay = -1
+    for item in order:
+      if item.active:
+        if now >= item.deadline:
+          result = dispatch(item, TICK)
+          if result == DONE and stop(item.name):
+            continue
+          if result == EXIT:
+            shutdown()
+            return -1
+          if result != 0:
+            error = "tick failed: {item.name}"
+            shutdown()
+            return -1
+          item.deadline = now + item.period
+        remaining = item.deadline - now
+        if delay < 0 or remaining < delay:
+          delay = remaining
+    if delay < 0:
+      shutdown()
+    return delay
+
+  run() -> bool:
+    if not start(clock.monotonic_ms()):
+      return false
+    while running:
+      now = clock.monotonic_ms()
+      delay = pump(now)
+      remaining = now + delay - clock.monotonic_ms()
+      if remaining > 0:
+        clock.wait_ms(remaining)
+    return error == ""

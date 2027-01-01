@@ -1,0 +1,4 @@
+[package]
+name = "buraq_geometry"
+version = "3.0.0-dev"
+edition = "2026"

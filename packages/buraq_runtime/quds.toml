@@ -1,0 +1,4 @@
+[package]
+name = "buraq_runtime"
+version = "3.0.0-dev"
+edition = "2026"

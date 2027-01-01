@@ -1,0 +1,11 @@
+[package]
+name = "hybrid_application"
+version = "0.1.0"
+edition = "2026"
+
+[dependencies]
+buraq_runtime = { path = "../../packages/buraq_runtime" }
+buraq_view = { path = "../../packages/buraq_view" }
+
+[target.linux.dependencies]
+windows = { path = "../../packages/buraq_window_linux" }

@@ -1,0 +1,30 @@
+public value class Size:
+  width: double
+  height: double
+
+public value class Rect:
+  x: double
+  y: double
+  width: double
+  height: double
+
+  contains(px: double, py: double) -> bool:
+    return px >= x and py >= y and px < x + width and py < y + height
+
+public value class BoxConstraints:
+  min_width: double
+  max_width: double
+  min_height: double
+  max_height: double
+
+  valid() -> bool:
+    return min_width >= 0.0 and min_height >= 0.0 and max_width >= min_width and max_height >= min_height
+
+  constrain(w: double, h: double) -> Size:
+    if not valid() or w != w or h != h:
+      panic "invalid box constraints or desired size"
+    width = if w < min_width: min_width else: if w > max_width: max_width else: w
+    height = if h < min_height: min_height else: if h > max_height: max_height else: h
+    if width - width != 0.0 or height - height != 0.0:
+      panic "unbounded layout result"
+    return Size(width, height)

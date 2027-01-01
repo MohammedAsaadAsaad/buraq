@@ -1,0 +1,104 @@
+use buraq_geometry as geo
+
+public const LABEL: int = 0
+public const COLUMN: int = 1
+public const ROW: int = 2
+
+public class Widget:
+  kind: int
+  key: String = ""
+  text: String = ""
+  children: List<Widget> = []
+
+  valid() -> bool:
+    if kind < LABEL or kind > ROW or (kind == LABEL and children.length > 0):
+      return false
+    var seen = Map<String, int>()
+    for child in children:
+      if child.key != "":
+        if seen.contains(child.key):
+          return false
+        seen.set(child.key, 1)
+      if not child.valid():
+        return false
+    return true
+
+public class RenderBox:
+  var bounds: geo.Rect = geo.Rect(0.0, 0.0, 0.0, 0.0)
+  var children: List<RenderBox> = []
+  var text: String = ""
+  var horizontal: bool = false
+
+  layout(x: double, y: double, w: double, h: double) -> void:
+    bounds = geo.Rect(x, y, w, h)
+    if children.length == 0:
+      return
+    n = children.length to double
+    dx = if horizontal: w / n else: 0.0
+    dy = if horizontal: 0.0 else: h / n
+    for i in 0..<children.length:
+      children[i].layout(x + dx * (i to double), y + dy * (i to double), if horizontal: dx else: w, if horizontal: h else: dy)
+
+public class Element:
+  var widget: Widget
+  var box: RenderBox
+  var children: List<Element> = []
+  var mounted: bool = true
+
+  unmount() -> void:
+    mounted = false
+    for child in children:
+      child.unmount()
+    children = []
+    box.children = []
+
+  update(next: Widget) -> void:
+    var keyed = Map<String, int>()
+    for i in 0..<children.length:
+      key = children[i].widget.key
+      if key != "":
+        keyed.set(key, i)
+    var kept = Map<int, int>()
+    var elements: List<Element> = []
+    var boxes: List<RenderBox> = []
+    for i in 0..<next.children.length:
+      config = next.children[i]
+      pos = if config.key == "": i else: keyed.getOr(config.key, -1)
+      if pos >= 0 and pos < children.length and children[pos].widget.kind == config.kind and children[pos].widget.key == config.key:
+        kept.set(pos, 1)
+        children[pos].update(config)
+        elements.add(children[pos])
+        boxes.add(children[pos].box)
+      else:
+        fresh = Element(config, RenderBox())
+        fresh.update(config)
+        elements.add(fresh)
+        boxes.add(fresh.box)
+    for i in 0..<children.length:
+      if not kept.contains(i):
+        children[i].unmount()
+    children = elements
+    box.children = boxes
+    box.text = next.text
+    box.horizontal = next.kind == ROW
+    widget = next
+
+public class View:
+  var root: Element = Element(Widget(COLUMN), RenderBox())
+  var dirty: bool = false
+
+  build(config: Widget) -> bool:
+    if not root.mounted or not config.valid():
+      return false
+    if config.kind != root.widget.kind or config.key != root.widget.key:
+      root.unmount()
+      root = Element(config, RenderBox())
+    root.update(config)
+    dirty = true
+    return true
+
+  layout(width: double, height: double) -> void:
+    constraints = geo.BoxConstraints(0.0, width, 0.0, height)
+    size = constraints.constrain(width, height)
+    root.box.layout(0.0, 0.0, size.width, size.height)
+    dirty = false

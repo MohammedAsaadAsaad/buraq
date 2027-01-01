@@ -1,0 +1,86 @@
+# Linux system adapter. Canvas owns its target and drawing context.
+extern "C":
+  cairo_image_surface_create(format: i32, w: i32, h: i32) -> Ptr<void>
+  cairo_surface_destroy(surface: Ptr<void>) -> void
+  cairo_surface_status(surface: Ptr<void>) -> i32
+  cairo_surface_write_to_png(surface: Ptr<void>, path: Ptr<u8>) -> i32
+  cairo_create(surface: Ptr<void>) -> Ptr<void>
+  cairo_destroy(cr: Ptr<void>) -> void
+  cairo_status(cr: Ptr<void>) -> i32
+  cairo_set_source_rgba(cr: Ptr<void>, r: double, g: double, b: double, a: double) -> void
+  cairo_rectangle(cr: Ptr<void>, x: double, y: double, w: double, h: double) -> void
+  cairo_fill(cr: Ptr<void>) -> void
+  cairo_set_operator(cr: Ptr<void>, op: i32) -> void
+  cairo_paint(cr: Ptr<void>) -> void
+  cairo_move_to(cr: Ptr<void>, x: double, y: double) -> void
+  pango_cairo_create_layout(cr: Ptr<void>) -> Ptr<void>
+  pango_layout_set_text(layout: Ptr<void>, s: Ptr<u8>, n: i32) -> void
+  pango_cairo_show_layout(cr: Ptr<void>, layout: Ptr<void>) -> void
+  g_object_unref(obj: Ptr<void>) -> void
+
+public class Canvas:
+  var surface: Ptr<void> = null
+  var cr: Ptr<void> = null
+
+  dispose() -> void:
+    unsafe:
+      if cr != null:
+        cairo_destroy(cr)
+        cr = null
+      if surface != null:
+        cairo_surface_destroy(surface)
+        surface = null
+
+  attach(target: Ptr<void>) -> bool:
+    if target == null or surface != null:
+      return false
+    surface = target
+    unsafe:
+      if cairo_surface_status(surface) == 0:
+        cr = cairo_create(surface)
+        if cairo_status(cr) == 0:
+          return true
+    dispose()
+    return false
+
+  image(w: int, h: int) -> bool:
+    if surface != null or w <= 0 or h <= 0 or w > 32767 or h > 32767:
+      return false
+    unsafe:
+      return attach(cairo_image_surface_create(0, w to i32, h to i32))
+
+  check() -> void:
+    if cr == null:
+      panic "canvas closed"
+
+  clear() -> void:
+    check()
+    unsafe:
+      cairo_set_operator(cr, 0)
+      cairo_paint(cr)
+      cairo_set_operator(cr, 2)
+
+  color(r: double, g: double, b: double, a: double = 1.0) -> void:
+    check()
+    unsafe:
+      cairo_set_source_rgba(cr, r, g, b, a)
+
+  rect(x: double, y: double, w: double, h: double) -> void:
+    check()
+    unsafe:
+      cairo_rectangle(cr, x, y, w, h)
+      cairo_fill(cr)
+
+  text(x: double, y: double, s: String) -> void:
+    check()
+    unsafe:
+      layout = pango_cairo_create_layout(cr)
+      pango_layout_set_text(layout, s.asCStr(), s.byteLength to i32)
+      cairo_move_to(cr, x, y)
+      pango_cairo_show_layout(cr, layout)
+      g_object_unref(layout)
+
+  save_png(path: String) -> bool:
+    check()
+    unsafe:
+      return cairo_status(cr) == 0 and cairo_surface_write_to_png(surface, path.asCStr()) == 0

@@ -1,0 +1,11 @@
+[package]
+name = "buraq_window_linux"
+version = "3.0.0-dev"
+edition = "2026"
+
+[dependencies]
+buraq_graphics = { path = "../buraq_graphics" }
+buraq_view = { path = "../buraq_view" }
+
+[build]
+links = [":libX11.so.6", ":libXext.so.6"]

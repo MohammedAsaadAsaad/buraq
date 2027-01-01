@@ -1,0 +1,22 @@
+use windows as host
+use buraq_view as ui
+use std/testing as t
+use std/time as clock
+
+main():
+  first = host.Window()
+  second = host.Window()
+  defer first.close()
+  defer second.close()
+  t.assert_true(first.open("Buraq", 10, 30, 320, 180), "main window")
+  t.assert_true(second.open("Buraq ARGB", 350, 30, 320, 180, true), "alpha window")
+  t.assert_true(second.input_region(0, 0, 140, 40), "native input region")
+  for i in 0..<3:
+    label = ui.Widget(ui.LABEL, "counter", "Count {i}")
+    t.assert_true(first.present(ui.Widget(ui.COLUMN, children: [label])), "first")
+    t.assert_true(second.present(ui.Widget(ui.ROW, children: [label])), "second")
+    clock.wait_ms(100)
+  second.close()
+  t.assert_true(first.present(ui.Widget(ui.LABEL, text: "مرحبا")), "remaining view")
+  t.assert_true(second.open("Reopened", 350, 30, 320, 180), "reopen")
+  print "windows passed"

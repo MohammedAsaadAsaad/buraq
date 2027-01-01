@@ -1,0 +1,52 @@
+use buraq_runtime as rt
+use std/testing as t
+
+class Log:
+  var trace: String = ""
+
+  record(id: String, event: int) -> int:
+    trace = "{trace}{id}{event}"
+    return 0
+
+main():
+  log = Log()
+  a = capture(log) (e: int) -> int => log.record("A", e)
+  b = capture(log) (e: int) -> int => log.record("B", e)
+  app = rt.Application()
+  t.assert_true(app.register(rt.Service("B", 20, b, ["A"])), "forward dependency")
+  t.assert_true(not app.start(0), "missing dependency")
+  t.assert_true(app.register(rt.Service("A", 10, a)), "register")
+  t.assert_true(not app.register(rt.Service("A", 1, a)), "duplicate")
+  t.assert_true(app.start(100), "start")
+  t.assert_true(not app.start(100), "double start")
+  t.assert_eq_int(app.pump(109), 1, "deadline")
+  t.assert_eq_int(app.pump(110), 10, "next")
+  t.assert_true(not app.stop("A"), "dependent active")
+  t.assert_true(app.stop("B"), "independent cancellation")
+  t.assert_eq_int(app.pump(180), 10, "coalesce")
+  app.shutdown()
+  app.shutdown()
+  t.assert_eq_str(log.trace, "A1B1A2B3A2A3", "lifecycle")
+  cycle = rt.Application()
+  cycle.register(rt.Service("A", 1, a, ["B"]))
+  cycle.register(rt.Service("B", 1, b, ["A"]))
+  t.assert_true(not cycle.start(0), "cycle")
+  fail = rt.Application()
+  fail.register(rt.Service("A", 1, a))
+  fail.register(rt.Service("bad", 1, (e: int) -> int => -e))
+  t.assert_true(not fail.start(0), "rollback")
+  t.assert_eq_str(log.trace, "A1B1A2B3A2A3A1A3", "rollback order")
+  for i in 0..<100:
+    t.assert_true(app.start(i), "restart")
+    app.shutdown()
+  failing = rt.Application()
+  failing.register(rt.Service("failing", 5, (e: int) -> int => if e == rt.TICK: -1 else: 0))
+  t.assert_true(failing.start(0), "failure scenario starts")
+  t.assert_eq_int(failing.pump(5), -1, "tick failure terminates")
+  t.assert_eq_str(failing.error, "tick failed: failing", "failure detail")
+  queue = Channel(1)
+  t.assert_true(queue.send(1), "fill bounded queue")
+  sender = spawn capture(queue) () -> int => if queue.send(2): 1 else: 0
+  queue.close()
+  t.assert_eq_int(sender.join(), 0, "cancel blocked sender")
+  print "runtime passed"

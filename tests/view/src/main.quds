@@ -1,0 +1,16 @@
+use buraq_view as ui
+use std/testing as t
+
+main():
+  view = ui.View()
+  a = ui.Widget(ui.LABEL, "a", "first")
+  b = ui.Widget(ui.LABEL, "b", "second")
+  t.assert_true(view.build(ui.Widget(ui.COLUMN, children: [a, b])), "initial")
+  old = view.root.children[0]
+  t.assert_true(view.build(ui.Widget(ui.COLUMN, children: [b, a])), "move")
+  view.layout(200.0, 100.0)
+  t.assert_true(old.mounted and old.box.bounds.contains(10.0, 75.0), "identity")
+  t.assert_true(not view.build(ui.Widget(ui.COLUMN, children: [b, b])), "duplicate")
+  t.assert_true(view.build(ui.Widget(ui.COLUMN, children: [b])), "remove")
+  t.assert_true(not old.mounted, "disposed")
+  print "view passed"
