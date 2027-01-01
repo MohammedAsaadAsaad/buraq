@@ -190,6 +190,11 @@ public class Window:
     canvas.clear()
     canvas.color(0.1, 0.35, 0.6)
     paint(canvas, view.root.box)
+    return flush()
+
+  flush() -> bool:
+    if display == null:
+      return false
     unsafe:
       cairo_surface_flush(canvas.surface)
       XSync(display, 0)

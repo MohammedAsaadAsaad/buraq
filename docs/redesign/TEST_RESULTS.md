@@ -7,3 +7,5 @@ DISPLAY=:83 tests/check.sh --windows passed under isolated Xvfb. The script veri
 Linux wait tests exercise eventfd wake from a joined worker, draining, poll timeout, secondary descriptor readiness, removal and disposal under sanitizers.
 
 Linux Xvfb — tests/check.sh --windows passed with resize and expose coalescing, independent frame counts, two synthetic XSendEvent button presses, WM_DELETE_WINDOW on each window, final count 2 and a hybrid service crossing a zero-window interval. Synthetic events test event dispatch only. Native hit testing requires separate verification.
+
+tests/composited.sh passed on Linux x86-64 with Xvfb 1024x768x24 and xcompmgr -n. The fixture creates overlapping blue and ARGB windows, checks three composited root pixels, then verifies XTest routing to the upper and lower windows before and after emptying the input shape. This covers X11 under a virtual compositor. Physical GPU, window manager stacking policy, Wayland and Android remain unverified.

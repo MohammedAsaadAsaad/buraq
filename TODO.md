@@ -1,6 +1,6 @@
 # Buraq 3.0 progress
 
-**In progress — desktop transparency and native input verification.** Follow [checkpoint history](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md) and [test evidence](docs/redesign/TEST_RESULTS.md). Checked items have passing tests. Each implementation checkpoint updates this file before push.
+**Next — observable state and targeted rebuilds.** Follow [checkpoint history](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md) and [test evidence](docs/redesign/TEST_RESULTS.md). Checked items have passing tests. Each implementation checkpoint updates this file before push.
 
 ## Verified baseline
 
@@ -17,7 +17,8 @@
 - [x] Combine native event waits with running service deadlines
 - [x] Route exposure, resize, pointer and window close events per window
 - [x] Exercise two interactive views with shared state and independent redraws
-- [ ] Verify desktop composition and native click-through
+- [x] Verify per-pixel composition and native click-through under Xvfb + xcompmgr
+- [ ] Subscribe views to state changes and dispose subscriptions on unmount
 
 ## Remaining milestones
 

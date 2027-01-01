@@ -1,0 +1,78 @@
+# Only run on an isolated Xvfb display. XTest routes through native hit testing.
+use windows as host
+use std/testing as t
+use std/time as clock
+
+extern "C":
+  XTestFakeMotionEvent(d: Ptr<void>, screen: i32, x: i32, y: i32, delay: u64) -> i32
+  XTestFakeButtonEvent(d: Ptr<void>, button: u32, down: i32, delay: u64) -> i32
+  XSync(d: Ptr<void>, discard: i32) -> i32
+  XDefaultRootWindow(d: Ptr<void>) -> u64
+  XGetImage(d: Ptr<void>, win: u64, x: i32, y: i32, w: u32, h: u32, planes: u64, format: i32) -> Ptr<void>
+  XGetPixel(image: Ptr<void>, x: i32, y: i32) -> u64
+  XDestroyImage(image: Ptr<void>) -> i32
+
+sample(d: Ptr<void>, x: int) -> int:
+  unsafe:
+    img = XGetImage(d, XDefaultRootWindow(d), x to i32, 60, 1, 1, 0xffffff, 2)
+    if img == null:
+      panic "cannot sample isolated display"
+    pixel = XGetPixel(img, 0, 0)
+    XDestroyImage(img)
+    return (pixel to int) & 0xffffff
+
+click(d: Ptr<void>, x: int):
+  unsafe:
+    XTestFakeMotionEvent(d, 0, x to i32, 60, 0)
+    XTestFakeButtonEvent(d, 1, 1, 0)
+    XTestFakeButtonEvent(d, 1, 0, 0)
+    XSync(d, 0)
+
+presses(w: host.Window) -> int:
+  var total = 0
+  unsafe:
+    XSync(w.display, 0)
+  while true:
+    event = w.next_event()
+    if event == host.NONE:
+      break
+    if event == host.PRESS:
+      total += 1
+  return total
+
+main():
+  base = host.Window()
+  top = host.Window()
+  defer base.close()
+  defer top.close()
+  t.assert_true(base.open("Base", 0, 0, 300, 120), "base")
+  t.assert_true(top.open("Overlay", 0, 0, 300, 120, true), "ARGB")
+  t.assert_true(top.input_region(0, 0, 100, 120), "interactive left")
+  base.canvas.color(0.0, 0.0, 1.0)
+  base.canvas.rect(0.0, 0.0, 300.0, 120.0)
+  top.canvas.clear()
+  top.canvas.color(1.0, 0.0, 0.0)
+  top.canvas.rect(0.0, 0.0, 100.0, 120.0)
+  top.canvas.color(1.0, 0.0, 0.0, 0.5)
+  top.canvas.rect(100.0, 0.0, 100.0, 120.0)
+  base.flush()
+  top.flush()
+  d = base.display
+  for i in 0..<50:
+    if sample(d, 50) == 0xff0000 and sample(d, 250) == 255 and sample(d, 150) == 0x80007f:
+      break
+    clock.wait_ms(10)
+  t.assert_eq_int(sample(d, 50), 0xff0000, "opaque")
+  t.assert_eq_int(sample(d, 250), 255, "transparent")
+  mixed = sample(d, 150)
+  t.assert_true(mixed == 0x80007f or mixed == 0x7f0080, "source over")
+  click(d, 50)
+  click(d, 150)
+  click(d, 250)
+  t.assert_eq_int(presses(base), 2, "through translucent and transparent")
+  t.assert_eq_int(presses(top), 1, "interactive region")
+  t.assert_true(top.input_region(0, 0, 0, 0), "ignore all")
+  click(d, 50)
+  t.assert_eq_int(presses(base), 1, "through opaque")
+  t.assert_eq_int(presses(top), 0, "empty region")
+  print "composition and native input passed"

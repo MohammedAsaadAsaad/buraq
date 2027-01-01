@@ -18,3 +18,5 @@ Run a finite service with `(cd examples/service_only && quds run src/main.quds)`
 Use the example manifests for imports. The old umbrella and CLI still target the historical showcase. See [progress](redesign/PROGRESS.md) before choosing APIs.
 
 Run the interactive two-window counter with `(cd examples/counter && quds run src/main.quds)`. Click either window to increment both counts. Close both to exit. The --windows test uses Python 3 and xwininfo on an isolated Xvfb display without a window manager. Keep other applications off this test display.
+
+For the complete Linux check use `tests/composited.sh`. Install Xvfb, xcompmgr, xwininfo and libXtst.so.6 in addition to the dependencies above. The script allocates an isolated display, runs the window suite and checks composited pixels and XTest pointer routing. Run the overlay fixture only through this script.
