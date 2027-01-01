@@ -1,0 +1,32 @@
+# Buraq 3.0 progress
+
+**In progress — Linux event loop and interactive windows.** Follow [checkpoint history](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md) and [test evidence](docs/redesign/TEST_RESULTS.md). Checked items have passing tests. Each implementation checkpoint updates this file before push.
+
+## Verified baseline
+
+- [x] Record historical baseline and fix Quds interpolation ownership and class lists
+- [x] Run a service without a display, inspect dependencies and live mappings
+- [x] Exercise worker cancellation, dependency ordering, rollback and repeated shutdown
+- [x] Preserve keyed sibling identity and test basic layout and removal
+- [x] Draw native text and verify offscreen alpha
+- [x] Create and reopen X11 windows while a timer service continues
+
+## Current work
+
+- [ ] Wait for native events, service deadlines and explicit wakeups
+- [ ] Route exposure, resize, pointer and window close events per window
+- [ ] Exercise two interactive views with shared state and independent redraws
+- [ ] Verify desktop composition and native click-through
+
+## Remaining milestones
+
+- [ ] 0–2 — Finish platform audit, foundation, scoped workers, IPC and native service adapters
+- [ ] 3–5 — Graphics adapters, window lifecycle, stateful elements and inherited dependencies
+- [ ] 6–7 — Constraint layout, painting invalidation, gestures and animation
+- [ ] 8–9 — Arabic editing, IME, virtualized scrolling and navigation
+- [ ] 10 — Android activities, services and authorized overlays
+- [ ] 11–12 — Design systems, accessibility, plugins, assets and gallery
+- [ ] 13 — CLI, templates, tooling and development reload
+- [ ] 14 — Cross-platform validation, size and performance checks, CI and legacy removal
+
+[Build instructions](docs/QUICK_START.md) · [Roadmap](docs/architecture/IMPLEMENTATION_ROADMAP.md) · [Resume](docs/redesign/NEXT_SESSION.md)

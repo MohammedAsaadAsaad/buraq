@@ -1,6 +1,6 @@
 # ⚡ Buraq (براق)
 
-> **3.0 development** — [Build and test the new packages](docs/QUICK_START.md). The showcase, published binaries and platform claims below describe the historical framework.
+> **3.0 development** — [Track progress](TODO.md) · [Build and test the new packages](docs/QUICK_START.md). The showcase, published binaries and platform claims below describe the historical framework.
 
 **Buraq** is a standalone, 100% pure-Quds cross-platform GPU UI framework designed for ultra-compact binaries, 60/120 FPS motion, global multi-script typography, and pixel-consistent rendering across **Linux**, **Windows**, **Android**, and **Web (WebAssembly)** from a single application codebase.
 
