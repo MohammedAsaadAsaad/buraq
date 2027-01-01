@@ -93,6 +93,7 @@ public class Window:
         width = event.fields[14] to int
         height = event.fields[15] to int
         cairo_xlib_surface_set_size(canvas.surface, width to i32, height to i32)
+        view.needs_layout = true
         view.dirty = true
         return REDRAW
       if kind == 12:
@@ -110,7 +111,7 @@ public class Window:
   close() -> void:
     if display == null:
       return
-    view.root.unmount()
+    view.dispose()
     canvas.dispose()
     unsafe:
       if handle != 0:
@@ -183,10 +184,13 @@ public class Window:
   redraw() -> bool:
     if display == null:
       return false
+    view.flush_changes()
     if not view.dirty:
       return true
     frames += 1
-    view.layout(width to double, height to double)
+    if view.needs_layout:
+      view.layout(width to double, height to double)
+    view.dirty = false
     canvas.clear()
     canvas.color(0.1, 0.35, 0.6)
     paint(canvas, view.root.box)

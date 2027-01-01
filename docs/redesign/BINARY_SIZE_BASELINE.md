@@ -13,3 +13,5 @@ Measured with quds build --release --no-cache and stat. Sizes include applicatio
 The historical tracked Linux CLI was 59600 bytes, Windows CLI 163328 and Android APK 569969. These are different workloads and cannot establish a reduction.
 
 After X11 event support the counter measured 47712 bytes, multi-window 47664 and hybrid 55912. Hybrid now includes poll, eventfd, X event routing and resize handling. The service, worker and PNG sample sizes were unchanged.
+
+Reactive labels — counter 51808, multi-window 51760, hybrid 60008 bytes. Service, worker and PNG sizes unchanged. The optional source path is compiled into the common View update method, including for static multi-window (+4096 bytes). Investigate specializing static labels.

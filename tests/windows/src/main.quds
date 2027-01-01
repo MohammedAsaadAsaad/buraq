@@ -1,3 +1,4 @@
+use buraq_state as state
 use windows as host
 use io_wait as io
 use buraq_view as ui
@@ -42,4 +43,19 @@ main():
   t.assert_true(a.prepare(waiter), "buffered expose")
   drain(a)
   t.assert_eq_int(a.frames, old + 2, "damage redrawn")
+  count = state.IntNotifier()
+  t.assert_true(a.present(ui.Widget(ui.LABEL, source: count)), "bind")
+  before = a.frames
+  layouts = a.view.layouts
+  count.set(1)
+  count.set(2)
+  drain(a)
+  drain(a)
+  drain(b)
+  t.assert_eq_int(a.frames, before + 1, "one paint")
+  t.assert_eq_int(a.view.layouts, layouts, "fixed label needs no relayout")
+  t.assert_eq_int(b.frames, other, "unsubscribed window stays idle")
+  t.assert_eq_str(a.view.root.box.text, "2", "latest count")
+  a.close()
+  t.assert_eq_int(count.listener_count(), 0, "unmounted")
   print "events passed"

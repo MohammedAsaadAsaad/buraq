@@ -4,4 +4,5 @@ version = "0.1.0"
 edition = "2026"
 
 [dependencies]
+buraq_state = { path = "../../packages/buraq_state" }
 buraq_view = { path = "../../packages/buraq_view" }

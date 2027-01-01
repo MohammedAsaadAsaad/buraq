@@ -1,3 +1,4 @@
+use buraq_state as state
 use buraq_geometry as geo
 
 public const LABEL: int = 0
@@ -10,7 +11,12 @@ public class Widget:
   text: String = ""
   children: List<Widget> = []
 
+  source: state.IntNotifier? = missing
+
   valid() -> bool:
+    if let observable = source:
+      if kind != LABEL or observable.disposed:
+        return false
     if kind < LABEL or kind > ROW or (kind == LABEL and children.length > 0):
       return false
     var seen = Map<String, int>()
@@ -39,20 +45,62 @@ public class RenderBox:
     for i in 0..<children.length:
       children[i].layout(x + dx * (i to double), y + dy * (i to double), if horizontal: dx else: w, if horizontal: h else: dy)
 
+# A pending change owns only its paint target, never an element or source.
+class LabelChange:
+  target: RenderBox
+  prefix: String
+  var latest: int = 0
+  var queued: bool = false
+  var active: bool = true
+
+class Changes:
+  var pending: List<LabelChange> = []
+
+  enqueue(change: LabelChange, n: int) -> void:
+    change.latest = n
+    if change.active and not change.queued:
+      change.queued = true
+      pending.add(change)
+
+  flush() -> int:
+    var count = 0
+    if pending.length > 0:
+      for change in pending:
+        change.queued = false
+        if change.active:
+          change.target.text = "{change.prefix}{change.latest}"
+          count += 1
+      pending = []
+    return count
+
 public class Element:
   var widget: Widget
   var box: RenderBox
   var children: List<Element> = []
   var mounted: bool = true
 
+  var subscription: int = 0
+  var binding: LabelChange? = missing
+
+  detach() -> void:
+    if let change = binding:
+      change.active = false
+    if let observable = widget.source:
+      if subscription != 0:
+        observable.cancel(subscription)
+    binding = missing
+    subscription = 0
+
   unmount() -> void:
+    detach()
     mounted = false
     for child in children:
       child.unmount()
     children = []
     box.children = []
 
-  update(next: Widget) -> void:
+  update(next: Widget, changes: Changes) -> void:
+    detach()
     var keyed = Map<String, int>()
     for i in 0..<children.length:
       key = children[i].widget.key
@@ -66,12 +114,12 @@ public class Element:
       pos = if config.key == "": i else: keyed.getOr(config.key, -1)
       if pos >= 0 and pos < children.length and children[pos].widget.kind == config.kind and children[pos].widget.key == config.key:
         kept.set(pos, 1)
-        children[pos].update(config)
+        children[pos].update(config, changes)
         elements.add(children[pos])
         boxes.add(children[pos].box)
       else:
         fresh = Element(config, RenderBox())
-        fresh.update(config)
+        fresh.update(config, changes)
         elements.add(fresh)
         boxes.add(fresh.box)
     for i in 0..<children.length:
@@ -80,12 +128,32 @@ public class Element:
     children = elements
     box.children = boxes
     box.text = next.text
+    if let observable = next.source:
+      change = LabelChange(box, next.text)
+      binding = change
+      subscription = observable.subscribe(capture(changes, change) (n: int) -> void => changes.enqueue(change, n))
+      box.text = "{next.text}{observable.current}"
     box.horizontal = next.kind == ROW
     widget = next
 
 public class View:
   var root: Element = Element(Widget(COLUMN), RenderBox())
   var dirty: bool = false
+  var needs_layout: bool = false
+  var layouts: int = 0
+
+  var changes: Changes = Changes()
+
+  flush_changes() -> int:
+    count = changes.flush()
+    if count > 0:
+      dirty = true
+    return count
+
+  dispose() -> void:
+    root.unmount()
+    changes.flush()
+    dirty = false
 
   build(config: Widget) -> bool:
     if not root.mounted or not config.valid():
@@ -93,12 +161,16 @@ public class View:
     if config.kind != root.widget.kind or config.key != root.widget.key:
       root.unmount()
       root = Element(config, RenderBox())
-    root.update(config)
+    root.update(config, changes)
+    needs_layout = true
+    changes.flush()
     dirty = true
     return true
 
   layout(width: double, height: double) -> void:
     constraints = geo.BoxConstraints(0.0, width, 0.0, height)
     size = constraints.constrain(width, height)
+    layouts += 1
+    needs_layout = false
     root.box.layout(0.0, 0.0, size.width, size.height)
     dirty = false

@@ -1,3 +1,4 @@
+use buraq_state as state
 use buraq_view as ui
 use std/testing as t
 
@@ -13,4 +14,38 @@ main():
   t.assert_true(not view.build(ui.Widget(ui.COLUMN, children: [b, b])), "duplicate")
   t.assert_true(view.build(ui.Widget(ui.COLUMN, children: [b])), "remove")
   t.assert_true(not old.mounted, "disposed")
+  total = state.IntNotifier(5)
+  label = ui.Widget(ui.LABEL, "count", "Count ", source: total)
+  second = ui.View()
+  unrelated = ui.View()
+  t.assert_true(view.build(ui.Widget(ui.ROW, children: [a, label])), "bound row")
+  t.assert_true(second.build(label) and unrelated.build(b), "independent views")
+  unrelated.layout(80.0, 50.0)
+  t.assert_eq_int(total.listener_count(), 2, "one per mount")
+  box = view.root.children[1].box
+  t.assert_eq_str(box.text, "Count 5", "initial")
+  total.set(6)
+  total.set(7)
+  t.assert_eq_int(view.flush_changes(), 1, "coalesced")
+  t.assert_eq_int(view.flush_changes(), 0, "queue drained")
+  t.assert_eq_str(box.text, "Count 7", "latest")
+  t.assert_eq_str(view.root.children[0].box.text, "first", "static sibling")
+  t.assert_eq_int(second.flush_changes(), 1, "second window")
+  t.assert_true(unrelated.flush_changes() == 0 and not unrelated.dirty, "isolated")
+  total.set(8)
+  second.dispose()
+  t.assert_eq_int(total.listener_count(), 1, "window closed")
+  t.assert_eq_int(second.flush_changes(), 0, "stale callback discarded")
+  t.assert_true(view.build(ui.Widget(ui.ROW, children: [label, a])), "reorder")
+  t.assert_eq_int(total.listener_count(), 1, "no duplicate")
+  replacement = state.IntNotifier(99)
+  t.assert_true(view.build(ui.Widget(ui.ROW, children: [ui.Widget(ui.LABEL, "count", source: replacement)])), "rebind")
+  t.assert_eq_int(total.listener_count(), 0, "old detached")
+  total.set(9)
+  replacement.set(100)
+  t.assert_eq_int(view.flush_changes(), 1, "only replacement")
+  t.assert_eq_str(box.text, "100", "same keyed target")
+  view.dispose()
+  view.dispose()
+  t.assert_eq_int(replacement.listener_count(), 0, "disposed")
   print "view passed"

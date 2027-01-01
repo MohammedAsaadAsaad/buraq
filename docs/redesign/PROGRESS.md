@@ -12,3 +12,4 @@ See [test results](TEST_RESULTS.md) and [next session](NEXT_SESSION.md). No rele
 
 - [x] Linux eventfd and poll, hybrid deadline coordination, exposure and resize, counter input and independent window close. See [tracker](../../TODO.md).
 - [x] Composited X11 alpha and XTest native pointer routing verified through tests/composited.sh.
+- [x] Reactive integer labels subscribe per mounted element, coalesce writes and detach on replacement or unmount. Counter and hybrid examples use bindings.

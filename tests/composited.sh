@@ -20,8 +20,29 @@ for i in {1..100}; do
 done
 grep -qE '^[0-9]+$' "$tmp/display"
 export DISPLAY=":$(cat "$tmp/display")"
+# Short-lived lifecycle fixtures do not require a compositor. Start it only
+# for the pixel and input assertions, and wait for selection ownership.
+tests/check.sh --windows
 xcompmgr -n &
 manager=$!
-tests/check.sh --windows
+python3 - <<'CHECK'
+import ctypes as c
+import time
+
+x = c.CDLL("libX11.so.6")
+x.XOpenDisplay.restype = c.c_void_p
+display = c.c_void_p(x.XOpenDisplay(None))
+if not display:
+    raise SystemExit("Xvfb unavailable")
+x.XInternAtom.restype = c.c_ulong
+atom = c.c_ulong(x.XInternAtom(display, b"_NET_WM_CM_S0", 0))
+for _ in range(100):
+    if x.XGetSelectionOwner(display, atom):
+        break
+    time.sleep(0.02)
+else:
+    raise SystemExit("compositor did not acquire screen 0")
+x.XCloseDisplay(display)
+CHECK
 kill -0 "$server" "$manager"
 timeout 5 "$tmp/overlay"

@@ -1,3 +1,4 @@
+use buraq_state as reactive
 use io_wait as io
 use buraq_runtime as rt
 use buraq_view as ui
@@ -5,18 +6,18 @@ use windows as host
 use std/time as clock
 
 class Counter:
-  var count: int = 0
+  count: reactive.IntNotifier
 
   event(e: int) -> int:
     if e == rt.TICK:
-      count += 1
-      if count == 6:
+      count.set(count.current + 1)
+      if count.current == 6:
         return rt.DONE
     return 0
 
 main():
   app = rt.Application()
-  counter = Counter()
+  counter = Counter(reactive.IntNotifier())
   callback = capture(counter) (e: int) -> int => counter.event(e)
   if not app.register(rt.Service("counter", 50, callback)) or not app.start(clock.monotonic_ms()):
     panic "counter startup failed"
@@ -31,27 +32,30 @@ main():
   while app.running:
     now = clock.monotonic_ms()
     delay = app.pump(now)
-    n = counter.count
+    n = counter.count.current
     if n != previous:
       previous = n
       if n == 0 or n == 4:
         if not window.open("Service monitor", 100, 100, 240, 80):
           panic "cannot open monitor"
+        if not window.present(ui.Widget(ui.LABEL, text: "Count ", source: counter.count)):
+          panic "cannot bind monitor"
       if n == 2:
         window.close()
-      if window.is_open():
-        if not window.present(ui.Widget(ui.LABEL, text: "Count {n}")):
-          panic "cannot update monitor"
+        if counter.count.listener_count() != 0:
+          panic "stale monitor"
     for i in 0..<64:
       if window.next_event() == host.NONE:
         break
     if window.is_open():
       window.redraw()
+      if window.view.root.box.text != "Count {n}":
+        panic "stale service value"
     waiter.reset()
     if delay >= 0 and not window.prepare(waiter):
       remaining = now + delay - clock.monotonic_ms()
       if remaining > 0 and waiter.wait_ms(remaining) == io.FAILED:
         panic "native wait failed"
-  if app.error != "" or counter.count != 6:
+  if app.error != "" or counter.count.current != 6:
     panic "service did not finish"
   print "hybrid passed"

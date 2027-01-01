@@ -1,6 +1,6 @@
 # Buraq 3.0 progress
 
-**Next — observable state and targeted rebuilds.** Follow [checkpoint history](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md) and [test evidence](docs/redesign/TEST_RESULTS.md). Checked items have passing tests. Each implementation checkpoint updates this file before push.
+**Next — widget-level hit testing and gesture dispatch.** Follow [checkpoint history](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md) and [test evidence](docs/redesign/TEST_RESULTS.md). Checked items have passing tests. Each implementation checkpoint updates this file before push.
 
 ## Verified baseline
 
@@ -19,7 +19,9 @@
 - [x] Exercise two interactive views with shared state and independent redraws
 - [x] Verify per-pixel composition and native click-through under Xvfb + xcompmgr
 - [x] Exercise nested notification, cancellation, growth during dispatch and disposal
-- [ ] Subscribe views to state changes and dispose subscriptions on unmount
+- [x] Subscribe views to state changes and dispose subscriptions on unmount
+- [x] Coalesce integer label updates and avoid relayout for fixed geometry
+- [ ] Route pointer interactions to widgets and cancel gestures on unmount
 
 ## Remaining milestones
 
