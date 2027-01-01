@@ -6,7 +6,7 @@ q="$QUDS_HOME/build/quds"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 export XDG_CACHE_HOME="$out/cache"
-for suite in runtime view; do
+for suite in runtime view wait; do
   (cd "tests/$suite" && timeout 30 "$q" run src/main.quds --no-cache --sanitize --leak-check)
 done
 build_example() {

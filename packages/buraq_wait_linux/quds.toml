@@ -1,0 +1,4 @@
+[package]
+name = "buraq_wait_linux"
+version = "3.0.0-dev"
+edition = "2026"

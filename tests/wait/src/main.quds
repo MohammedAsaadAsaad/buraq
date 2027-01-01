@@ -1,0 +1,24 @@
+use io_wait as io
+use std/testing as t
+use std/time as clock
+
+main():
+  loop_set = io.WaitSet()
+  other = io.WaitSet()
+  t.assert_true(loop_set.open() and other.open(), "eventfd")
+  defer other.dispose()
+  fd = loop_set.wake
+  worker = spawn capture(fd) () -> int => if io.signal_wake(fd): 1 else: 0
+  t.assert_eq_int(loop_set.wait_ms(1000), io.WAKE, "worker wakes owner")
+  t.assert_eq_int(worker.join(), 1, "worker joined")
+  before = clock.monotonic_ms()
+  t.assert_eq_int(loop_set.wait_ms(10), io.TIMEOUT, "drained")
+  t.assert_true(clock.monotonic_ms() >= before + 9, "deadline")
+  t.assert_true(loop_set.watch(other.wake), "watch")
+  t.assert_true(io.signal_wake(other.wake), "signal second")
+  t.assert_eq_int(loop_set.wait_ms(100), io.INPUT, "other ready")
+  loop_set.reset()
+  t.assert_eq_int(loop_set.wait_ms(0), io.TIMEOUT, "removed")
+  loop_set.dispose()
+  t.assert_eq_int(loop_set.wait_ms(0), io.FAILED, "closed")
+  print "wait passed"

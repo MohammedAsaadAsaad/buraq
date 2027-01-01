@@ -13,7 +13,8 @@
 
 ## Current work
 
-- [ ] Wait for native events, service deadlines and explicit wakeups
+- [x] Test Linux descriptor readiness, timer timeout and explicit worker wakeup
+- [ ] Combine native event waits with running service deadlines
 - [ ] Route exposure, resize, pointer and window close events per window
 - [ ] Exercise two interactive views with shared state and independent redraws
 - [ ] Verify desktop composition and native click-through

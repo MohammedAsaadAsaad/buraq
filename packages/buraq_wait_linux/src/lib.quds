@@ -1,0 +1,73 @@
+# Linux pollfd has an int descriptor followed by two short fields.
+extern "C":
+  eventfd(initial: u32, flags: i32) -> i32
+  eventfd_write(fd: i32, amount: u64) -> i32
+  eventfd_read(fd: i32, amount: Ptr<u64>) -> i32
+  close(fd: i32) -> i32
+  poll(items: Ptr<i32>, count: usize, timeout: i32) -> i32
+  __errno_location() -> Ptr<i32>
+
+public const TIMEOUT: int = 0
+public const WAKE: int = 1
+public const INPUT: int = 2
+public const FAILED: int = -1
+public const INTERRUPTED: int = 3
+
+# Send from a worker using a borrowed descriptor. Join before disposing.
+public signal_wake(fd: i32) -> bool:
+  unsafe:
+    return fd >= 0 and eventfd_write(fd, 1) == 0
+
+public class WaitSet:
+  var wake: i32 = -1
+  var items: [i32; 128] = [0 to i32; 128]
+  var count: int = 0
+
+  open() -> bool:
+    if wake >= 0:
+      return false
+    unsafe:
+      # EFD_NONBLOCK | EFD_CLOEXEC
+      wake = eventfd(0, 0x80800)
+    reset()
+    return wake >= 0
+
+  reset() -> void:
+    count = 0
+    watch(wake)
+
+  watch(fd: i32) -> bool:
+    if fd < 0 or count >= 64:
+      return false
+    items[count * 2] = fd
+    items[count * 2 + 1] = 1
+    count += 1
+    return true
+
+  wait_ms(delay: int) -> int:
+    if wake < 0 or delay < -1 or delay > 2147483647:
+      return FAILED
+    unsafe:
+      n = poll(items.asPtr(), count to usize, delay to i32)
+      if n < 0:
+        if __errno_location().read() == 4:
+          return INTERRUPTED
+        return FAILED
+      if n == 0:
+        return TIMEOUT
+      for i in 0..<count:
+        if ((items[i * 2 + 1] >> 16) & 56) != 0:
+          return FAILED
+      if (items[1] >> 16) != 0:
+        var total: u64 = 0
+        if eventfd_read(wake, addr_of(total)) != 0:
+          return FAILED
+        return WAKE
+    return INPUT
+
+  dispose() -> void:
+    if wake >= 0:
+      unsafe:
+        close(wake)
+      wake = -1
+      count = 0
