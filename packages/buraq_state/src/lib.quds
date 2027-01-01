@@ -1,0 +1,66 @@
+# Synchronous, owner-thread observable. Subscription IDs are local to the source.
+class Listener:
+  id: int
+  callback: (int) -> void
+  var active: bool = true
+
+public class IntNotifier:
+  var current: int = 0
+  var disposed: bool = false
+  var listeners: List<Listener> = []
+  var serial: int = 0
+  var depth: int = 0
+  var removed: int = 0
+
+  listener_count() -> int = listeners.length - removed
+
+  subscribe(callback: (int) -> void) -> int:
+    if disposed:
+      return 0
+    serial += 1
+    listeners.add(Listener(serial, callback))
+    return serial
+
+  compact() -> void:
+    if depth == 0 and removed > 0:
+      var live: List<Listener> = []
+      for item in listeners:
+        if item.active:
+          live.add(item)
+      listeners = live
+      removed = 0
+
+  cancel(id: int) -> bool:
+    var changed = false
+    for item in listeners:
+      if item.id == id and item.active:
+        item.active = false
+        removed += 1
+        changed = true
+        break
+    compact()
+    return changed
+
+  dispose() -> void:
+    disposed = true
+    for item in listeners:
+      item.active = false
+    removed = listeners.length
+    compact()
+
+  set(next: int) -> bool:
+    if disposed or next == current:
+      return false
+    current = next
+    depth += 1
+    # Snapshot the bound only. Re-read the slot after each callback because
+    # subscribing during dispatch can relocate the list's backing storage.
+    limit = listeners.length
+    for i in 0..<limit:
+      item = listeners[i]
+      if item.active:
+        callback = item.callback
+        callback(current)
+    depth -= 1
+    compact()
+    return true

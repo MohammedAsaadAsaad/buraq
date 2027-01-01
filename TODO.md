@@ -18,6 +18,7 @@
 - [x] Route exposure, resize, pointer and window close events per window
 - [x] Exercise two interactive views with shared state and independent redraws
 - [x] Verify per-pixel composition and native click-through under Xvfb + xcompmgr
+- [x] Exercise nested notification, cancellation, growth during dispatch and disposal
 - [ ] Subscribe views to state changes and dispose subscriptions on unmount
 
 ## Remaining milestones

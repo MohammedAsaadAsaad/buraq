@@ -1,0 +1,40 @@
+use buraq_state as state
+use std/testing as t
+
+class Probe:
+  source: state.IntNotifier
+  var calls: int = 0
+  var victim: int = 0
+  var late: int = 0
+
+  record(n: int) -> void:
+    late += n
+
+  mutate(n: int) -> void:
+    calls += 1
+    if n == 1:
+      t.assert_true(source.cancel(victim), "cancel pending listener")
+      target = self
+      for i in 0..<10:
+        source.subscribe(capture(target) (v: int) -> void => target.record(v))
+      source.set(2)
+    if n == 3:
+      source.dispose()
+
+main():
+  source = state.IntNotifier()
+  p = Probe(source)
+  first = source.subscribe(capture(p) (n: int) -> void => p.mutate(n))
+  p.victim = source.subscribe(capture(p) (n: int) -> void => p.record(n))
+  t.assert_true(source.set(1), "change")
+  t.assert_eq_int(p.calls, 2, "nested change")
+  t.assert_eq_int(p.late, 20, "new listeners join nested dispatch only")
+  t.assert_eq_int(source.listener_count(), 11, "compaction")
+  t.assert_true(not source.cancel(p.victim), "stale cancellation")
+  t.assert_true(not source.set(2), "same state")
+  source.set(3)
+  t.assert_eq_int(p.late, 20, "dispose stops dispatch")
+  t.assert_eq_int(source.listener_count(), 0, "disposed")
+  t.assert_true(not source.set(4) and not source.cancel(first), "disposed operations")
+  t.assert_eq_int(source.subscribe(capture(p) (n: int) -> void => p.record(n)), 0, "disposed subscription")
+  print "state passed"

@@ -1,0 +1,4 @@
+[package]
+name = "buraq_state"
+version = "3.0.0-dev"
+edition = "2026"
