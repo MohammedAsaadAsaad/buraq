@@ -1,0 +1,11 @@
+[package]
+name = "windows_app"
+version = "0.1.0"
+edition = "2026"
+
+[dependencies]
+buraq_view = { path = "../../packages/buraq_view" }
+
+[target.linux.dependencies]
+io_wait = { path = "../../packages/buraq_wait_linux" }
+windows = { path = "../../packages/buraq_window_linux" }

@@ -9,3 +9,5 @@
 - [ ] Interactive event pipeline and remaining [roadmap](../architecture/IMPLEMENTATION_ROADMAP.md).
 
 See [test results](TEST_RESULTS.md) and [next session](NEXT_SESSION.md). No release or umbrella cutover.
+
+- [x] Linux eventfd and poll, hybrid deadline coordination, exposure and resize, counter input and independent window close. See [tracker](../../TODO.md).

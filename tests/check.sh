@@ -43,6 +43,14 @@ build_example custom_rendering
   ./custom_rendering
   test "$(convert buraq.png -format '%[fx:p{0,0}.a==0&&p{10,10}.a>0.49&&p{10,10}.a<0.51&&maxima.a>0.9]' info:)" = 1
 )
+build_example counter
+if [[ ${1:-} == --windows ]]; then
+  (cd tests/windows && "$q" build src/main.quds --no-cache -o "$out/events")
+  timeout 5 "$out/events"
+  python3 tests/counter_x11.py "$out/counter"
+else
+  echo "SKIP interactive X11 checks (use --windows on isolated Xvfb)"
+fi
 for name in multi_window hybrid_application; do
   build_example "$name"
   if [[ ${1:-} == --windows ]]; then

@@ -1,3 +1,4 @@
+use io_wait as io
 use buraq_runtime as rt
 use buraq_view as ui
 use windows as host
@@ -22,19 +23,35 @@ main():
   defer app.shutdown()
   window = host.Window()
   defer window.close()
+  waiter = io.WaitSet()
+  if not waiter.open():
+    panic "eventfd unavailable"
+  defer waiter.dispose()
+  var previous = -1
   while app.running:
-    delay = app.pump(clock.monotonic_ms())
+    now = clock.monotonic_ms()
+    delay = app.pump(now)
     n = counter.count
-    if n == 0 or n == 4:
-      if not window.open("Service monitor", 100, 100, 240, 80):
-        panic "cannot open monitor"
-    if n == 2:
-      window.close()
-    if n < 2 or n >= 4:
-      if not window.present(ui.Widget(ui.LABEL, text: "Count {n}")):
-        panic "cannot update monitor"
-    if delay > 0:
-      clock.wait_ms(delay)
+    if n != previous:
+      previous = n
+      if n == 0 or n == 4:
+        if not window.open("Service monitor", 100, 100, 240, 80):
+          panic "cannot open monitor"
+      if n == 2:
+        window.close()
+      if window.is_open():
+        if not window.present(ui.Widget(ui.LABEL, text: "Count {n}")):
+          panic "cannot update monitor"
+    for i in 0..<64:
+      if window.next_event() == host.NONE:
+        break
+    if window.is_open():
+      window.redraw()
+    waiter.reset()
+    if delay >= 0 and not window.prepare(waiter):
+      remaining = now + delay - clock.monotonic_ms()
+      if remaining > 0 and waiter.wait_ms(remaining) == io.FAILED:
+        panic "native wait failed"
   if app.error != "" or counter.count != 6:
     panic "service did not finish"
   print "hybrid passed"

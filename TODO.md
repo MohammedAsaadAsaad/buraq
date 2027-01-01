@@ -1,6 +1,6 @@
 # Buraq 3.0 progress
 
-**In progress — Linux event loop and interactive windows.** Follow [checkpoint history](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md) and [test evidence](docs/redesign/TEST_RESULTS.md). Checked items have passing tests. Each implementation checkpoint updates this file before push.
+**In progress — desktop transparency and native input verification.** Follow [checkpoint history](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md) and [test evidence](docs/redesign/TEST_RESULTS.md). Checked items have passing tests. Each implementation checkpoint updates this file before push.
 
 ## Verified baseline
 
@@ -14,9 +14,9 @@
 ## Current work
 
 - [x] Test Linux descriptor readiness, timer timeout and explicit worker wakeup
-- [ ] Combine native event waits with running service deadlines
-- [ ] Route exposure, resize, pointer and window close events per window
-- [ ] Exercise two interactive views with shared state and independent redraws
+- [x] Combine native event waits with running service deadlines
+- [x] Route exposure, resize, pointer and window close events per window
+- [x] Exercise two interactive views with shared state and independent redraws
 - [ ] Verify desktop composition and native click-through
 
 ## Remaining milestones

@@ -4,6 +4,7 @@ version = "3.0.0-dev"
 edition = "2026"
 
 [dependencies]
+io_wait = { path = "../buraq_wait_linux" }
 buraq_graphics = { path = "../buraq_graphics" }
 buraq_view = { path = "../buraq_view" }
 

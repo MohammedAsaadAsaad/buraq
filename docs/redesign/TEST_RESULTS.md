@@ -5,3 +5,5 @@ Quds make -j3 test passed 18/18 normal and 18/18 sanitized unit tests, 166 end-t
 DISPLAY=:83 tests/check.sh --windows passed under isolated Xvfb. The script verifies service output, worker sum, headless linkage, PNG alpha samples, window recreation and hybrid completion. Runtime and view fixtures use Quds leak checks plus sanitizers. The additional tick failure and blocked sender cancellation assertions passed in tests/check.sh --headless. Native examples ran in release mode. No native leak, pointer pass-through or compositor verification yet.
 
 Linux wait tests exercise eventfd wake from a joined worker, draining, poll timeout, secondary descriptor readiness, removal and disposal under sanitizers.
+
+Linux Xvfb — tests/check.sh --windows passed with resize and expose coalescing, independent frame counts, two synthetic XSendEvent button presses, WM_DELETE_WINDOW on each window, final count 2 and a hybrid service crossing a zero-window interval. Synthetic events test event dispatch only. Native hit testing requires separate verification.

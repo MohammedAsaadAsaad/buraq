@@ -11,3 +11,5 @@ Measured with quds build --release --no-cache and stat. Sizes include applicatio
 | hybrid_application | 51736 |
 
 The historical tracked Linux CLI was 59600 bytes, Windows CLI 163328 and Android APK 569969. These are different workloads and cannot establish a reduction.
+
+After X11 event support the counter measured 47712 bytes, multi-window 47664 and hybrid 55912. Hybrid now includes poll, eventfd, X event routing and resize handling. The service, worker and PNG sample sizes were unchanged.

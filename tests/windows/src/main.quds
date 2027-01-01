@@ -1,0 +1,45 @@
+use windows as host
+use io_wait as io
+use buraq_view as ui
+use std/testing as t
+
+extern "C":
+  XResizeWindow(d: Ptr<void>, win: u64, w: u32, h: u32) -> i32
+  XClearArea(d: Ptr<void>, win: u64, x: i32, y: i32, w: u32, h: u32, exposures: i32) -> i32
+  XSync(d: Ptr<void>, discard: i32) -> i32
+
+drain(w: host.Window):
+  while w.next_event() != host.NONE:
+    continue
+  t.assert_true(w.redraw(), "flush damage")
+
+main():
+  a = host.Window()
+  b = host.Window()
+  defer a.close()
+  defer b.close()
+  t.assert_true(a.open("A", 0, 0, 200, 100) and b.open("B", 300, 0, 200, 100), "two windows")
+  label = ui.Widget(ui.LABEL, "x", "hello")
+  t.assert_true(a.present(label) and b.present(label), "initial")
+  drain(a)
+  drain(b)
+  old = a.frames
+  other = b.frames
+  unsafe:
+    XResizeWindow(a.display, a.handle, 250, 125)
+    XSync(a.display, 0)
+  drain(a)
+  drain(b)
+  t.assert_eq_int(a.frames, old + 1, "coalesced resize")
+  t.assert_eq_int(b.frames, other, "unrelated window")
+  t.assert_true(a.view.root.box.bounds.contains(249.0, 124.0), "resized geometry")
+  unsafe:
+    XClearArea(a.display, a.handle, 0, 0, 10, 10, 1)
+    XSync(a.display, 0)
+  waiter = io.WaitSet()
+  t.assert_true(waiter.open(), "waiter")
+  defer waiter.dispose()
+  t.assert_true(a.prepare(waiter), "buffered expose")
+  drain(a)
+  t.assert_eq_int(a.frames, old + 2, "damage redrawn")
+  print "events passed"

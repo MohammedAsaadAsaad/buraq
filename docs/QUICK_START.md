@@ -16,3 +16,5 @@ The first command group needs GCC, sanitizer runtimes, binutils and standard Lin
 Run a finite service with `(cd examples/service_only && quds run src/main.quds)`. It emits three ticks, then stops itself. The worker example uses Quds channels directly. The custom rendering example writes buraq.png to the current directory. Multi-window and hybrid examples are short automated demonstrations and exit on their own.
 
 Use the example manifests for imports. The old umbrella and CLI still target the historical showcase. See [progress](redesign/PROGRESS.md) before choosing APIs.
+
+Run the interactive two-window counter with `(cd examples/counter && quds run src/main.quds)`. Click either window to increment both counts. Close both to exit. The --windows test uses Python 3 and xwininfo on an isolated Xvfb display without a window manager. Keep other applications off this test display.

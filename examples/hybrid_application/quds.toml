@@ -8,4 +8,5 @@ buraq_runtime = { path = "../../packages/buraq_runtime" }
 buraq_view = { path = "../../packages/buraq_view" }
 
 [target.linux.dependencies]
+io_wait = { path = "../../packages/buraq_wait_linux" }
 windows = { path = "../../packages/buraq_window_linux" }

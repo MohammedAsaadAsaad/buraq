@@ -1,0 +1,49 @@
+use windows as host
+use io_wait as io
+use buraq_view as ui
+
+class Counter:
+  var count: int = 0
+
+  drain(window: host.Window) -> void:
+    for i in 0..<64:
+      event = window.next_event()
+      if event == host.NONE or event == host.CLOSED:
+        break
+      if event == host.PRESS and window.button == 1:
+        if window.view.root.box.bounds.contains(window.pointer_x to double, window.pointer_y to double):
+          count += 1
+
+  render(window: host.Window, changed: bool) -> void:
+    if window.is_open():
+      if changed:
+        message = ui.Widget(ui.LABEL, "total", "Count {count}")
+        hint = ui.Widget(ui.LABEL, "hint", "Click to increment • اضغط للزيادة")
+        if not window.present(ui.Widget(ui.COLUMN, children: [message, hint])):
+          panic "presentation failed"
+      else:
+        window.redraw()
+
+main():
+  first = host.Window()
+  second = host.Window()
+  waiter = io.WaitSet()
+  defer first.close()
+  defer second.close()
+  defer waiter.dispose()
+  if not waiter.open() or not first.open("Counter A", 30, 50, 320, 100) or not second.open("Counter B", 380, 50, 320, 100):
+    panic "cannot open counter views"
+  state = Counter()
+  var shown = -1
+  while first.is_open() or second.is_open():
+    state.drain(first)
+    state.drain(second)
+    state.render(first, shown != state.count)
+    state.render(second, shown != state.count)
+    shown = state.count
+    waiter.reset()
+    if not first.prepare(waiter) and not second.prepare(waiter):
+      if first.is_open() or second.is_open():
+        if waiter.wait_ms(-1) == io.FAILED:
+          panic "X11 wait failed"
+  print "final count {shown}"

@@ -2,7 +2,28 @@
 use buraq_graphics as gfx
 use buraq_view as ui
 
+use io_wait as io
+
+public const NONE: int = 0
+public const REDRAW: int = 1
+public const PRESS: int = 2
+public const CLOSED: int = 3
+public const OTHER: int = 4
+public const RELEASE: int = 5
+public const MOTION: int = 6
+
+# Xlib LP64. The long view enforces native alignment.
+union NativeEvent:
+  words: [u64; 24]
+  fields: [i32; 48]
+
 extern "C":
+  XConnectionNumber(d: Ptr<void>) -> i32
+  XPending(d: Ptr<void>) -> i32
+  XNextEvent(d: Ptr<void>, event: Ptr<NativeEvent>) -> i32
+  XInternAtom(d: Ptr<void>, name: Ptr<u8>, only_existing: i32) -> u64
+  XSetWMProtocols(d: Ptr<void>, win: u64, atoms: Ptr<u64>, n: i32) -> i32
+  cairo_xlib_surface_set_size(target: Ptr<void>, w: i32, h: i32) -> void
   XOpenDisplay(name: Ptr<u8>) -> Ptr<void>
   XDefaultScreen(d: Ptr<void>) -> i32
   XRootWindow(d: Ptr<void>, screen: i32) -> u64
@@ -34,6 +55,57 @@ public class Window:
   var view: ui.View = ui.View()
   var width: int = 0
   var height: int = 0
+  var pointer_x: int = 0
+  var pointer_y: int = 0
+  var button: int = 0
+  var protocols: u64 = 0
+  var delete_atom: u64 = 0
+  var frames: int = 0
+
+  is_open() -> bool = display != null
+
+  # Check Xlib's buffered events before sleeping on its connection.
+  prepare(waiter: io.WaitSet) -> bool:
+    if display == null:
+      return false
+    unsafe:
+      if not waiter.watch(XConnectionNumber(display)):
+        panic "X11 wait set capacity exceeded"
+      return XPending(display) > 0
+
+  next_event() -> int:
+    if display == null:
+      return NONE
+    var event = NativeEvent()
+    unsafe:
+      if XPending(display) == 0:
+        return NONE
+      XNextEvent(display, addr_of(event))
+      kind = event.fields[0] to int
+      if kind == 33 and event.words[5] == protocols and event.fields[12] == 32 and event.words[7] == delete_atom:
+        close()
+        return CLOSED
+      if kind == 17:
+        handle = 0
+        close()
+        return CLOSED
+      if kind == 22:
+        width = event.fields[14] to int
+        height = event.fields[15] to int
+        cairo_xlib_surface_set_size(canvas.surface, width to i32, height to i32)
+        view.dirty = true
+        return REDRAW
+      if kind == 12:
+        view.dirty = true
+        return REDRAW
+      if kind == 4 or kind == 5 or kind == 6:
+        pointer_x = event.fields[16] to int
+        pointer_y = event.fields[17] to int
+        if kind == 6:
+          return MOTION
+        button = event.fields[21] to int
+        return if kind == 4: PRESS else: RELEASE
+    return OTHER
 
   close() -> void:
     if display == null:
@@ -69,11 +141,19 @@ public class Window:
       # XSetWindowAttributes LP64, zero border pixel and explicit colormap.
       var attrs: [u64; 14] = [0 to u64; 14]
       attrs[12] = cmap
-      handle = XCreateWindow(display, root, x to i32, y to i32, w to u32, h to u32, 0, depth to i32, 1, visual, 0x2008, attrs.asPtr())
+      # StructureNotify, Exposure, PointerMotion, ButtonPress and ButtonRelease.
+      attrs[9] = 0x2804C
+      handle = XCreateWindow(display, root, x to i32, y to i32, w to u32, h to u32, 0, depth to i32, 1, visual, 0x2808, attrs.asPtr())
       if handle == 0 or not canvas.attach(cairo_xlib_surface_create(display, handle, visual, w to i32, h to i32)):
         close()
         return false
       XStoreName(display, handle, title.asCStr())
+      protocols = XInternAtom(display, "WM_PROTOCOLS".asCStr(), 0)
+      delete_atom = XInternAtom(display, "WM_DELETE_WINDOW".asCStr(), 0)
+      var atoms: [u64; 1] = [delete_atom]
+      if XSetWMProtocols(display, handle, atoms.asPtr(), 1) == 0:
+        close()
+        return false
       XMapWindow(display, handle)
       XSync(display, 0)
     view = ui.View()
@@ -98,6 +178,14 @@ public class Window:
   present(config: ui.Widget) -> bool:
     if display == null or not view.build(config):
       return false
+    return redraw()
+
+  redraw() -> bool:
+    if display == null:
+      return false
+    if not view.dirty:
+      return true
+    frames += 1
     view.layout(width to double, height to double)
     canvas.clear()
     canvas.color(0.1, 0.35, 0.6)
