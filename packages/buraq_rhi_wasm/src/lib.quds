@@ -1,8 +1,7 @@
 # buraq_rhi_wasm — 100% Pure Quds WebGL 2.0 RHI Backend (WebAssembly)
 # Pixel-identical SDF Instanced Pipeline matching buraq_rhi_desktop and buraq_rhi_android.
 
-const SDF_VERT_SRC: String = embed_text("../../buraq_rhi/shaders/buraq_sdf_es3.vert")
-const SDF_FRAG_SRC: String = embed_text("../../buraq_rhi/shaders/buraq_sdf_es3.frag")
+use buraq_rhi_shaders as shaders
 
 extern "C":
   buraq_wgl_init(vs_ptr: Ptr<u8>, vs_len: i32, fs_ptr: Ptr<u8>, fs_len: i32, atlas_ptr: Ptr<u8>, atlas_w: i32, atlas_h: i32) -> i32
@@ -17,8 +16,8 @@ public init_gpu(loader: CFn<(Ptr<u8>) -> Ptr<void>>, atlas_r8: Ptr<u8>, atlas_w:
   var ok: i32 = 0 to i32
   unsafe:
     ok = buraq_wgl_init(
-      SDF_VERT_SRC.asCStr(), SDF_VERT_SRC.byteLength to i32,
-      SDF_FRAG_SRC.asCStr(), SDF_FRAG_SRC.byteLength to i32,
+      shaders.SDF_ES3_VERT.asCStr(), shaders.SDF_ES3_VERT.byteLength to i32,
+      shaders.SDF_ES3_FRAG.asCStr(), shaders.SDF_ES3_FRAG.byteLength to i32,
       atlas_r8, atlas_w, atlas_h
     )
   return ok != (0 to i32)

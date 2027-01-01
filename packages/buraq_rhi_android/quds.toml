@@ -3,5 +3,8 @@ name = "buraq_rhi_android"
 version = "0.1.0"
 lib = "src/lib.quds"
 
+[dependencies]
+buraq_rhi_shaders = { path = "../buraq_rhi_shaders" }
+
 [target.android]
 links = ["GLESv3", "log"]

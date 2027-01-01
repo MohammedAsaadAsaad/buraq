@@ -4,8 +4,8 @@
 # How Assets Work in Buraq:
 #   1. Place images (.bimg / .bmp / .tga), text/JSON files, or fonts inside your app's `assets/` folder.
 #   2. Embed them directly into the executable/APK/Wasm at compile time with Quds built-in intrinsics:
-#        const HERO_BANNER = embed_bytes("../assets/buraq_hero.bimg")
-#        const APP_CONFIG  = embed_text("../assets/config.json")
+#        const HERO_BANNER = embed_bytes("assets/buraq_hero.bimg")   # relative to your package root
+#        const APP_CONFIG  = embed_text("assets/config.json")
 #   3. Upload once to a GPU image slot (0..7) and render anywhere with crisp SDF rounded corners:
 #        unsafe: assets.ensure_image(0, HERO_BANNER.asPtr(), HERO_BANNER.length)
 #        ui.image(0, height: 148.0, radius: 18.0)

@@ -1,0 +1,7 @@
+# Buraq RHI shader sources, owned by this package and embedded at compile time.
+# Asset paths are relative to this package's root (the folder holding quds.toml).
+
+public const SDF_ES3_VERT: String = embed_text("shaders/buraq_sdf_es3.vert")
+public const SDF_ES3_FRAG: String = embed_text("shaders/buraq_sdf_es3.frag")
+public const SDF_GL3_VERT: String = embed_text("shaders/buraq_sdf_gl3.vert")
+public const SDF_GL3_FRAG: String = embed_text("shaders/buraq_sdf_gl3.frag")

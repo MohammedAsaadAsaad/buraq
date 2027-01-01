@@ -7,16 +7,16 @@ use std/process as proc
 
 const BURAQ_VERSION: String = "0.1.0"
 
-const TPL_VSCODE_SETTINGS: String = embed_text("../templates/vscode_settings.json")
-const TPL_VSCODE_TASKS: String    = embed_text("../templates/vscode_tasks.json")
-const TPL_VSCODE_LAUNCH: String   = embed_text("../templates/vscode_launch.json")
-const TPL_NEOVIM_LUA: String      = embed_text("../templates/neovim_lsp.lua")
-const TPL_HELIX_TOML: String      = embed_text("../templates/helix_languages.toml")
-const TPL_ZED_JSON: String        = embed_text("../templates/zed_settings.json")
-const TPL_SETUP_LINUX: String     = embed_text("../templates/setup_linux.sh")
-const TPL_SETUP_MACOS: String     = embed_text("../templates/setup_macos.sh")
-const TPL_SETUP_WINDOWS: String   = embed_text("../templates/setup_windows.ps1")
-const TPL_STARTER_MAIN: String    = embed_text("../templates/starter_main.quds")
+const TPL_VSCODE_SETTINGS: String = embed_text("templates/vscode_settings.json")
+const TPL_VSCODE_TASKS: String    = embed_text("templates/vscode_tasks.json")
+const TPL_VSCODE_LAUNCH: String   = embed_text("templates/vscode_launch.json")
+const TPL_NEOVIM_LUA: String      = embed_text("templates/neovim_lsp.lua")
+const TPL_HELIX_TOML: String      = embed_text("templates/helix_languages.toml")
+const TPL_ZED_JSON: String        = embed_text("templates/zed_settings.json")
+const TPL_SETUP_LINUX: String     = embed_text("templates/setup_linux.sh")
+const TPL_SETUP_MACOS: String     = embed_text("templates/setup_macos.sh")
+const TPL_SETUP_WINDOWS: String   = embed_text("templates/setup_windows.ps1")
+const TPL_STARTER_MAIN: String    = embed_text("templates/starter_main.quds")
 
 has_cmd(name: String, is_win: bool) -> bool:
   cmd = if is_win: "where {name} >nul 2>&1" else: "command -v {name} >/dev/null 2>&1"

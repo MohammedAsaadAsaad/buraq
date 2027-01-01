@@ -3,8 +3,8 @@
 
 use buraq_core as core
 
-const ATLAS_RLE  = embed_bytes("../assets/buraq_atlas.rle")
-const GLYPHS_BIN = embed_bytes("../assets/buraq_glyphs.bin")
+const ATLAS_RLE  = embed_bytes("assets/buraq_atlas.rle")
+const GLYPHS_BIN = embed_bytes("assets/buraq_glyphs.bin")
 
 public const ATLAS_W: int = 1024
 public const ATLAS_H: int = 512

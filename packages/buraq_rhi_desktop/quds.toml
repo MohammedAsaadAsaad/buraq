@@ -2,3 +2,6 @@
 name = "buraq_rhi_desktop"
 version = "0.1.0"
 lib = "src/lib.quds"
+
+[dependencies]
+buraq_rhi_shaders = { path = "../buraq_rhi_shaders" }

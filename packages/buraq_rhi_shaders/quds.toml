@@ -1,0 +1,6 @@
+[package]
+name = "buraq_rhi_shaders"
+version = "0.1.0"
+edition = "2026"
+description = "Shared SDF shader sources for the Buraq RHI backends (embedded at compile time)"
+lib = "src/lib.quds"

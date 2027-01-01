@@ -1,6 +1,7 @@
 # buraq_rhi_android — 100% Pure Quds OpenGL ES 3.0 RHI Backend (Multi-Activity Context Safe!)
 # Supports 2 independent EGLContexts (MainActivity slot 0 + Transparent OverlayActivity slot 1).
 
+use buraq_rhi_shaders as shaders
 const GL_COLOR_BUFFER_BIT: u32    = 0x00004000 to u32
 const GL_TRIANGLES: u32           = 0x0004 to u32
 const GL_ONE: u32                 = 0x0001 to u32
@@ -31,8 +32,6 @@ const GL_VERTEX_SHADER: u32       = 0x8B31 to u32
 const GL_COMPILE_STATUS: u32      = 0x8B81 to u32
 const GL_LINK_STATUS: u32         = 0x8B82 to u32
 
-const SDF_VERT_SRC: String = embed_text("../../buraq_rhi/shaders/buraq_sdf_es3.vert")
-const SDF_FRAG_SRC: String = embed_text("../../buraq_rhi/shaders/buraq_sdf_es3.frag")
 
 extern "C":
   glViewport(x: i32, y: i32, w: i32, h: i32) -> void
@@ -108,8 +107,8 @@ public init_gpu(loader: CFn<(Ptr<u8>) -> Ptr<void>>, atlas_r8: Ptr<u8>, atlas_w:
   s = g_slot
   for k in 0..<8:
     g_img_tex[s * 8 + k] = 0 to u32
-  vs = compile_sh(GL_VERTEX_SHADER, SDF_VERT_SRC)
-  fs = compile_sh(GL_FRAGMENT_SHADER, SDF_FRAG_SRC)
+  vs = compile_sh(GL_VERTEX_SHADER, shaders.SDF_ES3_VERT)
+  fs = compile_sh(GL_FRAGMENT_SHADER, shaders.SDF_ES3_FRAG)
   if vs == (0 to u32) or fs == (0 to u32):
     return false
   unsafe:
