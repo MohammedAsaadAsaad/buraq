@@ -15,3 +15,8 @@ The historical tracked Linux CLI was 59600 bytes, Windows CLI 163328 and Android
 After X11 event support the counter measured 47712 bytes, multi-window 47664 and hybrid 55912. Hybrid now includes poll, eventfd, X event routing and resize handling. The service, worker and PNG sample sizes were unchanged.
 
 Reactive labels — counter 51808, multi-window 51760, hybrid 60008 bytes. Service, worker and PNG sizes unchanged. The optional source path is compiled into the common View update method, including for static multi-window (+4096 bytes). Investigate specializing static labels.
+
+Generic bindings with Quds ee5b2fd, tests/composited.sh, Linux x86-64.
+Counter 51808 and hybrid 60008 bytes remained unchanged. The static multi-window
+sample measured 47664 bytes (4096 fewer). Service 26944, worker 18712 and
+custom rendering 18848 bytes. These are executable sizes only.

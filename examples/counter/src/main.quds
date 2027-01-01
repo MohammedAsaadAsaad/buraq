@@ -4,7 +4,7 @@ use io_wait as io
 use buraq_view as ui
 
 class Counter:
-  count: reactive.IntNotifier
+  count: reactive.ValueNotifier<int>
 
   drain(window: host.Window) -> void:
     for i in 0..<64:
@@ -24,9 +24,9 @@ main():
   defer waiter.dispose()
   if not waiter.open() or not first.open("Counter A", 30, 50, 320, 100) or not second.open("Counter B", 380, 50, 320, 100):
     panic "cannot open counter views"
-  count = reactive.IntNotifier()
+  count = reactive.ValueNotifier<int>(0)
   state = Counter(count)
-  message = ui.Widget(ui.LABEL, "total", "Count ", source: count)
+  message = ui.Widget(ui.LABEL, "total", "Count ", source: ui.bind<int>(count, (n: int) -> String => "{n}"))
   hint = ui.Widget(ui.LABEL, "hint", "Click to increment • اضغط للزيادة")
   panel = ui.Widget(ui.COLUMN, children: [message, hint])
   if not first.present(panel) or not second.present(panel):

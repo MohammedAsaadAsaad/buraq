@@ -1,29 +1,29 @@
 # Synchronous, owner-thread observable. Subscription IDs are local to the source.
-class Listener:
+class Listener<T>:
   id: int
-  callback: (int) -> void
+  callback: (T) -> void
   var active: bool = true
 
-public class IntNotifier:
-  var current: int = 0
+public class ValueNotifier<T>:
+  var current: T
   var disposed: bool = false
-  var listeners: List<Listener> = []
+  var listeners: List<Listener<T>> = []
   var serial: int = 0
   var depth: int = 0
   var removed: int = 0
 
   listener_count() -> int = listeners.length - removed
 
-  subscribe(callback: (int) -> void) -> int:
+  subscribe(callback: (T) -> void) -> int:
     if disposed:
       return 0
     serial += 1
-    listeners.add(Listener(serial, callback))
+    listeners.add(Listener<T>(serial, callback))
     return serial
 
   compact() -> void:
     if depth == 0 and removed > 0:
-      var live: List<Listener> = []
+      var live: List<Listener<T>> = []
       for item in listeners:
         if item.active:
           live.add(item)
@@ -48,7 +48,7 @@ public class IntNotifier:
     removed = listeners.length
     compact()
 
-  set(next: int) -> bool:
+  set(next: T) -> bool:
     if disposed or next == current:
       return false
     current = next

@@ -2,7 +2,7 @@ use buraq_state as state
 use std/testing as t
 
 class Probe:
-  source: state.IntNotifier
+  source: state.ValueNotifier<int>
   var calls: int = 0
   var victim: int = 0
   var late: int = 0
@@ -21,8 +21,19 @@ class Probe:
     if n == 3:
       source.dispose()
 
+class Model:
+  id: int
+
 main():
-  source = state.IntNotifier()
+  flags = state.ValueNotifier<bool>(false)
+  t.assert_true(flags.set(true) and flags.current, "boolean state")
+  original = Model(1)
+  models = state.ValueNotifier<Model>(original)
+  t.assert_true(not models.set(original), "same reference")
+  t.assert_true(models.set(Model(2)), "replace reference")
+  t.assert_eq_int(models.current.id, 2, "retain replacement")
+
+  source = state.ValueNotifier<int>(0)
   p = Probe(source)
   first = source.subscribe(capture(p) (n: int) -> void => p.mutate(n))
   p.victim = source.subscribe(capture(p) (n: int) -> void => p.record(n))

@@ -1,6 +1,6 @@
 # Buraq 3 development preview
 
-Use Quds commit `3c24241` on branch `buraq-3` with the interpolation ownership and class-list fixes. With both checkouts side by side, run from the Buraq root on Linux x86-64.
+Use Quds commit `ee5b2fd` on branch `buraq-3` for generic reference classes and specialized closures. With both checkouts side by side, run from the Buraq root on Linux x86-64.
 
 ```sh
 make -C ../quds build

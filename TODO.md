@@ -1,5 +1,8 @@
 # Buraq 3.0 progress
 
+- [x] Quds generic reference classes with explicit type arguments (bc06234)
+- [x] Migrate observable state and reactive label bindings to generic values (Quds ee5b2fd, tests/state and tests/view)
+
 **Next — widget-level hit testing and gesture dispatch.** Follow [checkpoint history](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md) and [test evidence](docs/redesign/TEST_RESULTS.md). Checked items have passing tests. Each implementation checkpoint updates this file before push.
 
 ## Verified baseline

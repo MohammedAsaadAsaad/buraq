@@ -13,3 +13,13 @@ tests/composited.sh passed on Linux x86-64 with Xvfb 1024x768x24 and xcompmgr -n
 tests/state runs under sanitizers and Quds leak checking. It exercises growth during callbacks, nested delivery, cancellation before invocation, equal writes, disposal in a callback and rejected operations after disposal.
 
 Reactive labels — tests/composited.sh passed. Sanitized view checks cover coalescing, keyed movement, source replacement, pending updates on disposal and unrelated views. X11 checks assert one extra frame for two writes, unchanged layout count and no redraw in an unrelated window. Both counter and hybrid scenarios pass. To avoid xcompmgr BadWindow diagnostics on short-lived fixtures, lifecycle checks run on bare Xvfb and the pixel and click-through test waits for xcompmgr selection ownership. The rerun had no BadWindow warnings.
+
+## Generic observables
+
+Quds ee5b2fd, Linux x86-64. tests/composited.sh passed on private Xvfb,
+including counter input, multiple windows, hybrid and native composition.
+tests/view exercises integer and Arabic string bindings in one row, rebinding
+a live key across types with a queued stale write, and disposal. Re-ran
+`quds run src/main.quds --sanitize --leak-check --no-cache` in tests/state
+with boolean and class identity cases alongside the nested dispatch tests.
+Both state and view passed sanitizer and leak checks.

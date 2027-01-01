@@ -5,17 +5,51 @@ public const LABEL: int = 0
 public const COLUMN: int = 1
 public const ROW: int = 2
 
+# Erase T only after formatting, so one tree can host different value types.
+public class Binding:
+  closed: () -> bool
+  read: () -> String
+  attach: (Changes, LabelChange) -> int
+  detach: (int) -> bool
+
+  disposed() -> bool:
+    check = closed
+    return check()
+
+  current() -> String:
+    get_text = read
+    return get_text()
+
+  subscribe(changes: Changes, change: LabelChange) -> int:
+    register = attach
+    return register(changes, change)
+
+  cancel(id: int) -> bool:
+    remove = detach
+    return remove(id)
+
+subscribe_label<T>(source: state.ValueNotifier<T>, format: (T) -> String, changes: Changes, change: LabelChange) -> int:
+  return source.subscribe(capture(format, changes, change) (item: T) -> void => changes.enqueue(change, format(item)))
+
+public bind<T>(source: state.ValueNotifier<T>, format: (T) -> String) -> Binding:
+  return Binding(
+    capture(source) () -> bool => source.disposed,
+    capture(source, format) () -> String => format(source.current),
+    capture(source, format) (changes: Changes, change: LabelChange) -> int => subscribe_label<T>(source, format, changes, change),
+    capture(source) (id: int) -> bool => source.cancel(id)
+  )
+
 public class Widget:
   kind: int
   key: String = ""
   text: String = ""
   children: List<Widget> = []
 
-  source: state.IntNotifier? = missing
+  source: Binding? = missing
 
   valid() -> bool:
     if let observable = source:
-      if kind != LABEL or observable.disposed:
+      if kind != LABEL or observable.disposed():
         return false
     if kind < LABEL or kind > ROW or (kind == LABEL and children.length > 0):
       return false
@@ -49,14 +83,14 @@ public class RenderBox:
 class LabelChange:
   target: RenderBox
   prefix: String
-  var latest: int = 0
+  var latest: String = ""
   var queued: bool = false
   var active: bool = true
 
 class Changes:
   var pending: List<LabelChange> = []
 
-  enqueue(change: LabelChange, n: int) -> void:
+  enqueue(change: LabelChange, n: String) -> void:
     change.latest = n
     if change.active and not change.queued:
       change.queued = true
@@ -131,8 +165,8 @@ public class Element:
     if let observable = next.source:
       change = LabelChange(box, next.text)
       binding = change
-      subscription = observable.subscribe(capture(changes, change) (n: int) -> void => changes.enqueue(change, n))
-      box.text = "{next.text}{observable.current}"
+      subscription = observable.subscribe(changes, change)
+      box.text = "{next.text}{observable.current()}"
     box.horizontal = next.kind == ROW
     widget = next
 

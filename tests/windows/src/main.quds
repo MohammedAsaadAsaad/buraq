@@ -43,8 +43,8 @@ main():
   t.assert_true(a.prepare(waiter), "buffered expose")
   drain(a)
   t.assert_eq_int(a.frames, old + 2, "damage redrawn")
-  count = state.IntNotifier()
-  t.assert_true(a.present(ui.Widget(ui.LABEL, source: count)), "bind")
+  count = state.ValueNotifier<int>(0)
+  t.assert_true(a.present(ui.Widget(ui.LABEL, source: ui.bind<int>(count, (n: int) -> String => "{n}"))), "bind")
   before = a.frames
   layouts = a.view.layouts
   count.set(1)
