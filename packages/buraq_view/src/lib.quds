@@ -84,10 +84,30 @@ const CONSTRAINED: int = 6
 const UNCONSTRAINED: int = 7
 const LIMITED: int = 8
 const OVERFLOW: int = 9
+const FLEX_ITEM: int = 10
 
 public const AXIS_NONE: int = 0
 public const AXIS_HORIZONTAL: int = 1
 public const AXIS_VERTICAL: int = 2
+
+public const FIT_LOOSE: int = 0
+public const FIT_TIGHT: int = 1
+
+public const MAIN_START: int = 0
+public const MAIN_END: int = 1
+public const MAIN_CENTER: int = 2
+public const MAIN_SPACE_BETWEEN: int = 3
+public const MAIN_SPACE_AROUND: int = 4
+public const MAIN_SPACE_EVENLY: int = 5
+
+public const CROSS_START: int = 0
+public const CROSS_END: int = 1
+public const CROSS_CENTER: int = 2
+public const CROSS_STRETCH: int = 3
+public const CROSS_BASELINE: int = 4
+
+public const MAIN_SIZE_MAX: int = 0
+public const MAIN_SIZE_MIN: int = 1
 
 public value class Insets:
   left: double
@@ -112,6 +132,8 @@ class SingleLayout:
   insets: Insets = Insets(0.0, 0.0, 0.0, 0.0)
   limits: geo.BoxConstraints = geo.BoxConstraints(0.0, 0.0, 0.0, 0.0)
   axis: int = AXIS_NONE
+  flex: int = 0
+  fit: int = FIT_LOOSE
 
   tight() -> bool:
     return kind == SIZED or ((kind == CONSTRAINED or kind == OVERFLOW) and limits.min_width == limits.max_width and limits.min_height == limits.max_height)
@@ -129,6 +151,8 @@ class SingleLayout:
       return x >= 0.0 and y >= 0.0 and x - x == 0.0 and y - y == 0.0
     if kind == OVERFLOW:
       return limits.valid() and x >= -1.0 and x <= 1.0 and y >= -1.0 and y <= 1.0
+    if kind == FLEX_ITEM:
+      return flex > 0 and (fit == FIT_LOOSE or fit == FIT_TIGHT)
     return kind == ALIGNED and x >= -1.0 and x <= 1.0 and y >= -1.0 and y <= 1.0
 
 public sized_box(child: Widget, width: double, height: double, key: String = "") -> Widget:
@@ -154,6 +178,21 @@ public limited_box(child: Widget, max_width: double = geo.UNBOUNDED, max_height:
 
 public overflow_box(child: Widget, constraints: geo.BoxConstraints, align_x: double = 0.0, align_y: double = 0.0, directional: bool = false, key: String = "") -> Widget:
   return Widget(OVERFLOW, key, children: [child], single: SingleLayout(OVERFLOW, align_x, align_y, directional, limits: constraints))
+
+public flexible(child: Widget, flex: int = 1, fit: int = FIT_LOOSE, key: String = "") -> Widget:
+  return Widget(FLEX_ITEM, key, children: [child], single: SingleLayout(FLEX_ITEM, flex: flex, fit: fit))
+
+public expanded(child: Widget, flex: int = 1, key: String = "") -> Widget:
+  return flexible(child, flex: flex, fit: FIT_TIGHT, key: key)
+
+public spacer(flex: int = 1, key: String = "") -> Widget:
+  return expanded(Widget(LABEL), flex: flex, key: key)
+
+public flex_row(children: List<Widget>, main_align: int = MAIN_START, cross_align: int = CROSS_START, main_size: int = MAIN_SIZE_MAX, key: String = "") -> Widget:
+  return Widget(ROW, key, children: children, flex_mode: true, main_align: main_align, cross_align: cross_align, main_size: main_size)
+
+public flex_column(children: List<Widget>, main_align: int = MAIN_START, cross_align: int = CROSS_START, main_size: int = MAIN_SIZE_MAX, reverse: bool = false, key: String = "") -> Widget:
+  return Widget(COLUMN, key, children: children, flex_mode: true, main_align: main_align, cross_align: cross_align, main_size: main_size, reverse: reverse)
 
 public container(
   child: Widget? = missing,
@@ -220,9 +259,24 @@ public class Widget:
   background: Fill? = missing
   align_baseline: bool = false
   single: SingleLayout? = missing
+  flex_mode: bool = false
+  main_align: int = MAIN_START
+  cross_align: int = CROSS_START
+  main_size: int = MAIN_SIZE_MAX
+  reverse: bool = false
+
+  uses_flex() -> bool:
+    if flex_mode:
+      return true
+    for child in children:
+      if child.kind == FLEX_ITEM:
+        return true
+    return false
 
   measures_children(intrinsic_parent: bool) -> bool:
     if kind == ALIGNED or kind == UNCONSTRAINED:
+      return true
+    if uses_flex():
       return true
     if let spec = single:
       if spec.tight():
@@ -232,6 +286,8 @@ public class Widget:
     return intrinsic_parent and placement == missing
 
   valid(can_measure: bool = false, intrinsic_parent: bool = false) -> bool:
+    if main_align < MAIN_START or main_align > MAIN_SPACE_EVENLY or cross_align < CROSS_START or cross_align > CROSS_BASELINE or main_size < MAIN_SIZE_MAX or main_size > MAIN_SIZE_MIN:
+      return false
     if kind == LABEL and intrinsic_parent and placement == missing and not can_measure and (text != "" or source != missing):
       return false
     if align_baseline and (kind != ROW or not can_measure):
@@ -493,6 +549,9 @@ public class RenderBox:
         child.layout(x + left, y + top, inner.width, inner.height, direction, measurer, epoch)
       return
     n = children.length to double
+    if flex_mode:
+      perform_flex_layout(direction, measurer, epoch)
+      return
     dx = if horizontal: w / n else: 0.0
     dy = if horizontal: 0.0 else: h / n
     if align_baseline:
@@ -519,6 +578,117 @@ public class RenderBox:
       else:
         child.measured = missing
       child.layout(x + dx * (slot to double), y + offset, if horizontal: dx else: w, extent, direction, measurer, epoch)
+
+  var flex_mode: bool = false
+  var main_align: int = MAIN_START
+  var cross_align: int = CROSS_START
+  var main_size: int = MAIN_SIZE_MAX
+  var reverse: bool = false
+
+  child_flex(child: RenderBox) -> int:
+    if let spec = child.single:
+      if spec.kind == FLEX_ITEM:
+        return spec.flex
+    return 0
+
+  child_fit(child: RenderBox) -> int:
+    if let spec = child.single:
+      if spec.kind == FLEX_ITEM:
+        return spec.fit
+    return FIT_LOOSE
+
+  perform_flex_layout(direction: int, measurer: TextMeasurer?, epoch: int) -> void:
+    x = bounds.x
+    y = bounds.y
+    w = bounds.width
+    h = bounds.height
+    main_max = if horizontal: w else: h
+    cross_max = if horizontal: h else: w
+    count = children.length
+    var mains: List<double> = []
+    var crosses: List<double> = []
+    var allocated = 0.0
+    var total_flex = 0
+    # Pass 1: non-flex children
+    for i in 0..<count:
+      child = children[i]
+      f = child_flex(child)
+      if f > 0:
+        total_flex += f
+        mains.add(0.0)
+        crosses.add(0.0)
+      else:
+        child.parent_uses_size = true
+        c_min = if cross_align == CROSS_STRETCH: cross_max else: 0.0
+        limit = if horizontal: geo.BoxConstraints(0.0, geo.UNBOUNDED, c_min, cross_max) else: geo.BoxConstraints(c_min, cross_max, 0.0, geo.UNBOUNDED)
+        sz = child.compute_dry_layout(limit, direction, measurer)
+        cm = if horizontal: sz.width else: sz.height
+        cc = if horizontal: sz.height else: sz.width
+        mains.add(cm)
+        crosses.add(cc)
+        allocated += cm
+    # Pass 2: flex children
+    if total_flex > 0:
+      if main_max >= geo.UNBOUNDED:
+        panic "flex child in unbounded main axis"
+      free_space = if main_max > allocated: main_max - allocated else: 0.0
+      per_flex = free_space / (total_flex to double)
+      for i in 0..<count:
+        child = children[i]
+        f = child_flex(child)
+        if f > 0:
+          child.parent_uses_size = true
+          share = per_flex * (f to double)
+          fit = child_fit(child)
+          m_min = if fit == FIT_TIGHT: share else: 0.0
+          c_min = if cross_align == CROSS_STRETCH: cross_max else: 0.0
+          limit = if horizontal: geo.BoxConstraints(m_min, share, c_min, cross_max) else: geo.BoxConstraints(c_min, cross_max, m_min, share)
+          sz = child.compute_dry_layout(limit, direction, measurer)
+          cm = if horizontal: sz.width else: sz.height
+          cc = if horizontal: sz.height else: sz.width
+          mains[i] = cm
+          crosses[i] = cc
+          allocated += cm
+    actual_main = if main_size == MAIN_SIZE_MAX: main_max else: (if allocated < main_max: allocated else: main_max)
+    if allocated > actual_main:
+      overflow = allocated - actual_main
+    remaining = if actual_main > allocated: actual_main - allocated else: 0.0
+    var leading = 0.0
+    var between = 0.0
+    if main_align == MAIN_END:
+      leading = remaining
+    else:
+      if main_align == MAIN_CENTER:
+        leading = remaining * 0.5
+      else:
+        if main_align == MAIN_SPACE_BETWEEN:
+          between = if count > 1: remaining / ((count - 1) to double) else: 0.0
+        else:
+          if main_align == MAIN_SPACE_AROUND:
+            between = remaining / (count to double)
+            leading = between * 0.5
+          else:
+            if main_align == MAIN_SPACE_EVENLY:
+              between = remaining / ((count + 1) to double)
+              leading = between
+    flip = (horizontal and direction == RTL) or (not horizontal and reverse)
+    var cursor = leading
+    for i in 0..<count:
+      child = children[i]
+      cm = mains[i]
+      cc = if cross_align == CROSS_STRETCH: cross_max else: crosses[i]
+      var cross_off = 0.0
+      if cross_align == CROSS_END:
+        cross_off = cross_max - cc
+      else:
+        if cross_align == CROSS_CENTER:
+          cross_off = (cross_max - cc) * 0.5
+      main_pos = if flip: actual_main - cursor - cm else: cursor
+      if horizontal:
+        child.layout(x + main_pos, y + cross_off, cm, cc, direction, measurer, epoch)
+      else:
+        child.layout(x + cross_off, y + main_pos, cc, cm, direction, measurer, epoch)
+      cursor += cm + between
 
 # A pending change owns only its paint target, never an element or source.
 class LabelChange:
@@ -655,6 +825,11 @@ public class Element:
     box.is_label = next.kind == LABEL
     box.horizontal = next.kind == ROW
     box.align_baseline = next.align_baseline
+    box.flex_mode = next.uses_flex()
+    box.main_align = next.main_align
+    box.cross_align = next.cross_align
+    box.main_size = next.main_size
+    box.reverse = next.reverse
     widget = next
 
 public class View:

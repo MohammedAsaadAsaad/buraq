@@ -66,3 +66,5 @@ M6.03.03.01 Linux release versus af910cc. Counter 72344, multi-window 64104, hyb
 M6.03.03.02 Linux release with Quds 2ac774c (tests/composited.sh). Service 26832, worker 18560, custom rendering 18640, counter 71888, multi-window 63696, hybrid 80080 and transparent 71888 bytes.
 
 M6.03.03.03 Linux release with Quds 2ac774c (tests/composited.sh). Service 26832, worker 18560, custom rendering 18640, counter 75984, multi-window 67792, hybrid 84176 and transparent 75984 bytes (+4096 page alignment on UI examples; headless binaries unchanged).
+
+M6.03.04 & M6.03.05 Linux release with Quds 2ac774c (tests/composited.sh). Service 26832, worker 18560, custom rendering 18640, counter 80080, multi-window 71888, hybrid 88272 and transparent 80080 bytes (+4096 page alignment on UI examples; headless binaries unchanged).

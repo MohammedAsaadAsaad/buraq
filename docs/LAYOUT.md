@@ -82,3 +82,16 @@ limits only along incoming unbounded axes and passes bounded axes through.
 `ui.overflow_box(child, limits)` passes its own constraints to its child without
 clamping to the parent bounds.
 
+## Flex layout
+
+Use `ui.flex_row(children, main_align:, cross_align:, main_size:)` and
+`ui.flex_column(children, main_align:, cross_align:, main_size:, reverse:)` for
+two-pass flex layout. Non-flex children are measured first; remaining main-axis
+space is distributed among `ui.flexible(child, flex:, fit:)`,
+`ui.expanded(child, flex:)` (`FIT_TIGHT`), and `ui.spacer(flex:)` children.
+Main-axis distribution supports `MAIN_START`, `MAIN_END`, `MAIN_CENTER`,
+`MAIN_SPACE_BETWEEN`, `MAIN_SPACE_AROUND`, and `MAIN_SPACE_EVENLY`. Cross-axis
+alignment supports `CROSS_START`, `CROSS_END`, `CROSS_CENTER`, and
+`CROSS_STRETCH`. Horizontal flex rows mirror in RTL; vertical flex columns
+support `reverse: true`. Flex children in an unbounded main axis panic.
+

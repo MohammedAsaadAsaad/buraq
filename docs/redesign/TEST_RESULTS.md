@@ -49,3 +49,5 @@ M6.03.03.01 Linux Quds 2ac774c. Initial E209 for missing sizing factories. Sanit
 M6.03.03.02 Linux Quds 2ac774c. Sanitized tests/view passed test_constrained_container covering intersected and incompatible nested constraints, invalid constraint rejection, container margin/background/padding/RTL alignment composition, narrow deflation, tight measurer skip and loose reactive relayout. tests/check.sh --headless and tests/composited.sh passed.
 
 M6.03.03.03 Linux Quds 2ac774c. Sanitized tests/view passed test_unbounded_wrappers covering UnconstrainedBox (both axes and single-axis), LimitedBox (ignored when bounded, active when unbounded), OverflowBox, overflow diagnostics and invalid configuration rejection. tests/check.sh --headless and tests/composited.sh passed.
+
+M6.03.04 & M6.03.05 Linux Quds 2ac774c. Sanitized tests/view passed test_flex_layout covering non-flex + flex two-pass allocation, Expanded, loose Flexible, Spacer, main-axis distribution (space_between, space_evenly), cross-axis alignment (center, stretch), RTL mirroring, vertical reverse column, overflow diagnostics and zero-flex rejection. tests/check.sh --headless and tests/composited.sh passed.
