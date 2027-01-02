@@ -677,7 +677,81 @@ test_placement() -> void:
   t.assert_true(not view.build(ui.Widget(ui.WidgetKind.label, placement: ui.Placement(-1, 0, 2, 2))), "reject negative placement")
   view.dispose()
 
+test_text_editing_localization():
+  # M8.01 — TextStyle, TextSpan, TextPainter wrapping, ellipsis, LTR & RTL hit-testing.
+  style = ui.TextStyle(font_family: "Noto Sans Arabic", font_size: 16.0, weight: ui.FontWeight.bold, style: ui.FontStyle.normal, decoration: ui.TextDecoration.underline)
+  span = ui.TextSpan(text: "Hello ", style: style, children: [ui.TextSpan(text: "World Buraq")])
+  t.assert_eq_str(span.plain_text(), "Hello World Buraq", "span plain text")
+
+  painter = ui.TextPainter(root: span, direction: ui.TextDirection.ltr, align: ui.TextAlign.start, overflow: ui.TextOverflow.ellipsis, max_lines: 2)
+  painter.layout(60.0)
+  t.assert_eq_int(painter.lines.len, 2, "clamped to max_lines")
+  t.assert_true(painter.did_exceed_max_lines, "reported overflow")
+  last_line = painter.lines[1].text
+  t.assert_true(last_line.charLength >= 3 and last_line.slice(last_line.charLength - 3, last_line.charLength) == "...", "ellipsis applied")
+
+  # LTR vs RTL caret & hit testing on a single line.
+  ltr_p = ui.TextPainter(root: ui.TextSpan(text: "ABCDEFGH"), direction: ui.TextDirection.ltr)
+  ltr_p.layout(500.0)
+  rtl_p = ui.TextPainter(root: ui.TextSpan(text: "ABCDEFGH"), direction: ui.TextDirection.rtl)
+  rtl_p.layout(500.0)
+  t.assert_true(ltr_p.caret_x_for_offset(0) < ltr_p.caret_x_for_offset(8), "ltr caret increases left-to-right")
+  t.assert_true(rtl_p.caret_x_for_offset(0) > rtl_p.caret_x_for_offset(8), "rtl caret starts on right")
+  t.assert_eq_int(ltr_p.offset_for_position(0.0, 5.0), 0, "ltr left edge offset 0")
+  t.assert_eq_int(rtl_p.offset_for_position(0.0, 5.0), 8, "rtl left edge is logical end")
+
+  # M8.02 — TextEditingController: insert, backspace, selection, IME composing, undo/redo, obscure, max_length.
+  ctrl = ui.TextEditingController(max_length: 12)
+  ctrl.insert_text("Quds")
+  t.assert_eq_str(ctrl.current.text, "Quds", "insert text")
+  ctrl.insert_text(" 3.0")
+  t.assert_eq_str(ctrl.current.text, "Quds 3.0", "append text")
+  ctrl.backspace()
+  t.assert_eq_str(ctrl.current.text, "Quds 3.", "backspace one")
+  t.assert_true(ctrl.undo(), "undo backspace")
+  t.assert_eq_str(ctrl.current.text, "Quds 3.0", "restored after undo")
+  t.assert_true(ctrl.redo(), "redo backspace")
+  t.assert_eq_str(ctrl.current.text, "Quds 3.", "reapplied after redo")
+  ctrl.select_all()
+  t.assert_true(not ctrl.current.selection.is_collapsed(), "select all non-collapsed")
+  ctrl.insert_text("Buraq")
+  t.assert_eq_str(ctrl.current.text, "Buraq", "replace selection")
+  ctrl.start_composing(0, 5)
+  t.assert_true(ctrl.current.composing.is_valid(), "composing active")
+  ctrl.commit_composing("القدس")
+  t.assert_eq_str(ctrl.current.text, "القدس", "ime commit replaced composing range")
+  ctrl.obscure = true
+  t.assert_eq_int(ctrl.display_text().charLength, ctrl.current.text.charLength, "obscured length matches")
+
+  # M8.03 — Locale, directionality & LocalizationCatalog with Arabic/English pluralization.
+  en = ui.Locale(language_code: "en", country_code: "US")
+  ar = ui.Locale(language_code: "ar", country_code: "PS")
+  t.assert_true(en.default_direction() == ui.TextDirection.ltr, "en is LTR")
+  t.assert_true(ar.default_direction() == ui.TextDirection.rtl, "ar is RTL")
+  t.assert_eq_str(ar.tag(), "ar-PS", "locale tag")
+
+  cat = ui.LocalizationCatalog()
+  cat.register("en", "greeting", "Hello")
+  cat.register("ar", "greeting", "مرحبا")
+  cat.register("en", "items.one", "1 item")
+  cat.register("en", "items.other", "many items")
+  cat.register("ar", "items.zero", "لا عناصر")
+  cat.register("ar", "items.one", "عنصر واحد")
+  cat.register("ar", "items.two", "عنصران")
+  cat.register("ar", "items.few", "بضعة عناصر")
+  cat.register("ar", "items.other", "عناصر كثيرة")
+  t.assert_eq_str(cat.lookup(en, "greeting"), "Hello", "en fallback from en-US")
+  t.assert_eq_str(cat.lookup(ar, "greeting"), "مرحبا", "ar fallback from ar-PS")
+  t.assert_eq_str(cat.plural(ar, "items", 0), "لا عناصر", "ar plural zero")
+  t.assert_eq_str(cat.plural(ar, "items", 1), "عنصر واحد", "ar plural one")
+  t.assert_eq_str(cat.plural(ar, "items", 2), "عنصران", "ar plural two")
+  t.assert_eq_str(cat.plural(ar, "items", 5), "بضعة عناصر", "ar plural few")
+  t.assert_eq_str(cat.plural(ar, "items", 20), "عناصر كثيرة", "ar plural other")
+  t.assert_eq_str(cat.plural(en, "items", 1), "1 item", "en plural one")
+  t.assert_eq_str(cat.plural(en, "items", 5), "many items", "en plural other")
+
 main():
+  test_text_editing_localization()
   test_gestures_focus_motion()
   test_pointer_routing()
   test_table_flow_delegates()

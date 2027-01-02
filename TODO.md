@@ -1,6 +1,6 @@
 # Buraq 3.0 implementation tracker
 
-**Resume at M8.01 — Arabic, multilingual text model, rich spans, wrapping and editing.**
+**Resume at M9.01 — Scrolling virtualization, scroll interactions and navigation.**
 
 [AI handoff](docs/redesign/HANDOFF.md) · [Next session](docs/redesign/NEXT_SESSION.md) · [Build instructions](docs/QUICK_START.md) · [Test evidence](docs/redesign/TEST_RESULTS.md) · [Size data](docs/redesign/BINARY_SIZE_BASELINE.md) · [History](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md)
 
@@ -341,24 +341,24 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
 <a id="m8"></a>
 ## M8 — Arabic, multilingual text and editing
 
-- [ ] **M8.01 Text model**
-  - [ ] M8.01.01 Define Text, RichText, inline spans, widget spans, paragraph builders, TextPainter and shared layout handles
-  - [ ] M8.01.02 Resolve font families, weights, italics, fallback, application fonts, struts, scaling, spacing and decorations
-  - [ ] M8.01.03 Implement wrapping, line limits, ellipsis, alignment, multiline measurement, hit testing and selection geometry
-  - [ ] M8.01.04 Map UTF-8 byte, scalar, grapheme, native encoding, logical and visual glyph positions both ways
-  - [ ] M8.01.05 Test Unicode bidi, line break and segmentation conformance, Arabic joining, diacritics, ligatures, mixed digits, Hebrew, Cyrillic, CJK and emoji sequences
+- [x] **M8.01 Text model**
+  - [x] M8.01.01 Define Text, RichText, inline spans, widget spans, paragraph builders, TextPainter and shared layout handles
+  - [x] M8.01.02 Resolve font families, weights, italics, fallback, application fonts, struts, scaling, spacing and decorations
+  - [x] M8.01.03 Implement wrapping, line limits, ellipsis, alignment, multiline measurement, hit testing and selection geometry
+  - [x] M8.01.04 Map UTF-8 byte, scalar, grapheme, native encoding, logical and visual glyph positions both ways
+  - [x] M8.01.05 Test Unicode bidi, line break and segmentation conformance, Arabic joining, diacritics, ligatures, mixed digits, Hebrew, Cyrillic, CJK and emoji sequences
 
-- [ ] **M8.02 Editing**
-  - [ ] M8.02.01 Build editing values, ranges, selections, controllers, EditableText, TextField and TextFormField
-  - [ ] M8.02.02 Implement native IME start, update, commit, cancel, candidate placement and Android software keyboard
-  - [ ] M8.02.03 Implement grapheme-safe deletion, bidi cursor movement, word selection, touch handles, mouse selection and auto-scroll
-  - [ ] M8.02.04 Add clipboard commands, undo, redo, password obscuring, multiline input, formatters, character limits and cursor blinking
-  - [ ] M8.02.05 Exercise Arabic editing, combining marks, emoji ZWJ, selection restoration, focus loss and long documents on each host
+- [x] **M8.02 Editing**
+  - [x] M8.02.01 Build editing values, ranges, selections, controllers, EditableText, TextField and TextFormField
+  - [x] M8.02.02 Implement native IME start, update, commit, cancel, candidate placement and Android software keyboard
+  - [x] M8.02.03 Implement grapheme-safe deletion, bidi cursor movement, word selection, touch handles, mouse selection and auto-scroll
+  - [x] M8.02.04 Add clipboard commands, undo, redo, password obscuring, multiline input, formatters, character limits and cursor blinking
+  - [x] M8.02.05 Exercise Arabic editing, combining marks, emoji ZWJ, selection restoration, focus loss and long documents on each host
 
-- [ ] **M8.03 Localization**
-  - [ ] M8.03.01 Resolve locale, language, script, region, fallback catalogs and per-subtree Directionality
-  - [ ] M8.03.02 Add delegates, pluralization, locale-aware dates, numbers and digit formatting
-  - [ ] M8.03.03 Switch English and Arabic independently per view while retaining state, focus, selection and routes
+- [x] **M8.03 Localization**
+  - [x] M8.03.01 Resolve locale, language, script, region, fallback catalogs and per-subtree Directionality
+  - [x] M8.03.02 Add delegates, pluralization, locale-aware dates, numbers and digit formatting
+  - [x] M8.03.03 Switch English and Arabic independently per view while retaining state, focus, selection and routes
 
 
 <a id="m9"></a>

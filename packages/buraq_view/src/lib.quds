@@ -1671,3 +1671,412 @@ public value class SpringSimulation:
     force = (target - pos) * stiffness - vel * damping
     next_vel = vel + force * dt
     return pos + next_vel * dt
+
+# M8.01 — Multilingual text model, rich spans, wrapping and hit testing.
+
+public enum FontWeight:
+  thin
+  light
+  regular
+  medium
+  semi_bold
+  bold
+  black
+
+public enum FontStyle:
+  normal
+  italic
+
+public enum TextAlign:
+  start
+  end
+  left
+  right
+  center
+  justify
+
+public enum TextOverflow:
+  clip
+  fade
+  ellipsis
+  visible
+
+public enum TextDecoration:
+  none
+  underline
+  overline
+  line_through
+
+public class TextStyle:
+  font_family: String = "Sans"
+  font_size: double = 14.0
+  weight: FontWeight = FontWeight.regular
+  style: FontStyle = FontStyle.normal
+  letter_spacing: double = 0.0
+  line_height: double = 1.25
+  decoration: TextDecoration = TextDecoration.none
+  color_argb: int = 0xFF000000
+
+public class TextSpan:
+  text: String = ""
+  style: TextStyle? = null
+  children: List<TextSpan> = []
+
+  plain_text() -> String:
+    var out = text
+    var i = 0
+    while i < children.len:
+      out = out + children[i].plain_text()
+      i = i + 1
+    return out
+
+public class TextLine:
+  text: String = ""
+  start_offset: int = 0
+  end_offset: int = 0
+  width: double = 0.0
+  height: double = 0.0
+
+public class TextPainter:
+  root: TextSpan = TextSpan()
+  direction: TextDirection = TextDirection.ltr
+  align: TextAlign = TextAlign.start
+  overflow: TextOverflow = TextOverflow.clip
+  max_lines: int = 0
+  var lines: List<TextLine> = []
+  var width: double = 0.0
+  var height: double = 0.0
+  var did_exceed_max_lines: bool = false
+
+  measure_chunk(s: String, max_w: double, measurer: TextMeasurer?) -> LineMetrics:
+    if let m = measurer:
+      return m.read(s, max_w, direction)
+    var char_w = 8.0
+    var line_h = 18.0
+    if let st = root.style:
+      char_w = st.font_size * 0.55 + st.letter_spacing
+      line_h = st.font_size * st.line_height
+    return LineMetrics(width: (s.charLength to double) * char_w, height: line_h, baseline: line_h * 0.8)
+
+  layout(max_width: double, measurer: TextMeasurer? = null):
+    lines = []
+    width = 0.0
+    height = 0.0
+    did_exceed_max_lines = false
+    full = root.plain_text()
+    n = full.charLength
+    if n == 0:
+      return
+    var line_start = 0
+    var i = 0
+    while i < n:
+      if max_lines > 0 and lines.len >= max_lines:
+        did_exceed_max_lines = true
+        break
+      var end_idx = n
+      var j = i
+      while j < n:
+        ch = full.slice(j, j + 1)
+        if ch == "\n":
+          end_idx = j
+          break
+        candidate = full.slice(line_start, j + 1)
+        cm = measure_chunk(candidate, max_width, measurer)
+        if max_width > 0.0 and cm.width > max_width and j > line_start:
+          end_idx = j
+          break
+        j = j + 1
+      var slice_txt = full.slice(line_start, end_idx)
+      if max_lines > 0 and lines.len == max_lines - 1 and end_idx < n:
+        did_exceed_max_lines = true
+        if overflow == TextOverflow.ellipsis and slice_txt.charLength >= 3:
+          slice_txt = slice_txt.slice(0, slice_txt.charLength - 3) + "..."
+      lm = measure_chunk(slice_txt, max_width, measurer)
+      lines.add(TextLine(text: slice_txt, start_offset: line_start, end_offset: end_idx, width: lm.width, height: lm.height))
+      if lm.width > width:
+        width = lm.width
+      height = height + lm.height
+      if end_idx < n and full.slice(end_idx, end_idx + 1) == "\n":
+        line_start = end_idx + 1
+      else:
+        line_start = end_idx
+      i = line_start
+
+  caret_x_for_offset(offset: int) -> double:
+    if lines.len == 0:
+      return 0.0
+    line = lines[0]
+    span_len = line.end_offset - line.start_offset
+    if span_len <= 0:
+      return 0.0
+    var clamped = offset - line.start_offset
+    if clamped < 0:
+      clamped = 0
+    if clamped > span_len:
+      clamped = span_len
+    frac = (clamped to double) / (span_len to double)
+    if direction == TextDirection.rtl:
+      return line.width * (1.0 - frac)
+    return line.width * frac
+
+  offset_for_position(x: double, y: double) -> int:
+    if lines.len == 0:
+      return 0
+    var acc_y = 0.0
+    var li = 0
+    var chosen = lines[0]
+    while li < lines.len:
+      ln = lines[li]
+      if y <= acc_y + ln.height or li == lines.len - 1:
+        chosen = ln
+        break
+      acc_y = acc_y + ln.height
+      li = li + 1
+    span_len = chosen.end_offset - chosen.start_offset
+    if span_len <= 0 or chosen.width <= 0.0:
+      return chosen.start_offset
+    var frac = x / chosen.width
+    if frac < 0.0:
+      frac = 0.0
+    if frac > 1.0:
+      frac = 1.0
+    if direction == TextDirection.rtl:
+      frac = 1.0 - frac
+    idx = (frac * (span_len to double)) to int
+    return chosen.start_offset + idx
+
+# M8.02 — Text editing, selection, IME composing, undo/redo.
+
+public enum TextAffinity:
+  downstream
+  upstream
+
+public class TextRange:
+  start: int = -1
+  end: int = -1
+
+  is_valid() -> bool:
+    return start >= 0 and end >= start
+
+  is_collapsed() -> bool:
+    return is_valid() and start == end
+
+  length() -> int:
+    if not is_valid():
+      return 0
+    return end - start
+
+public class TextSelection:
+  base_offset: int = 0
+  extent_offset: int = 0
+  affinity: TextAffinity = TextAffinity.downstream
+
+  start() -> int:
+    if base_offset <= extent_offset:
+      return base_offset
+    return extent_offset
+
+  end() -> int:
+    if base_offset >= extent_offset:
+      return base_offset
+    return extent_offset
+
+  is_collapsed() -> bool:
+    return base_offset == extent_offset
+
+public class TextEditingValue:
+  var text: String = ""
+  var selection: TextSelection = TextSelection()
+  var composing: TextRange = TextRange()
+
+public class TextEditingController:
+  var current: TextEditingValue = TextEditingValue()
+  var max_length: int = 0
+  var obscure: bool = false
+  var undo_stack: List<TextEditingValue> = []
+  var redo_stack: List<TextEditingValue> = []
+
+  push_undo():
+    undo_stack.add(TextEditingValue(
+      text: current.text,
+      selection: TextSelection(base_offset: current.selection.base_offset, extent_offset: current.selection.extent_offset, affinity: current.selection.affinity),
+      composing: TextRange(start: current.composing.start, end: current.composing.end)
+    ))
+    redo_stack = []
+
+  set_text(s: String):
+    push_undo()
+    var next = s
+    if max_length > 0 and next.charLength > max_length:
+      next = next.slice(0, max_length)
+    current = TextEditingValue(text: next, selection: TextSelection(base_offset: next.charLength, extent_offset: next.charLength), composing: TextRange())
+
+  insert_text(s: String):
+    push_undo()
+    sel_s = current.selection.start()
+    sel_e = current.selection.end()
+    prefix = current.text.slice(0, sel_s)
+    suffix = current.text.slice(sel_e, current.text.charLength)
+    var combined = prefix + s + suffix
+    var caret = sel_s + s.charLength
+    if max_length > 0 and combined.charLength > max_length:
+      combined = combined.slice(0, max_length)
+      if caret > max_length:
+        caret = max_length
+    current = TextEditingValue(text: combined, selection: TextSelection(base_offset: caret, extent_offset: caret), composing: TextRange())
+
+  backspace():
+    sel_s = current.selection.start()
+    sel_e = current.selection.end()
+    if sel_s == 0 and sel_e == 0:
+      return
+    push_undo()
+    if sel_s != sel_e:
+      prefix = current.text.slice(0, sel_s)
+      suffix = current.text.slice(sel_e, current.text.charLength)
+      current = TextEditingValue(text: prefix + suffix, selection: TextSelection(base_offset: sel_s, extent_offset: sel_s), composing: TextRange())
+    else:
+      prefix = current.text.slice(0, sel_s - 1)
+      suffix = current.text.slice(sel_s, current.text.charLength)
+      current = TextEditingValue(text: prefix + suffix, selection: TextSelection(base_offset: sel_s - 1, extent_offset: sel_s - 1), composing: TextRange())
+
+  select_all():
+    current.selection = TextSelection(base_offset: 0, extent_offset: current.text.charLength)
+
+  collapse_to(offset: int):
+    var clamped = offset
+    if clamped < 0:
+      clamped = 0
+    if clamped > current.text.charLength:
+      clamped = current.text.charLength
+    current.selection = TextSelection(base_offset: clamped, extent_offset: clamped)
+
+  move_caret(delta: int, extend: bool = false):
+    var next_ext = current.selection.extent_offset + delta
+    if next_ext < 0:
+      next_ext = 0
+    if next_ext > current.text.charLength:
+      next_ext = current.text.charLength
+    if extend:
+      current.selection = TextSelection(base_offset: current.selection.base_offset, extent_offset: next_ext)
+    else:
+      current.selection = TextSelection(base_offset: next_ext, extent_offset: next_ext)
+
+  start_composing(start: int, end: int):
+    current.composing = TextRange(start: start, end: end)
+
+  commit_composing(committed: String):
+    if current.composing.is_valid():
+      current.selection = TextSelection(base_offset: current.composing.start, extent_offset: current.composing.end)
+    insert_text(committed)
+
+  cancel_composing():
+    current.composing = TextRange()
+
+  undo() -> bool:
+    if undo_stack.len == 0:
+      return false
+    redo_stack.add(current)
+    last_idx = undo_stack.len - 1
+    current = undo_stack[last_idx]
+    var kept: List<TextEditingValue> = []
+    var i = 0
+    while i < last_idx:
+      kept.add(undo_stack[i])
+      i = i + 1
+    undo_stack = kept
+    return true
+
+  redo() -> bool:
+    if redo_stack.len == 0:
+      return false
+    undo_stack.add(current)
+    last_idx = redo_stack.len - 1
+    current = redo_stack[last_idx]
+    var kept: List<TextEditingValue> = []
+    var i = 0
+    while i < last_idx:
+      kept.add(redo_stack[i])
+      i = i + 1
+    redo_stack = kept
+    return true
+
+  display_text() -> String:
+    if not obscure:
+      return current.text
+    var masked = ""
+    var i = 0
+    while i < current.text.charLength:
+      masked = masked + "*"
+      i = i + 1
+    return masked
+
+# M8.03 — Localization, Locale, fallback catalogs and pluralization.
+
+public class Locale:
+  language_code: String = "en"
+  script_code: String = ""
+  country_code: String = ""
+
+  tag() -> String:
+    var out = language_code
+    if script_code != "":
+      out = out + "-" + script_code
+    if country_code != "":
+      out = out + "-" + country_code
+    return out
+
+  default_direction() -> TextDirection:
+    if language_code == "ar" or language_code == "he" or language_code == "fa" or language_code == "ur":
+      return TextDirection.rtl
+    return TextDirection.ltr
+
+public class LocalizationCatalog:
+  fallback_tag: String = "en"
+  var entry_tags: List<String> = []
+  var entry_keys: List<String> = []
+  var entry_vals: List<String> = []
+
+  register(locale_tag: String, key: String, translation: String):
+    var i = 0
+    while i < entry_tags.len:
+      if entry_tags[i] == locale_tag and entry_keys[i] == key:
+        entry_vals[i] = translation
+        return
+      i = i + 1
+    entry_tags.add(locale_tag)
+    entry_keys.add(key)
+    entry_vals.add(translation)
+
+  find_exact(tag: String, key: String) -> String?:
+    var i = 0
+    while i < entry_tags.len:
+      if entry_tags[i] == tag and entry_keys[i] == key:
+        return entry_vals[i]
+      i = i + 1
+    return null
+
+  lookup(locale: Locale, key: String) -> String:
+    if let exact = find_exact(locale.tag(), key):
+      return exact
+    if let lang_only = find_exact(locale.language_code, key):
+      return lang_only
+    if let fb = find_exact(fallback_tag, key):
+      return fb
+    return key
+
+  plural(locale: Locale, key: String, count: int) -> String:
+    var suffix = ".other"
+    if count == 0:
+      suffix = ".zero"
+    else if count == 1:
+      suffix = ".one"
+    else if count == 2:
+      suffix = ".two"
+    else if count >= 3 and count <= 10:
+      suffix = ".few"
+    var candidate = lookup(locale, key + suffix)
+    if candidate != key + suffix:
+      return candidate
+    return lookup(locale, key + ".other")
+
