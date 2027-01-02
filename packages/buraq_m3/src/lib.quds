@@ -593,12 +593,11 @@ public class AlertDialog extends w.StatelessWidget implements w.Widget:
       width: fnd.min_f64(ctx.media().width - 48.0, 380.0),
       decoration: pt.BoxDecoration(
         color: c.surface_high,
-        border: pt.BorderSide(color: c.outline, width: 1.0),
         border_radius: pt.radius_all(28.0),
         box_shadow: pt.BoxShadow(color: core.rgba(0, 0, 0, 95), blur_radius: 22.0, offset_y: 8.0)
       ),
       has_decoration: true,
-      padding: pt.insets_all(22.0),
+      padding: pt.insets_all(24.0),
       child: w.Column(
         children: [
           w.Text(data: title, style: pt.TextSpec(font_size: 19.0, weight: pt.WEIGHT_BOLD, color: c.on_surface)),

@@ -465,32 +465,39 @@ class BuraqGalleryApp extends w.StatelessWidget implements w.Widget:
       ]
     )
 
+    var bar_actions: List<w.Widget> = []
+    if !can_back:
+      bar_actions = [
+        m3.IconButton(icon_cp: if st.dark: w.IC_SUN else: w.IC_MOON, on_pressed: capture(st) () -> void => st.toggle_dark()),
+        m3.IconButton(icon_cp: w.IC_GLOBE, on_pressed: capture(st) () -> void => st.toggle_rtl())
+      ]
+
+    var b_nav: w.Widget? = missing
+    if !can_back:
+      b_nav = m3.NavigationBar(
+        selected_index: nav_idx,
+        on_select: capture(st) (idx: int) -> void => st.on_nav_tab(idx),
+        destinations: [
+          m3.NavigationDestination(label: if ar: "المعرض" else: "Gallery", icon_cp: w.IC_HOME),
+          m3.NavigationDestination(label: if ar: "المكونات" else: "Widgets", icon_cp: w.IC_LAYERS),
+          m3.NavigationDestination(label: if ar: "الإعدادات" else: "Settings", icon_cp: w.IC_SETTINGS)
+        ]
+      )
+
     return m3.MaterialApp(
       rtl: st.rtl,
       dark: st.dark,
       home: m3.Scaffold(
         app_bar: m3.AppBar(
           title: title_txt,
-          subtitle: sub_txt,
           leading: leading_btn,
-          actions: [
-            m3.IconButton(icon_cp: if st.dark: w.IC_SUN else: w.IC_MOON, on_pressed: capture(st) () -> void => st.toggle_dark()),
-            m3.IconButton(icon_cp: w.IC_GLOBE, on_pressed: capture(st) () -> void => st.toggle_rtl())
-          ]
+          actions: bar_actions
         ),
         body: w.SingleChildScrollView(
           controller: st.scroll,
           child: w.Padding(padding: pt.insets_all(14.0), child: content)
         ),
-        bottom_nav: m3.NavigationBar(
-          selected_index: nav_idx,
-          on_select: capture(st) (idx: int) -> void => st.on_nav_tab(idx),
-          destinations: [
-            m3.NavigationDestination(label: if ar: "المعرض" else: "Gallery", icon_cp: w.IC_HOME),
-            m3.NavigationDestination(label: if ar: "المكونات" else: "Widgets", icon_cp: w.IC_LAYERS),
-            m3.NavigationDestination(label: if ar: "الإعدادات" else: "Settings", icon_cp: w.IC_SETTINGS)
-          ]
-        ),
+        bottom_nav: b_nav,
         drawer: nav_drawer,
         drawer_open: st.drawer_open,
         modal_overlay: modal
