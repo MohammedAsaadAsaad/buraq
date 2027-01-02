@@ -1,6 +1,6 @@
 # Buraq 3.0 implementation tracker
 
-**Resume at M6.05 — Retention and compositing (recording, display lists, layers, repaint boundary reuse).**
+**Resume at M7.01 — Input, focus and motion (event routing, gesture competition, focus, animations).**
 
 [AI handoff](docs/redesign/HANDOFF.md) · [Next session](docs/redesign/NEXT_SESSION.md) · [Build instructions](docs/QUICK_START.md) · [Test evidence](docs/redesign/TEST_RESULTS.md) · [Size data](docs/redesign/BINARY_SIZE_BASELINE.md) · [History](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md)
 
@@ -295,12 +295,12 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [x] M6.04.04 Expose blending, color and image filters, opacity and capability-gated backdrop effects
   - [x] M6.04.05 Expose PaintingContext and CustomPainter using the public canvas, with repaint decisions and semantics
 
-- [ ] **M6.05 Retention and compositing**
-  - [ ] M6.05.01 Implement lightweight recording, pictures, display lists and dirty-region reuse
-  - [ ] M6.05.02 Add container, offset, transform, opacity, clip, picture, texture and filter layers
-  - [ ] M6.05.03 Isolate repaint boundaries and reuse unchanged pictures, native resources and compatible batches
-  - [ ] M6.05.04 Evict under memory pressure, recover context generations and document each intermediate render pass
-  - [ ] M6.05.05 Compare recording against native output with nested clipping, alpha, transformations and platform-specific golden tests
+- [x] **M6.05 Retention and compositing**
+  - [x] M6.05.01 Implement lightweight recording, pictures, display lists and dirty-region reuse
+  - [x] M6.05.02 Add container, offset, transform, opacity, clip, picture, texture and filter layers
+  - [x] M6.05.03 Isolate repaint boundaries and reuse unchanged pictures, native resources and compatible batches
+  - [x] M6.05.04 Evict under memory pressure, recover context generations and document each intermediate render pass
+  - [x] M6.05.05 Compare recording against native output with nested clipping, alpha, transformations and platform-specific golden tests
 
 
 <a id="m7"></a>

@@ -306,3 +306,186 @@ public class Canvas:
     check()
     unsafe:
       return cairo_surface_write_to_png(surface, path.asCStr()) == 0
+
+public enum DrawOpKind: rect, rrect, circle, line, text, clip_rect, save, restore, translate, scale
+public enum LayerKind: container, offset, transform, opacity, clip, picture
+
+public class DrawOp:
+  kind: DrawOpKind
+  x: double = 0.0
+  y: double = 0.0
+  w: double = 0.0
+  h: double = 0.0
+  radius: double = 0.0
+  text: String = ""
+  paint: Paint = Paint()
+
+public class Picture:
+  ops: List<DrawOp> = []
+  generation: int = 0
+
+  byte_estimate() -> int:
+    return ops.length * 96
+
+  replay(canvas: Canvas) -> void:
+    for op in ops:
+      if op.kind == DrawOpKind.rect:
+        canvas.draw_rect(op.x, op.y, op.w, op.h, op.paint)
+      else:
+        if op.kind == DrawOpKind.rrect:
+          canvas.draw_rrect(op.x, op.y, op.w, op.h, op.radius, op.paint)
+        else:
+          if op.kind == DrawOpKind.circle:
+            canvas.draw_circle(op.x, op.y, op.radius, op.paint)
+          else:
+            if op.kind == DrawOpKind.line:
+              canvas.draw_line(op.x, op.y, op.w, op.h, op.paint)
+            else:
+              if op.kind == DrawOpKind.text:
+                canvas.color(op.paint.color.r, op.paint.color.g, op.paint.color.b, op.paint.color.a)
+                canvas.text(op.x, op.y, op.text)
+              else:
+                if op.kind == DrawOpKind.clip_rect:
+                  canvas.clip_rect(op.x, op.y, op.w, op.h)
+                else:
+                  if op.kind == DrawOpKind.save:
+                    canvas.save()
+                  else:
+                    if op.kind == DrawOpKind.restore:
+                      canvas.restore()
+                    else:
+                      if op.kind == DrawOpKind.translate:
+                        canvas.translate(op.x, op.y)
+                      else:
+                        if op.kind == DrawOpKind.scale:
+                          canvas.scale(op.x, op.y)
+
+public class PictureRecorder:
+  var ops: List<DrawOp> = []
+  var active: bool = true
+
+  save() -> void:
+    if active:
+      ops.add(DrawOp(DrawOpKind.save))
+
+  restore() -> void:
+    if active:
+      ops.add(DrawOp(DrawOpKind.restore))
+
+  translate(dx: double, dy: double) -> void:
+    if active:
+      ops.add(DrawOp(DrawOpKind.translate, x: dx, y: dy))
+
+  scale(sx: double, sy: double) -> void:
+    if active:
+      ops.add(DrawOp(DrawOpKind.scale, x: sx, y: sy))
+
+  clip_rect(x: double, y: double, w: double, h: double) -> void:
+    if active:
+      ops.add(DrawOp(DrawOpKind.clip_rect, x: x, y: y, w: w, h: h))
+
+  draw_rect(x: double, y: double, w: double, h: double, p: Paint) -> void:
+    if active:
+      ops.add(DrawOp(DrawOpKind.rect, x: x, y: y, w: w, h: h, paint: p))
+
+  draw_rrect(x: double, y: double, w: double, h: double, radius: double, p: Paint) -> void:
+    if active:
+      ops.add(DrawOp(DrawOpKind.rrect, x: x, y: y, w: w, h: h, radius: radius, paint: p))
+
+  draw_circle(cx: double, cy: double, radius: double, p: Paint) -> void:
+    if active:
+      ops.add(DrawOp(DrawOpKind.circle, x: cx, y: cy, radius: radius, paint: p))
+
+  draw_line(x1: double, y1: double, x2: double, y2: double, p: Paint) -> void:
+    if active:
+      ops.add(DrawOp(DrawOpKind.line, x: x1, y: y1, w: x2, h: y2, paint: p))
+
+  draw_text(x: double, y: double, s: String, p: Paint) -> void:
+    if active:
+      ops.add(DrawOp(DrawOpKind.text, x: x, y: y, text: s, paint: p))
+
+  end_recording(generation: int = 0) -> Picture:
+    active = false
+    recorded = ops
+    ops = []
+    return Picture(recorded, generation)
+
+public class Layer:
+  kind: LayerKind
+  dx: double = 0.0
+  dy: double = 0.0
+  sx: double = 1.0
+  sy: double = 1.0
+  alpha: double = 1.0
+  clip_w: double = 0.0
+  clip_h: double = 0.0
+  var picture: Picture? = missing
+  var children: List<Layer> = []
+  var paint_count: int = 0
+
+  paint(canvas: Canvas) -> void:
+    paint_count += 1
+    if kind == LayerKind.picture:
+      if let pic = picture:
+        pic.replay(canvas)
+      return
+    if kind == LayerKind.offset:
+      canvas.save()
+      canvas.translate(dx, dy)
+      for child in children:
+        child.paint(canvas)
+      canvas.restore()
+      return
+    if kind == LayerKind.transform:
+      canvas.save()
+      canvas.translate(dx, dy)
+      canvas.scale(sx, sy)
+      for child in children:
+        child.paint(canvas)
+      canvas.restore()
+      return
+    if kind == LayerKind.opacity:
+      canvas.save_layer()
+      for child in children:
+        child.paint(canvas)
+      canvas.restore_layer(alpha)
+      return
+    if kind == LayerKind.clip:
+      canvas.save()
+      canvas.clip_rect(dx, dy, clip_w, clip_h)
+      for child in children:
+        child.paint(canvas)
+      canvas.restore()
+      return
+    for child in children:
+      child.paint(canvas)
+
+public class PictureCache:
+  var keys: List<String> = []
+  var values: List<Picture> = []
+  var max_entries: int = 64
+  var generation: int = 0
+
+  get(key: String) -> Picture?:
+    for i in 0..<keys.length:
+      if keys[i] == key:
+        if values[i].generation == generation:
+          return values[i]
+        return missing
+    return missing
+
+  put(key: String, pic: Picture) -> void:
+    for i in 0..<keys.length:
+      if keys[i] == key:
+        values[i] = pic
+        return
+    if keys.length >= max_entries:
+      keys = []
+      values = []
+    keys.add(key)
+    values.add(pic)
+
+  evict_all() -> void:
+    keys = []
+    values = []
+    generation += 1
