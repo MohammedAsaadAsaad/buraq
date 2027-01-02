@@ -622,21 +622,21 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
 <a id="d"></a>
 ## D — Documentation and release records
 
-- [ ] **D.01 Setup and runtime**
+- [x] **D.01 Setup and runtime**
   - [x] D.01.01 Write and validate `docs/GETTING_STARTED.md`
-  - [ ] D.01.02 Write and validate `docs/INSTALLATION.md`
+  - [x] D.01.02 Write and validate `docs/INSTALLATION.md`
   - [x] D.01.03 Complete and verify [docs/QUICK_START.md](docs/QUICK_START.md)
   - [x] D.01.04 Write and validate `docs/ARCHITECTURE.md`
-  - [ ] D.01.05 Write and validate `docs/APPLICATION_RUNTIME.md`
-  - [ ] D.01.06 Write and validate `docs/APPLICATION_MODES.md`
+  - [x] D.01.05 Write and validate `docs/APPLICATION_RUNTIME.md`
+  - [x] D.01.06 Write and validate `docs/APPLICATION_MODES.md`
 
-- [ ] **D.02 Nonvisual execution**
-  - [ ] D.02.01 Write and validate `docs/SERVICE_ONLY_APPLICATIONS.md`
-  - [ ] D.02.02 Write and validate `docs/BACKGROUND_SERVICES.md`
-  - [ ] D.02.03 Write and validate `docs/HYBRID_APPLICATIONS.md`
-  - [ ] D.02.04 Write and validate `docs/HEADLESS_APPLICATIONS.md`
-  - [ ] D.02.05 Write and validate `docs/WORKERS.md`
-  - [ ] D.02.06 Write and validate `docs/IPC.md`
+- [x] **D.02 Nonvisual execution**
+  - [x] D.02.01 Write and validate `docs/SERVICE_ONLY_APPLICATIONS.md`
+  - [x] D.02.02 Write and validate `docs/BACKGROUND_SERVICES.md`
+  - [x] D.02.03 Write and validate `docs/HYBRID_APPLICATIONS.md`
+  - [x] D.02.04 Write and validate `docs/HEADLESS_APPLICATIONS.md`
+  - [x] D.02.05 Write and validate `docs/WORKERS.md`
+  - [x] D.02.06 Write and validate `docs/IPC.md`
 
 - [ ] **D.03 Native hosts**
   - [ ] D.03.01 Write and validate `docs/WINDOW_MANAGEMENT.md`
