@@ -172,45 +172,54 @@ build_ui(w: i32, h: i32) -> i32:
     ui.text(c_stat, info_line, font_size: 13.0, muted: true)
 
   # =========================================================================
-  # Page 1: Global Multi-Script Typography & 4-Platform Architecture
+  # Page 1: Arabic & English Typography & 4-Platform Architecture
   # =========================================================================
   else:
-    c_scripts = ui.card(root, padding: 20.0, gap: 12.0, radius: 16.0, flex: 1.15)
-    sh = ui.row(c_scripts, gap: 10.0)
-    ui.text(sh, if is_rtl: "★ محرك النصوص العالمي متعدد اللغات والاتجاهات" else: "★ Global Multi-Script BiDi Typography Engine", font_size: 19.0)
+    c_scripts = ui.card(root, padding: if is_compact: 14.0 else: 20.0, gap: if is_compact: 10.0 else: 12.0, radius: 16.0, flex: 1.1)
+    sh = ui.row(c_scripts, gap: 8.0)
+    ui.text(sh, if is_rtl: (if is_compact: "★ محرك النصوص والاتجاهات" else: "★ محرك النصوص العالمي متعدد اللغات والاتجاهات") else: (if is_compact: "★ BiDi Typography Engine" else: "★ Global Multi-Script BiDi Typography Engine"), font_size: if is_compact: 16.0 else: 19.0)
     ui.spacer(sh, size: 4.0, flex: 1.0)
-    ui.badge(sh, "UTF-8 • BiDi • 342 Glyphs", cyan_bg, cyan_fg)
+    if not is_compact:
+      ui.badge(sh, "UTF-8 • BiDi", cyan_bg, cyan_fg)
     ui.divider(c_scripts)
 
-    ui.text(c_scripts, "العربية: براق إطار واجهات موحد وعالي الأداء مكتوب بالكامل بلغة قدس", font_size: 17.0)
-    ui.text(c_scripts, "English / Français / Español: Buraq Unified GPU UI • Café • Niño • 120 FPS", font_size: 16.0)
-    ui.text(c_scripts, "Русский (Cyrillic): Привет, Бурак! Единый графический интерфейс", font_size: 16.0)
-    ui.text(c_scripts, "CJK (日本語 • 中文 • 한국어): 世界 • 日本語 • 中文 • 한국어", font_size: 17.0)
+    ui.text(c_scripts, "العربية: براق 3.0 إطار واجهات موحد وعالي الأداء مكتوب بالكامل بلغة قدس", font_size: if is_compact: 15.0 else: 17.0)
+    ui.text(c_scripts, "English: Buraq 3.0 Unified GPU UI • Pure Quds • 120 FPS", font_size: if is_compact: 14.0 else: 16.0)
+    ui.text(c_scripts, if is_rtl: "الأرقام والاتجاهات: 100% عربي + English • RTL / LTR فوري" else: "Mixed BiDi: 100% Arabic + English • Instant RTL / LTR", font_size: if is_compact: 14.0 else: 15.0)
     ui.divider(c_scripts)
-    ui.text(c_scripts, if is_rtl: "الطبقات المستقلة: buraq_core • buraq_rhi • buraq_paint • buraq_layout • buraq_platform" else: "Modular Pure-Quds Stack: buraq_core • buraq_rhi • buraq_paint • buraq_layout • buraq_platform", font_size: 14.0, muted: true)
-    ui.text(c_scripts, if is_rtl: "مزايا الاختزال: Tree Shaking تلقائي • قدرات الجهاز كحزم خارجية اختيارية • 0 ملفات C" else: "Zero-Bloat Design: Automatic Tree Shaking • Optional Device APIs as External Packages • 0 C Files", font_size: 14.0, muted: true)
+    ui.text(c_scripts, if is_rtl: "الطبقات: buraq_core • buraq_rhi • buraq_paint • buraq_layout" else: "Stack: buraq_core • buraq_rhi • buraq_paint • buraq_layout", font_size: 13.0, muted: true)
+    ui.text(c_scripts, if is_rtl: "Tree Shaking تلقائي • 0 ملفات C • أحجام ثنائية صغيرة" else: "Automatic Tree Shaking • 0 C Files • Small Native Binaries", font_size: 13.0, muted: true)
 
-    c_arch = ui.card(root, padding: 18.0, gap: 12.0, radius: 16.0)
-    ah = ui.row(c_arch, gap: 10.0)
-    ui.text(ah, if is_rtl: "● مصفوفة المنصات الأربعة (شيفرة تطبيق واحدة)" else: "● 4-Platform Single-Codebase Matrix", font_size: 18.0)
+    c_arch = ui.card(root, padding: if is_compact: 14.0 else: 18.0, gap: 10.0, radius: 16.0)
+    ah = ui.row(c_arch, gap: 8.0)
+    ui.text(ah, if is_rtl: (if is_compact: "● المنصات الأربع" else: "● مصفوفة المنصات الأربع (شيفرة واحدة)") else: (if is_compact: "● 4 Platforms" else: "● 4-Platform Single-Codebase Matrix"), font_size: if is_compact: 16.0 else: 18.0)
     ui.spacer(ah, size: 4.0, flex: 1.0)
-    ui.button(ah, if is_rtl: "← العودة للوحة التحكم" else: "← Back to Dashboard", ACT_PAGE_DASH, variant: ui.BTN_PRIMARY)
+    ui.button(ah, if is_rtl: (if is_compact: "← رجوع" else: "← العودة للوحة التحكم") else: (if is_compact: "← Back" else: "← Back to Dashboard"), ACT_PAGE_DASH, variant: ui.BTN_PRIMARY)
     ui.divider(c_arch)
 
-    p_row = ui.row(c_arch, gap: 10.0)
-    ui.badge(p_row, "Linux • X11 + GL 3.3", gold_bg, gold_fg)
-    ui.badge(p_row, "Windows • Win32 + GL 3.3", cyan_bg, cyan_fg)
-    ui.badge(p_row, "Android • NativeActivity + GLES 3.0", ok_bg, ok_fg)
-    ui.badge(p_row, "Web • Wasm32 + WebGL 2.0", gold_bg, gold_fg)
+    if is_compact:
+      p_row1 = ui.row(c_arch, gap: 8.0)
+      ui.badge(p_row1, "Linux • X11 + GL", gold_bg, gold_fg)
+      ui.badge(p_row1, "Windows • Win32", cyan_bg, cyan_fg)
+      p_row2 = ui.row(c_arch, gap: 8.0)
+      ui.badge(p_row2, "Android • GLES 3", ok_bg, ok_fg)
+      ui.badge(p_row2, "Web • Wasm32", gold_bg, gold_fg)
+    else:
+      p_row = ui.row(c_arch, gap: 10.0)
+      ui.badge(p_row, "Linux • X11 + GL 3.3", gold_bg, gold_fg)
+      ui.badge(p_row, "Windows • Win32 + GL 3.3", cyan_bg, cyan_fg)
+      ui.badge(p_row, "Android • NativeActivity + GLES 3.0", ok_bg, ok_fg)
+      ui.badge(p_row, "Web • Wasm32 + WebGL 2.0", gold_bg, gold_fg)
 
   # =========================================================================
   # Bottom Status Bar
   # =========================================================================
-  foot = ui.row(root, gap: 12.0)
-  status_txt = if is_rtl: "المسار: صفحة {page} • الأسطح النشطة: {ui.surface_count()} • النبضات: {svc_ticks} • استدعاءات الرسم: 1" else: "Route: Page {page} • Active Surfaces: {ui.surface_count()} • Service Ticks: {svc_ticks} • Draw Calls: 1"
-  ui.text(foot, status_txt, font_size: 13.0, muted: true)
-  ui.spacer(foot, size: 4.0, flex: 1.0)
-  ui.text(foot, "buraq.quds • 100% Pure Quds", font_size: 13.0, muted: true)
+  foot = ui.row(root, gap: 8.0)
+  status_txt = if is_compact: (if is_rtl: "صفحة {page} • النبضات: {svc_ticks} • Draw: 1" else: "Page {page} • Ticks: {svc_ticks} • Draw: 1") else: (if is_rtl: "المسار: صفحة {page} • الأسطح النشطة: {ui.surface_count()} • النبضات: {svc_ticks} • استدعاءات الرسم: 1" else: "Route: Page {page} • Active Surfaces: {ui.surface_count()} • Service Ticks: {svc_ticks} • Draw Calls: 1")
+  ui.text(foot, status_txt, font_size: 12.0, muted: true)
+  if not is_compact:
+    ui.spacer(foot, size: 4.0, flex: 1.0)
+    ui.text(foot, "buraq.quds • 100% Pure Quds", font_size: 13.0, muted: true)
 
   return root to i32
 
