@@ -32,3 +32,5 @@ The [master tracker](../../TODO.md) now breaks down M0–M14, official examples 
 - [x] M6.02 injectable baseline rows, native Pango measurements and cache invalidation. See tests/view, tests/windows and docs/TEXT_AND_TYPOGRAPHY.md. Font, scale and style changes require explicit host invalidation.
 
 - [x] M6.03.01 natural and dry sizing, resize and layout separation, parent size dependency tracking for current box types. See docs/LAYOUT.md and tests/view.
+
+- [x] M6.03.02 per-row layout boundaries, first measured baseline, vertical overflow and per-box counters. See tests/view test_boundaries. Fixed geometry and whole-window painting remain independent.

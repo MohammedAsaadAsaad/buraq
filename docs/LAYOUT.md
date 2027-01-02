@@ -29,3 +29,18 @@ dependency tracking.
 
 These rules apply to the current label, row and column types. Flexible
 children and line wrapping require additional measurement policies.
+
+## Reactive layout boundaries
+
+An aligned row has a slot assigned by its parent. When a reactive label
+changes ascent or descent, its view queues the row once, even if several
+labels change. The next layout reuses the row's existing bounds. A resize,
+rebuild, direction switch or measurement revision takes precedence and
+performs full layout. Replacement and disposal clear obsolete work.
+
+Inspect `box.layout_count` for actual passes on a particular box.
+`box.first_baseline()` returns the offset to the first measured baseline in
+logical child order, or -1 if none is measured. `box.max_overflow()` reports
+the largest vertical baseline shortfall in the subtree. These queries walk
+the current boxes on demand. Fixed labels have no measured baseline.
+This optimization limits layout work. X11 still paints the entire window.

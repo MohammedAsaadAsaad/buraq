@@ -1,6 +1,6 @@
 # Buraq 3.0 implementation tracker
 
-**Resume at M6.03.02 — relayout boundaries, cache invalidation, baseline propagation and overflow diagnostics.**
+**Resume at M6.03.03 — single-child constraint and positioning widgets.**
 
 [AI handoff](docs/redesign/HANDOFF.md) · [Next session](docs/redesign/NEXT_SESSION.md) · [Build instructions](docs/QUICK_START.md) · [Test evidence](docs/redesign/TEST_RESULTS.md) · [Size data](docs/redesign/BINARY_SIZE_BASELINE.md) · [History](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md)
 
@@ -275,7 +275,7 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
 
 - [~] **M6.03 Constraints and boxes**
   - [x] M6.03.01 Separate dry layout, intrinsic sizing, performResize, performLayout and parent-uses-size tracking
-  - [ ] M6.03.02 Implement relayout boundaries, cache invalidation, baseline propagation and overflow diagnostics
+  - [x] M6.03.02 Implement relayout boundaries, cache invalidation, baseline propagation and overflow diagnostics
   - [ ] M6.03.03 Add Container, SizedBox, ConstrainedBox, UnconstrainedBox, LimitedBox, OverflowBox, Padding, Align and Center
   - [ ] M6.03.04 Replace equal splits with non-flex and flex passes, Expanded, Flexible, Spacer, tight and loose fits
   - [ ] M6.03.05 Implement main size, distribution, cross alignment, baseline, RTL, vertical direction and unbounded flex errors

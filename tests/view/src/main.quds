@@ -2,6 +2,37 @@ use buraq_geometry as geo
 use buraq_state as state
 use buraq_view as ui
 use std/testing as t
+test_boundaries() -> void:
+  v = ui.View()
+  fonts = Fonts()
+  v.set_measurer(ui.TextMeasurer(capture(fonts) (s: String, w: double, d: int) -> ui.LineMetrics => fonts.measure(s, w, d)))
+  title = state.ValueNotifier<String>("a")
+  label = ui.Widget(ui.LABEL, source: ui.bind<String>(title, (s: String) -> String => s))
+  row = ui.Widget(ui.ROW, children: [label, label], align_baseline: true)
+  fixed = ui.Widget(ui.LABEL, text: "unchanged")
+  t.assert_true(v.build(ui.Widget(ui.COLUMN, children: [fixed, row])), "build islands")
+  v.layout(100.0, 32.0)
+  root = v.root.box
+  sibling = root.children[0]
+  line = root.children[1]
+  t.assert_true(root.first_baseline() == 26.0, "baseline from nested row")
+  title.set("عربي")
+  t.assert_eq_int(v.flush_changes(), 2, "two writes to one row")
+  v.flush_changes()
+  v.layout(100.0, 32.0)
+  t.assert_true(line.layout_count == 2 and sibling.layout_count == 1 and root.layout_count == 1, "only dirty boundary")
+  t.assert_true(root.first_baseline() == 30.0 and root.max_overflow() == 2.0, "live diagnostics")
+  title.set("b")
+  v.flush_changes()
+  v.layout(200.0, 50.0)
+  t.assert_true(sibling.layout_count == 2 and line.layout_count == 3, "resize supersedes partial layout")
+  title.set("عربي")
+  v.flush_changes()
+  t.assert_true(v.build(fixed), "remove queued row")
+  v.layout(200.0, 50.0)
+  t.assert_eq_int(line.layout_count, 3, "stale work cleared")
+  v.dispose()
+
 test_dry() -> void:
   v = ui.View()
   fonts = Fonts()
@@ -232,6 +263,7 @@ test_placement() -> void:
   view.dispose()
 
 main():
+  test_boundaries()
   test_dry()
   test_baseline()
   test_direction()
