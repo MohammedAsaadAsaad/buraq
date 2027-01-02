@@ -309,3 +309,117 @@ public class BoundedCache:
     vals = []
     used_bytes = 0
 
+# M2.04 — Bounded worker pool, backpressure, cancellation and generation checks.
+
+public enum JobStatus:
+  queued
+  running
+  completed
+  cancelled
+  failed
+  rejected
+
+public class JobTicket:
+  id: int = 0
+  generation: int = 1
+  var status: JobStatus = JobStatus.queued
+  var result: String = ""
+  var error: String = ""
+
+public class WorkerPool:
+  max_queue: int = 16
+  var generation: int = 1
+  var serial: int = 0
+  var queue: List<JobTicket> = []
+
+  submit() -> JobTicket:
+    if queue.len >= max_queue:
+      return JobTicket(id: 0, generation: generation, status: JobStatus.rejected, error: "queue full")
+    serial += 1
+    t = JobTicket(id: serial, generation: generation, status: JobStatus.queued)
+    queue.add(t)
+    return t
+
+  cancel(id: int) -> bool:
+    var i = 0
+    while i < queue.len:
+      if queue[i].id == id and queue[i].status == JobStatus.queued:
+        queue[i].status = JobStatus.cancelled
+        return true
+      i = i + 1
+    return false
+
+  complete_next(res: String) -> JobTicket?:
+    while queue.len > 0:
+      first = queue[0]
+      var rest: List<JobTicket> = []
+      var i = 1
+      while i < queue.len:
+        rest.add(queue[i])
+        i = i + 1
+      queue = rest
+      if first.status == JobStatus.cancelled:
+        continue
+      first.status = JobStatus.completed
+      first.result = res
+      return first
+    return null
+
+  is_stale(ticket: JobTicket) -> bool:
+    return ticket.generation != generation
+
+  reset_generation():
+    generation += 1
+
+# M2.05 — Typed IPC channel with versioned codec, size limits and backpressure.
+
+public enum IpcStatus:
+  ok
+  full
+  closed
+  invalid_version
+  oversized
+  truncated
+
+public class IpcMessage:
+  version: int = 1
+  channel: String = ""
+  payload: String = ""
+
+public class IpcChannel:
+  name: String = ""
+  protocol_version: int = 1
+  max_bytes: int = 4096
+  max_buffered: int = 16
+  var closed: bool = false
+  var buffer: List<IpcMessage> = []
+
+  send(msg: IpcMessage) -> IpcStatus:
+    if closed:
+      return IpcStatus.closed
+    if msg.version != protocol_version:
+      return IpcStatus.invalid_version
+    if msg.payload.byteLength > max_bytes:
+      return IpcStatus.oversized
+    if buffer.len >= max_buffered:
+      return IpcStatus.full
+    buffer.add(msg)
+    return IpcStatus.ok
+
+  receive() -> IpcMessage?:
+    if buffer.len == 0:
+      return null
+    first = buffer[0]
+    var rest: List<IpcMessage> = []
+    var i = 1
+    while i < buffer.len:
+      rest.add(buffer[i])
+      i = i + 1
+    buffer = rest
+    return first
+
+  close():
+    closed = true
+    buffer = []
+
+

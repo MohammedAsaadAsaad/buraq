@@ -93,4 +93,33 @@ main():
   cache.evict_all()
   t.assert_eq_int(cache.used_bytes, 0, "cache cleared")
 
+  # M2.04 — WorkerPool bounded queue, backpressure, cancellation & stale generation.
+  pool = rt.WorkerPool(max_queue: 2)
+  j1 = pool.submit()
+  j2 = pool.submit()
+  j3 = pool.submit()
+  t.assert_true(j1.status == rt.JobStatus.queued and j2.status == rt.JobStatus.queued, "accepted within bound")
+  t.assert_true(j3.status == rt.JobStatus.rejected, "backpressure rejected 3rd job")
+  t.assert_true(pool.cancel(j1.id), "cancelled j1")
+  if let done_job = pool.complete_next("ok"):
+    t.assert_eq_int(done_job.id, j2.id, "skipped cancelled j1 and completed j2")
+    t.assert_eq_str(done_job.result, "ok", "job result")
+  else:
+    t.assert_true(false, "expected completed job")
+  pool.reset_generation()
+  t.assert_true(pool.is_stale(j2), "old generation detected as stale")
+
+  # M2.05 — IpcChannel versioned codec, size limits, backpressure & close.
+  ipc = rt.IpcChannel(name: "svc", protocol_version: 2, max_bytes: 8, max_buffered: 1)
+  t.assert_true(ipc.send(rt.IpcMessage(version: 1, channel: "svc", payload: "hi")) == rt.IpcStatus.invalid_version, "reject wrong version")
+  t.assert_true(ipc.send(rt.IpcMessage(version: 2, channel: "svc", payload: "0123456789")) == rt.IpcStatus.oversized, "reject oversized payload")
+  t.assert_true(ipc.send(rt.IpcMessage(version: 2, channel: "svc", payload: "ping")) == rt.IpcStatus.ok, "accept valid msg")
+  t.assert_true(ipc.send(rt.IpcMessage(version: 2, channel: "svc", payload: "full")) == rt.IpcStatus.full, "backpressure on full channel")
+  if let rec = ipc.receive():
+    t.assert_eq_str(rec.payload, "ping", "received ipc payload")
+  else:
+    t.assert_true(false, "expected ipc msg")
+  ipc.close()
+  t.assert_true(ipc.send(rt.IpcMessage(version: 2, channel: "svc", payload: "late")) == rt.IpcStatus.closed, "reject after close")
+
   print "runtime passed"

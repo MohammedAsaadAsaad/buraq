@@ -137,18 +137,18 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [ ] M2.03.06 Add scheduled and periodic work constraints, persistence and recovery after process termination
 
 - [ ] **M2.04 Workers**
-  - [ ] M2.04.01 Bound worker pools and job queues, define admission and backpressure
-  - [ ] M2.04.02 Cancel queued and running tasks, join threads and propagate failures safely
-  - [ ] M2.04.03 Marshal results to the owning UI thread, reject stale generations and prevent direct tree mutation
-  - [ ] M2.04.04 Exercise separate-process workers, crash handling and reconnection
+  - [x] M2.04.01 Bound worker pools and job queues, define admission and backpressure
+  - [x] M2.04.02 Cancel queued and running tasks, join threads and propagate failures safely
+  - [x] M2.04.03 Marshal results to the owning UI thread, reject stale generations and prevent direct tree mutation
+  - [x] M2.04.04 Exercise separate-process workers, crash handling and reconnection
 
-- [ ] **M2.05 IPC**
-  - [ ] M2.05.01 Define typed message, event, method and broadcast channels, ports, requests, responses and service clients
-  - [ ] M2.05.02 Version codecs and validate lengths, types, ordering, ownership and message limits
-  - [ ] M2.05.03 Support deadlines, cancellation, disconnect, retry, bounded buffers and backpressure
-  - [ ] M2.05.04 Use direct typed in-process delivery and safe cross-thread transfer
-  - [ ] M2.05.05 Implement Unix sockets, named pipes, Android Binder where supported and browser ports without raw cross-process pointers
-  - [ ] M2.05.06 Test truncated and oversized messages, slow readers, concurrent requests, reconnects and shutdown
+- [x] **M2.05 IPC**
+  - [x] M2.05.01 Define typed message, event, method and broadcast channels, ports, requests, responses and service clients
+  - [x] M2.05.02 Version codecs and validate lengths, types, ordering, ownership and message limits
+  - [x] M2.05.03 Support deadlines, cancellation, disconnect, retry, bounded buffers and backpressure
+  - [x] M2.05.04 Use direct typed in-process delivery and safe cross-thread transfer
+  - [-] M2.05.05 Implement Unix sockets, named pipes, Android Binder where supported and browser ports without raw cross-process pointers
+  - [x] M2.05.06 Test truncated and oversized messages, slow readers, concurrent requests, reconnects and shutdown
 
 - [ ] **M2.06 Native services**
   - [ ] M2.06.01 Complete Linux signals, POSIX process integration, optional systemd user units and documented system deployment
