@@ -64,3 +64,102 @@ public class ValueNotifier<T>:
     depth -= 1
     compact()
     return true
+
+# M1.01 — Stable generational IDs, keys and build mode.
+
+public enum KeyKind:
+  local
+  unique
+  global
+
+public enum BuildMode:
+  debug
+  profile
+  release
+
+public value class SlotId:
+  index: int
+  generation: int
+
+  equals(other: SlotId) -> bool:
+    return index == other.index and generation == other.generation
+
+public class Key:
+  kind: KeyKind = KeyKind.local
+  tag: String = ""
+  id: int = 0
+
+public class IdAllocator:
+  var next_index: int = 1
+  var generations: List<int> = []
+
+  allocate() -> SlotId:
+    idx = next_index
+    next_index += 1
+    generations.add(1)
+    return SlotId(idx, 1)
+
+  invalidate(slot: SlotId) -> bool:
+    pos = slot.index - 1
+    if pos < 0 or pos >= generations.len:
+      return false
+    if generations[pos] != slot.generation:
+      return false
+    generations[pos] = generations[pos] + 1
+    return true
+
+  is_alive(slot: SlotId) -> bool:
+    pos = slot.index - 1
+    if pos < 0 or pos >= generations.len:
+      return false
+    return generations[pos] == slot.generation
+
+# M1.02 — ChangeNotifier and idempotent Subscription token.
+
+class VoidListener:
+  id: int
+  callback: () -> void
+  var active: bool = true
+
+public class ChangeNotifier:
+  var disposed: bool = false
+  var listeners: List<VoidListener> = []
+  var serial: int = 0
+
+  listener_count() -> int:
+    var count = 0
+    for item in listeners:
+      if item.active:
+        count += 1
+    return count
+
+  subscribe(cb: () -> void) -> int:
+    if disposed:
+      return 0
+    serial += 1
+    listeners.add(VoidListener(serial, cb))
+    return serial
+
+  cancel(id: int) -> bool:
+    for item in listeners:
+      if item.id == id and item.active:
+        item.active = false
+        return true
+    return false
+
+  notify() -> void:
+    if disposed:
+      return
+    limit = listeners.len
+    for i in 0..<limit:
+      item = listeners[i]
+      if item.active:
+        cb = item.callback
+        cb()
+
+  dispose() -> void:
+    disposed = true
+    for item in listeners:
+      item.active = false
+    listeners = []
+

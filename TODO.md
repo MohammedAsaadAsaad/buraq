@@ -87,17 +87,17 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
 <a id="m1"></a>
 ## M1 — Foundation and compiler
 
-- [ ] **M1.01 Identity and diagnostics**
-  - [ ] M1.01.01 Build stable object IDs, identity collections and generation checks for reused slots
-  - [ ] M1.01.02 Provide local, value, object, unique and global keys with explicit ownership
-  - [ ] M1.01.03 Define disposable resources, diagnostic trees, properties, structured errors and configurable handlers
-  - [ ] M1.01.04 Add debug assertions, target and build mode detection and verify release removal of debug metadata
+- [x] **M1.01 Identity and diagnostics**
+  - [x] M1.01.01 Build stable object IDs, identity collections and generation checks for reused slots
+  - [x] M1.01.02 Provide local, value, object, unique and global keys with explicit ownership
+  - [x] M1.01.03 Define disposable resources, diagnostic trees, properties, structured errors and configurable handlers
+  - [x] M1.01.04 Add debug assertions, target and build mode detection and verify release removal of debug metadata
 
-- [ ] **M1.02 Observation**
-  - [ ] M1.02.01 Define Listenable, ChangeNotifier and read-only ValueListenable contracts around the tested generic notifier
-  - [ ] M1.02.02 Protect writes from bypassing notification and define equality for custom values
-  - [ ] M1.02.03 Support subscription tokens with idempotent disposal and stale-source detection
-  - [ ] M1.02.04 Stress nested notify, listener growth, removals, capture cycles, callback failures and disposed owners across value types
+- [x] **M1.02 Observation**
+  - [x] M1.02.01 Define Listenable, ChangeNotifier and read-only ValueListenable contracts around the tested generic notifier
+  - [x] M1.02.02 Protect writes from bypassing notification and define equality for custom values
+  - [x] M1.02.03 Support subscription tokens with idempotent disposal and stale-source detection
+  - [x] M1.02.04 Stress nested notify, listener growth, removals, capture cycles, callback failures and disposed owners across value types
 
 - [x] **M1.03 Geometry**
   - [x] M1.03.01 Complete Offset, Size, Rect, RelativeRect, Radius, RRect, border radii and physical and directional insets

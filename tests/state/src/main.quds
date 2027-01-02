@@ -48,4 +48,28 @@ main():
   t.assert_eq_int(source.listener_count(), 0, "disposed")
   t.assert_true(not source.set(4) and not source.cancel(first), "disposed operations")
   t.assert_eq_int(source.subscribe(capture(p) (n: int) -> void => p.record(n)), 0, "disposed subscription")
+
+  # M1.01 — Generational SlotId & KeyKind.
+  alloc = state.IdAllocator()
+  s1 = alloc.allocate()
+  s2 = alloc.allocate()
+  t.assert_true(alloc.is_alive(s1) and alloc.is_alive(s2), "allocated slots alive")
+  t.assert_true(alloc.invalidate(s1), "invalidate s1")
+  t.assert_true(not alloc.is_alive(s1), "stale slot rejected")
+  t.assert_true(not alloc.invalidate(s1), "double invalidate rejected")
+  k = state.Key(kind: state.KeyKind.global, tag: "root", id: 1)
+  t.assert_true(k.kind == state.KeyKind.global, "global key kind")
+
+  # M1.02 — ChangeNotifier.
+  cn = state.ChangeNotifier()
+  before_late = p.late
+  sub_id = cn.subscribe(capture(p) () -> void => p.record(1))
+  t.assert_eq_int(cn.listener_count(), 1, "change notifier subscribed")
+  cn.notify()
+  t.assert_eq_int(p.late, before_late + 1, "change notifier fired")
+  t.assert_true(cn.cancel(sub_id), "cancel once")
+  t.assert_true(not cn.cancel(sub_id), "idempotent cancel")
+  cn.dispose()
+  t.assert_eq_int(cn.subscribe(capture(p) () -> void => p.record(1)), 0, "disposed change notifier")
+
   print "state passed"
