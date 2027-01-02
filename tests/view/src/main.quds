@@ -3,6 +3,38 @@ use buraq_state as state
 use buraq_view as ui
 use std/testing as t
 
+test_table_flow_delegates() -> void:
+  v = ui.View()
+  leaf = ui.Widget(ui.WidgetKind.label)
+  # Table 2 columns x 2 rows with natural row heights (20 and 30) in 200x40 -> overflow 10
+  c0 = ui.sized_box(leaf, 40.0, 20.0)
+  c1 = ui.sized_box(leaf, 40.0, 10.0)
+  c2 = ui.sized_box(leaf, 40.0, 30.0)
+  c3 = ui.sized_box(leaf, 40.0, 15.0)
+  t.assert_true(v.build(ui.table_grid([c0, c1, c2, c3], columns: 2)), "table_grid")
+  v.layout(200.0, 40.0)
+  t.assert_true(v.root.box.children[0].bounds.x == 0.0 and v.root.box.children[1].bounds.x == 100.0, "table LTR cols")
+  t.assert_true(v.root.box.children[2].bounds.y == 20.0 and v.root.box.max_overflow() == 10.0, "table row height + overflow")
+  v.set_direction(ui.TextDirection.rtl)
+  v.layout(200.0, 60.0)
+  t.assert_true(v.root.box.children[0].bounds.x == 100.0 and v.root.box.children[1].bounds.x == 0.0, "table RTL cols")
+  t.assert_true(not v.build(ui.table_grid([c0], columns: 0)), "reject 0 columns")
+  # Custom single-child delegate
+  sdel = ui.SingleLayoutDelegate((w: double, h: double) -> geo.Rect => geo.Rect(w * 0.25, h * 0.25, w * 0.5, h * 0.5))
+  t.assert_true(v.build(ui.custom_single(leaf, sdel)), "custom_single")
+  v.layout(200.0, 100.0)
+  sb = v.root.box.children[0].bounds
+  t.assert_true(sb.x == 50.0 and sb.y == 25.0 and sb.width == 100.0 and sb.height == 50.0, "custom_single bounds")
+  # Custom multi-child delegate + Flow
+  mdel = ui.MultiLayoutDelegate((i: int, w: double, h: double) -> geo.Rect => geo.Rect((i to double) * 30.0, 0.0, w * 0.1, h * 0.5))
+  t.assert_true(v.build(ui.flow_box([leaf, leaf, leaf], mdel)), "flow_box")
+  v.layout(200.0, 80.0)
+  t.assert_true(v.root.box.children[0].bounds.x == 0.0 and v.root.box.children[1].bounds.x == 30.0 and v.root.box.children[2].bounds.x == 60.0, "flow positions")
+  t.assert_eq_int(v.root.box.children[0].layout_count, 1, "single layout pass")
+  v.layout(300.0, 80.0)
+  t.assert_true(v.root.box.children[0].bounds.width == 30.0 and v.root.box.children[0].layout_count == 2, "relayout on constraint change")
+  v.dispose()
+
 test_effects_and_visibility() -> void:
   v = ui.View()
   hits = Hits()
@@ -585,6 +617,7 @@ test_placement() -> void:
   view.dispose()
 
 main():
+  test_table_flow_delegates()
   test_effects_and_visibility()
   test_intrinsic_and_builders()
   test_multi_and_ratio()

@@ -1,6 +1,6 @@
 # Buraq 3.0 implementation tracker
 
-**Resume at M6.03.09 — Custom single and multi-child delegates, Table and Flow.**
+**Resume at M6.04 — Painting contract (Paint, Color, Path, shapes, gradients, CustomPainter).**
 
 [AI handoff](docs/redesign/HANDOFF.md) · [Next session](docs/redesign/NEXT_SESSION.md) · [Build instructions](docs/QUICK_START.md) · [Test evidence](docs/redesign/TEST_RESULTS.md) · [Size data](docs/redesign/BINARY_SIZE_BASELINE.md) · [History](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md)
 
@@ -273,7 +273,7 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [x] M6.02.03 Compute row ascent, descent, baseline offsets and overflow with mixed Arabic and Latin labels
   - [x] M6.02.04 Relayout when measured geometry changes, retain paint-only updates for fixed geometry and test invalidation counters
 
-- [~] **M6.03 Constraints and boxes**
+- [x] **M6.03 Constraints and boxes**
   - [x] M6.03.01 Separate dry layout, intrinsic sizing, performResize, performLayout and parent-uses-size tracking
   - [x] M6.03.02 Implement relayout boundaries, cache invalidation, baseline propagation and overflow diagnostics
   - [x] M6.03.03 Single-child composition
@@ -285,8 +285,8 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [x] M6.03.06 Add Wrap, Stack, Positioned, IndexedStack, AspectRatio, FittedBox and FractionallySizedBox
   - [x] M6.03.07 Implement IntrinsicWidth, IntrinsicHeight, Baseline, LayoutBuilder, OrientationBuilder and SafeArea
   - [x] M6.03.08 Implement Transform, RotatedBox, Offstage, Visibility, Opacity, clip variants and RepaintBoundary
-  - [ ] M6.03.09 Provide custom single and multi-child delegates, Table and Flow
-  - [ ] M6.03.10 Test precise sizes, positions, hit testing, overflow and measurement counts under changing constraints
+  - [x] M6.03.09 Provide custom single and multi-child delegates, Table and Flow
+  - [x] M6.03.10 Test precise sizes, positions, hit testing, overflow and measurement counts under changing constraints
 
 - [ ] **M6.04 Painting contract**
   - [ ] M6.04.01 Implement Paint, Color, Path, save, restore, transforms, clip stacks and scoped saveLayer

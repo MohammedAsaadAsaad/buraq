@@ -1,7 +1,7 @@
 use buraq_state as state
 use buraq_geometry as geo
 
-public enum WidgetKind: label, column, row, sized, padded, aligned, constrained, unconstrained, limited, overflow, flex_item, aspect_ratio, fractional, fitted, positioned_item, stack, indexed_stack, wrap, intrinsic_w, intrinsic_h, baseline_box, offstage, opacity_box, clip_box, repaint_boundary, rotated_box, transform_box
+public enum WidgetKind: label, column, row, sized, padded, aligned, constrained, unconstrained, limited, overflow, flex_item, aspect_ratio, fractional, fitted, positioned_item, stack, indexed_stack, wrap, intrinsic_w, intrinsic_h, baseline_box, offstage, opacity_box, clip_box, repaint_boundary, rotated_box, transform_box, table_grid, flow_box, custom_single, custom_multi
 
 # Erase T only after formatting, so one tree can host different value types.
 public class Binding:
@@ -257,6 +257,32 @@ public stack(children: List<Widget>, align_x: double = -1.0, align_y: double = -
 public indexed_stack(children: List<Widget>, index: int = 0, align_x: double = -1.0, align_y: double = -1.0, directional: bool = true, key: String = "") -> Widget:
   return Widget(WidgetKind.indexed_stack, key, children: children, stack_index: index, stack_ax: align_x, stack_ay: align_y, stack_dir: directional)
 
+public class SingleLayoutDelegate:
+  place: (double, double) -> geo.Rect
+
+  compute(w: double, h: double) -> geo.Rect:
+    f = place
+    return f(w, h)
+
+public class MultiLayoutDelegate:
+  place: (int, double, double) -> geo.Rect
+
+  compute(index: int, w: double, h: double) -> geo.Rect:
+    f = place
+    return f(index, w, h)
+
+public table_grid(children: List<Widget>, columns: int, row_height: double = 0.0, key: String = "") -> Widget:
+  return Widget(WidgetKind.table_grid, key, children: children, stack_index: columns, spacing: row_height)
+
+public custom_single(child: Widget, delegate: SingleLayoutDelegate, key: String = "") -> Widget:
+  return Widget(WidgetKind.custom_single, key, children: [child], single_delegate: delegate)
+
+public custom_multi(children: List<Widget>, delegate: MultiLayoutDelegate, key: String = "") -> Widget:
+  return Widget(WidgetKind.custom_multi, key, children: children, multi_delegate: delegate)
+
+public flow_box(children: List<Widget>, delegate: MultiLayoutDelegate, key: String = "") -> Widget:
+  return Widget(WidgetKind.flow_box, key, children: children, multi_delegate: delegate)
+
 public wrap(children: List<Widget>, spacing: double = 0.0, run_spacing: double = 0.0, key: String = "") -> Widget:
   return Widget(WidgetKind.wrap, key, children: children, spacing: spacing, run_spacing: run_spacing)
 
@@ -342,6 +368,8 @@ public class Widget:
   stack_index: int = 0
   spacing: double = 0.0
   run_spacing: double = 0.0
+  single_delegate: SingleLayoutDelegate? = missing
+  multi_delegate: MultiLayoutDelegate? = missing
 
   uses_flex() -> bool:
     if flex_mode:
@@ -352,7 +380,7 @@ public class Widget:
     return false
 
   measures_children(intrinsic_parent: bool) -> bool:
-    if kind == WidgetKind.aligned or kind == WidgetKind.unconstrained or kind == WidgetKind.fitted or kind == WidgetKind.fractional or kind == WidgetKind.stack or kind == WidgetKind.indexed_stack or kind == WidgetKind.wrap or kind == WidgetKind.intrinsic_w or kind == WidgetKind.intrinsic_h or kind == WidgetKind.baseline_box:
+    if kind == WidgetKind.aligned or kind == WidgetKind.unconstrained or kind == WidgetKind.fitted or kind == WidgetKind.fractional or kind == WidgetKind.stack or kind == WidgetKind.indexed_stack or kind == WidgetKind.wrap or kind == WidgetKind.intrinsic_w or kind == WidgetKind.intrinsic_h or kind == WidgetKind.baseline_box or kind == WidgetKind.table_grid:
       return true
     if uses_flex():
       return true
@@ -365,6 +393,12 @@ public class Widget:
 
   valid(can_measure: bool = false, intrinsic_parent: bool = false) -> bool:
     if spacing < 0.0 or run_spacing < 0.0 or stack_ax < -1.0 or stack_ax > 1.0 or stack_ay < -1.0 or stack_ay > 1.0:
+      return false
+    if kind == WidgetKind.table_grid and stack_index <= 0:
+      return false
+    if kind == WidgetKind.custom_single and (children.length != 1 or single_delegate == missing):
+      return false
+    if (kind == WidgetKind.custom_multi or kind == WidgetKind.flow_box) and multi_delegate == missing:
       return false
     if kind == WidgetKind.label and intrinsic_parent and placement == missing and not can_measure and (text != "" or source != missing):
       return false
@@ -723,6 +757,20 @@ public class RenderBox:
     if multi_kind == WidgetKind.wrap:
       perform_wrap_layout(direction, measurer, epoch)
       return
+    if multi_kind == WidgetKind.table_grid:
+      perform_table_layout(direction, measurer, epoch)
+      return
+    if multi_kind == WidgetKind.custom_single:
+      if let del = single_delegate:
+        r = del.compute(w, h)
+        children[0].layout(x + r.x, y + r.y, r.width, r.height, direction, measurer, epoch)
+      return
+    if multi_kind == WidgetKind.custom_multi or multi_kind == WidgetKind.flow_box:
+      if let del = multi_delegate:
+        for i in 0..<children.length:
+          r = del.compute(i, w, h)
+          children[i].layout(x + r.x, y + r.y, r.width, r.height, direction, measurer, epoch)
+      return
     n = children.length to double
     if flex_mode:
       perform_flex_layout(direction, measurer, epoch)
@@ -766,6 +814,34 @@ public class RenderBox:
   var stack_index: int = 0
   var spacing: double = 0.0
   var run_spacing: double = 0.0
+  var single_delegate: SingleLayoutDelegate? = missing
+  var multi_delegate: MultiLayoutDelegate? = missing
+
+  perform_table_layout(direction: TextDirection, measurer: TextMeasurer?, epoch: int) -> void:
+    x = bounds.x
+    y = bounds.y
+    w = bounds.width
+    h = bounds.height
+    cols = stack_index
+    col_w = w / (cols to double)
+    var row_y = 0.0
+    var idx = 0
+    while idx < children.length:
+      var rh = spacing
+      if rh <= 0.0:
+        for c in 0..<cols:
+          if idx + c < children.length:
+            sz = children[idx + c].compute_dry_layout(geo.BoxConstraints(0.0, col_w, 0.0, geo.UNBOUNDED), direction, measurer)
+            if sz.height > rh:
+              rh = sz.height
+      for c in 0..<cols:
+        if idx + c < children.length:
+          slot = if direction == TextDirection.rtl: cols - 1 - c else: c
+          children[idx + c].layout(x + col_w * (slot to double), y + row_y, col_w, rh, direction, measurer, epoch)
+      row_y += rh
+      idx += cols
+    if row_y > h:
+      overflow = row_y - h
 
   perform_stack_layout(direction: TextDirection, measurer: TextMeasurer?, epoch: int) -> void:
     x = bounds.x
@@ -1095,6 +1171,8 @@ public class Element:
     box.stack_index = next.stack_index
     box.spacing = next.spacing
     box.run_spacing = next.run_spacing
+    box.single_delegate = next.single_delegate
+    box.multi_delegate = next.multi_delegate
     widget = next
 
 public class View:
