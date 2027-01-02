@@ -23,9 +23,9 @@ main():
     panic "cannot open counter views"
   count = reactive.ValueNotifier<int>(0)
   tap = ui.Tap(capture(count) () -> void => increment(count))
-  message = ui.Widget(ui.LABEL, "total", "Count ", source: ui.bind<int>(count, (n: int) -> String => "{n}"))
-  hint = ui.Widget(ui.LABEL, "hint", "Click to increment • اضغط للزيادة")
-  panel = ui.Widget(ui.COLUMN, children: [message, hint], on_tap: tap)
+  message = ui.Widget(ui.WidgetKind.label, "total", "Count ", source: ui.bind<int>(count, (n: int) -> String => "{n}"))
+  hint = ui.Widget(ui.WidgetKind.label, "hint", "Click to increment • اضغط للزيادة")
+  panel = ui.Widget(ui.WidgetKind.column, children: [message, hint], on_tap: tap)
   if not first.present(panel) or not second.present(panel):
     panic "presentation failed"
   while first.is_open() or second.is_open():

@@ -3,18 +3,18 @@ use buraq_runtime as rt
 class Job:
   var count: int = 0
 
-  handle(event: int) -> int:
-    if event == rt.TICK:
+  handle(event: rt.ServiceEvent) -> rt.ServiceStatus:
+    if event == rt.ServiceEvent.tick:
       count += 1
       print "tick {count}"
       if count == 3:
-        return rt.DONE
-    return 0
+        return rt.ServiceStatus.done
+    return rt.ServiceStatus.ok
 
 main():
   app = rt.Application()
   job = Job()
-  callback = capture(job) (event: int) -> int => job.handle(event)
+  callback = capture(job) (event: rt.ServiceEvent) -> rt.ServiceStatus => job.handle(event)
   if not app.register(rt.Service("ticker", 100, callback)):
     panic "registration failed"
   if not app.run():

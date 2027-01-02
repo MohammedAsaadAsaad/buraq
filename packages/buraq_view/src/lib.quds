@@ -1,9 +1,7 @@
 use buraq_state as state
 use buraq_geometry as geo
 
-public const LABEL: int = 0
-public const COLUMN: int = 1
-public const ROW: int = 2
+public enum WidgetKind: label, column, row, sized, padded, aligned, constrained, unconstrained, limited, overflow, flex_item, aspect_ratio, fractional, fitted, positioned_item, stack, indexed_stack, wrap, intrinsic_w, intrinsic_h, baseline_box, offstage, opacity_box, clip_box, repaint_boundary, rotated_box, transform_box
 
 # Erase T only after formatting, so one tree can host different value types.
 public class Binding:
@@ -74,30 +72,6 @@ public value class Fill:
   blue: double
   alpha: double = 1.0
 
-const SIZED: int = 3
-const PADDED: int = 4
-const ALIGNED: int = 5
-const CONSTRAINED: int = 6
-const UNCONSTRAINED: int = 7
-const LIMITED: int = 8
-const OVERFLOW: int = 9
-const FLEX_ITEM: int = 10
-const ASPECT_RATIO: int = 11
-const FRACTIONAL: int = 12
-const FITTED: int = 13
-const POSITIONED_ITEM: int = 14
-public const STACK: int = 15
-public const INDEXED_STACK: int = 16
-public const WRAP: int = 17
-const INTRINSIC_W: int = 18
-const INTRINSIC_H: int = 19
-const BASELINE_BOX: int = 20
-const OFFSTAGE: int = 21
-const OPACITY_BOX: int = 22
-const CLIP_BOX: int = 23
-const REPAINT_BOUNDARY: int = 24
-const ROTATED_BOX: int = 25
-const TRANSFORM_BOX: int = 26
 
 public enum Axis: none, horizontal, vertical
 public enum FlexFit: loose, tight
@@ -125,7 +99,7 @@ public value class Insets:
     return geo.Size(if w > 0.0: w else: 0.0, if h > 0.0: h else: 0.0)
 
 class SingleLayout:
-  kind: int
+  kind: WidgetKind
   x: double = 0.0
   y: double = 0.0
   directional: bool = false
@@ -139,96 +113,96 @@ class SingleLayout:
   clip_behavior: ClipBehavior = ClipBehavior.none
 
   tight() -> bool:
-    return kind == SIZED or ((kind == CONSTRAINED or kind == OVERFLOW) and limits.min_width == limits.max_width and limits.min_height == limits.max_height)
+    return kind == WidgetKind.sized or ((kind == WidgetKind.constrained or kind == WidgetKind.overflow) and limits.min_width == limits.max_width and limits.min_height == limits.max_height)
 
   valid() -> bool:
-    if kind == SIZED:
+    if kind == WidgetKind.sized:
       return x >= 0.0 and y >= 0.0 and x - x == 0.0 and y - y == 0.0
-    if kind == PADDED:
+    if kind == WidgetKind.padded:
       return insets.valid()
-    if kind == CONSTRAINED:
+    if kind == WidgetKind.constrained:
       return limits.valid()
-    if kind == UNCONSTRAINED:
+    if kind == WidgetKind.unconstrained:
       return x >= -1.0 and x <= 1.0 and y >= -1.0 and y <= 1.0
-    if kind == LIMITED:
+    if kind == WidgetKind.limited:
       return x >= 0.0 and y >= 0.0 and x - x == 0.0 and y - y == 0.0
-    if kind == OVERFLOW:
+    if kind == WidgetKind.overflow:
       return limits.valid() and x >= -1.0 and x <= 1.0 and y >= -1.0 and y <= 1.0
-    if kind == FLEX_ITEM:
+    if kind == WidgetKind.flex_item:
       return flex > 0
-    if kind == ASPECT_RATIO:
+    if kind == WidgetKind.aspect_ratio:
       return x > 0.0 and x - x == 0.0
-    if kind == FRACTIONAL:
+    if kind == WidgetKind.fractional:
       return x >= -1.0 and x <= 1.0 and y >= -1.0 and y <= 1.0 and (limits.min_width < 0.0 or limits.min_width >= 0.0) and (limits.min_height < 0.0 or limits.min_height >= 0.0)
-    if kind == FITTED:
+    if kind == WidgetKind.fitted:
       return x >= -1.0 and x <= 1.0 and y >= -1.0 and y <= 1.0
-    if kind == POSITIONED_ITEM:
+    if kind == WidgetKind.positioned_item:
       return (x < 0.0 or x >= 0.0) and (y < 0.0 or y >= 0.0)
-    if kind == INTRINSIC_W or kind == INTRINSIC_H or kind == OFFSTAGE or kind == REPAINT_BOUNDARY or kind == ROTATED_BOX:
+    if kind == WidgetKind.intrinsic_w or kind == WidgetKind.intrinsic_h or kind == WidgetKind.offstage or kind == WidgetKind.repaint_boundary or kind == WidgetKind.rotated_box:
       return true
-    if kind == OPACITY_BOX:
+    if kind == WidgetKind.opacity_box:
       return x >= 0.0 and x <= 1.0
-    if kind == CLIP_BOX:
+    if kind == WidgetKind.clip_box:
       return x >= 0.0 and x - x == 0.0
-    if kind == TRANSFORM_BOX:
+    if kind == WidgetKind.transform_box:
       return limits.min_width != 0.0 and limits.min_height != 0.0
-    if kind == BASELINE_BOX:
+    if kind == WidgetKind.baseline_box:
       return x >= 0.0 and x - x == 0.0
-    return kind == ALIGNED and x >= -1.0 and x <= 1.0 and y >= -1.0 and y <= 1.0
+    return kind == WidgetKind.aligned and x >= -1.0 and x <= 1.0 and y >= -1.0 and y <= 1.0
 
 public sized_box(child: Widget, width: double, height: double, key: String = "") -> Widget:
-  return Widget(SIZED, key, children: [child], single: SingleLayout(SIZED, width, height))
+  return Widget(WidgetKind.sized, key, children: [child], single: SingleLayout(WidgetKind.sized, width, height))
 
 public padding(child: Widget, insets: Insets, key: String = "") -> Widget:
-  return Widget(PADDED, key, children: [child], single: SingleLayout(PADDED, insets: insets))
+  return Widget(WidgetKind.padded, key, children: [child], single: SingleLayout(WidgetKind.padded, insets: insets))
 
 public align(child: Widget, x: double, y: double, directional: bool = false, key: String = "") -> Widget:
-  return Widget(ALIGNED, key, children: [child], single: SingleLayout(ALIGNED, x, y, directional))
+  return Widget(WidgetKind.aligned, key, children: [child], single: SingleLayout(WidgetKind.aligned, x, y, directional))
 
 public center(child: Widget, key: String = "") -> Widget:
   return align(child, 0.0, 0.0, key: key)
 
 public constrained_box(child: Widget, constraints: geo.BoxConstraints, key: String = "") -> Widget:
-  return Widget(CONSTRAINED, key, children: [child], single: SingleLayout(CONSTRAINED, limits: constraints))
+  return Widget(WidgetKind.constrained, key, children: [child], single: SingleLayout(WidgetKind.constrained, limits: constraints))
 
 public unconstrained_box(child: Widget, align_x: double = 0.0, align_y: double = 0.0, directional: bool = false, constrain_axis: Axis = Axis.none, key: String = "") -> Widget:
-  return Widget(UNCONSTRAINED, key, children: [child], single: SingleLayout(UNCONSTRAINED, align_x, align_y, directional, axis: constrain_axis))
+  return Widget(WidgetKind.unconstrained, key, children: [child], single: SingleLayout(WidgetKind.unconstrained, align_x, align_y, directional, axis: constrain_axis))
 
 public limited_box(child: Widget, max_width: double = geo.UNBOUNDED, max_height: double = geo.UNBOUNDED, key: String = "") -> Widget:
-  return Widget(LIMITED, key, children: [child], single: SingleLayout(LIMITED, max_width, max_height))
+  return Widget(WidgetKind.limited, key, children: [child], single: SingleLayout(WidgetKind.limited, max_width, max_height))
 
 public overflow_box(child: Widget, constraints: geo.BoxConstraints, align_x: double = 0.0, align_y: double = 0.0, directional: bool = false, key: String = "") -> Widget:
-  return Widget(OVERFLOW, key, children: [child], single: SingleLayout(OVERFLOW, align_x, align_y, directional, limits: constraints))
+  return Widget(WidgetKind.overflow, key, children: [child], single: SingleLayout(WidgetKind.overflow, align_x, align_y, directional, limits: constraints))
 
 public flexible(child: Widget, flex: int = 1, fit: FlexFit = FlexFit.loose, key: String = "") -> Widget:
-  return Widget(FLEX_ITEM, key, children: [child], single: SingleLayout(FLEX_ITEM, flex: flex, flex_fit: fit))
+  return Widget(WidgetKind.flex_item, key, children: [child], single: SingleLayout(WidgetKind.flex_item, flex: flex, flex_fit: fit))
 
 public expanded(child: Widget, flex: int = 1, key: String = "") -> Widget:
   return flexible(child, flex: flex, fit: FlexFit.tight, key: key)
 
 public spacer(flex: int = 1, key: String = "") -> Widget:
-  return expanded(Widget(LABEL), flex: flex, key: key)
+  return expanded(Widget(WidgetKind.label), flex: flex, key: key)
 
 public aspect_ratio(child: Widget, ratio: double, key: String = "") -> Widget:
-  return Widget(ASPECT_RATIO, key, children: [child], single: SingleLayout(ASPECT_RATIO, x: ratio))
+  return Widget(WidgetKind.aspect_ratio, key, children: [child], single: SingleLayout(WidgetKind.aspect_ratio, x: ratio))
 
 public fractionally_sized_box(child: Widget, width_factor: double = -1.0, height_factor: double = -1.0, align_x: double = 0.0, align_y: double = 0.0, directional: bool = false, key: String = "") -> Widget:
-  return Widget(FRACTIONAL, key, children: [child], single: SingleLayout(FRACTIONAL, align_x, align_y, directional, limits: geo.BoxConstraints(width_factor, 0.0, height_factor, 0.0)))
+  return Widget(WidgetKind.fractional, key, children: [child], single: SingleLayout(WidgetKind.fractional, align_x, align_y, directional, limits: geo.BoxConstraints(width_factor, 0.0, height_factor, 0.0)))
 
 public fitted_box(child: Widget, fit: BoxFit = BoxFit.contain, align_x: double = 0.0, align_y: double = 0.0, directional: bool = false, key: String = "") -> Widget:
-  return Widget(FITTED, key, children: [child], single: SingleLayout(FITTED, align_x, align_y, directional, box_fit: fit))
+  return Widget(WidgetKind.fitted, key, children: [child], single: SingleLayout(WidgetKind.fitted, align_x, align_y, directional, box_fit: fit))
 
 public positioned(child: Widget, left: double = -1.0, top: double = -1.0, right: double = -1.0, bottom: double = -1.0, width: double = -1.0, height: double = -1.0, directional: bool = false, key: String = "") -> Widget:
-  return Widget(POSITIONED_ITEM, key, children: [child], single: SingleLayout(POSITIONED_ITEM, width, height, directional, insets: Insets(left, top, right, bottom)))
+  return Widget(WidgetKind.positioned_item, key, children: [child], single: SingleLayout(WidgetKind.positioned_item, width, height, directional, insets: Insets(left, top, right, bottom)))
 
 public intrinsic_width(child: Widget, key: String = "") -> Widget:
-  return Widget(INTRINSIC_W, key, children: [child], single: SingleLayout(INTRINSIC_W))
+  return Widget(WidgetKind.intrinsic_w, key, children: [child], single: SingleLayout(WidgetKind.intrinsic_w))
 
 public intrinsic_height(child: Widget, key: String = "") -> Widget:
-  return Widget(INTRINSIC_H, key, children: [child], single: SingleLayout(INTRINSIC_H))
+  return Widget(WidgetKind.intrinsic_h, key, children: [child], single: SingleLayout(WidgetKind.intrinsic_h))
 
 public baseline_box(child: Widget, baseline: double, key: String = "") -> Widget:
-  return Widget(BASELINE_BOX, key, children: [child], single: SingleLayout(BASELINE_BOX, x: baseline))
+  return Widget(WidgetKind.baseline_box, key, children: [child], single: SingleLayout(WidgetKind.baseline_box, x: baseline))
 
 public safe_area(child: Widget, insets: Insets, left: bool = true, top: bool = true, right: bool = true, bottom: bool = true, key: String = "") -> Widget:
   eff = Insets(if left: insets.left else: 0.0, if top: insets.top else: 0.0, if right: insets.right else: 0.0, if bottom: insets.bottom else: 0.0)
@@ -244,10 +218,10 @@ public orientation_builder(width: double, height: double, builder: (Orientation)
   return builder(orientation_for(width, height))
 
 public offstage(child: Widget, hidden: bool = true, key: String = "") -> Widget:
-  return Widget(OFFSTAGE, key, children: [child], single: SingleLayout(OFFSTAGE, directional: hidden))
+  return Widget(WidgetKind.offstage, key, children: [child], single: SingleLayout(WidgetKind.offstage, directional: hidden))
 
 public opacity(child: Widget, alpha: double, key: String = "") -> Widget:
-  return Widget(OPACITY_BOX, key, children: [child], single: SingleLayout(OPACITY_BOX, x: alpha))
+  return Widget(WidgetKind.opacity_box, key, children: [child], single: SingleLayout(WidgetKind.opacity_box, x: alpha))
 
 public visibility(child: Widget, visible: bool = true, maintain_size: bool = false, key: String = "") -> Widget:
   if visible:
@@ -257,40 +231,40 @@ public visibility(child: Widget, visible: bool = true, maintain_size: bool = fal
   return offstage(child, hidden: true, key: key)
 
 public clip_rect(child: Widget, behavior: ClipBehavior = ClipBehavior.hard_edge, key: String = "") -> Widget:
-  return Widget(CLIP_BOX, key, children: [child], single: SingleLayout(CLIP_BOX, x: 0.0, clip_shape: ClipShape.rect, clip_behavior: behavior))
+  return Widget(WidgetKind.clip_box, key, children: [child], single: SingleLayout(WidgetKind.clip_box, x: 0.0, clip_shape: ClipShape.rect, clip_behavior: behavior))
 
 public clip_rrect(child: Widget, radius: double, behavior: ClipBehavior = ClipBehavior.anti_alias, key: String = "") -> Widget:
-  return Widget(CLIP_BOX, key, children: [child], single: SingleLayout(CLIP_BOX, x: radius, clip_shape: ClipShape.rrect, clip_behavior: behavior))
+  return Widget(WidgetKind.clip_box, key, children: [child], single: SingleLayout(WidgetKind.clip_box, x: radius, clip_shape: ClipShape.rrect, clip_behavior: behavior))
 
 public clip_oval(child: Widget, behavior: ClipBehavior = ClipBehavior.anti_alias, key: String = "") -> Widget:
-  return Widget(CLIP_BOX, key, children: [child], single: SingleLayout(CLIP_BOX, x: 0.0, clip_shape: ClipShape.oval, clip_behavior: behavior))
+  return Widget(WidgetKind.clip_box, key, children: [child], single: SingleLayout(WidgetKind.clip_box, x: 0.0, clip_shape: ClipShape.oval, clip_behavior: behavior))
 
 public repaint_boundary(child: Widget, key: String = "") -> Widget:
-  return Widget(REPAINT_BOUNDARY, key, children: [child], single: SingleLayout(REPAINT_BOUNDARY))
+  return Widget(WidgetKind.repaint_boundary, key, children: [child], single: SingleLayout(WidgetKind.repaint_boundary))
 
 public rotated_box(child: Widget, quarter_turns: int, key: String = "") -> Widget:
-  return Widget(ROTATED_BOX, key, children: [child], single: SingleLayout(ROTATED_BOX, flex: quarter_turns))
+  return Widget(WidgetKind.rotated_box, key, children: [child], single: SingleLayout(WidgetKind.rotated_box, flex: quarter_turns))
 
 public transform_translate(child: Widget, dx: double, dy: double, key: String = "") -> Widget:
-  return Widget(TRANSFORM_BOX, key, children: [child], single: SingleLayout(TRANSFORM_BOX, x: dx, y: dy, limits: geo.BoxConstraints(1.0, 1.0, 1.0, 1.0)))
+  return Widget(WidgetKind.transform_box, key, children: [child], single: SingleLayout(WidgetKind.transform_box, x: dx, y: dy, limits: geo.BoxConstraints(1.0, 1.0, 1.0, 1.0)))
 
 public transform_scale(child: Widget, sx: double, sy: double, key: String = "") -> Widget:
-  return Widget(TRANSFORM_BOX, key, children: [child], single: SingleLayout(TRANSFORM_BOX, x: 0.0, y: 0.0, limits: geo.BoxConstraints(sx, sx, sy, sy)))
+  return Widget(WidgetKind.transform_box, key, children: [child], single: SingleLayout(WidgetKind.transform_box, x: 0.0, y: 0.0, limits: geo.BoxConstraints(sx, sx, sy, sy)))
 
 public stack(children: List<Widget>, align_x: double = -1.0, align_y: double = -1.0, directional: bool = true, key: String = "") -> Widget:
-  return Widget(STACK, key, children: children, stack_ax: align_x, stack_ay: align_y, stack_dir: directional)
+  return Widget(WidgetKind.stack, key, children: children, stack_ax: align_x, stack_ay: align_y, stack_dir: directional)
 
 public indexed_stack(children: List<Widget>, index: int = 0, align_x: double = -1.0, align_y: double = -1.0, directional: bool = true, key: String = "") -> Widget:
-  return Widget(INDEXED_STACK, key, children: children, stack_index: index, stack_ax: align_x, stack_ay: align_y, stack_dir: directional)
+  return Widget(WidgetKind.indexed_stack, key, children: children, stack_index: index, stack_ax: align_x, stack_ay: align_y, stack_dir: directional)
 
 public wrap(children: List<Widget>, spacing: double = 0.0, run_spacing: double = 0.0, key: String = "") -> Widget:
-  return Widget(WRAP, key, children: children, spacing: spacing, run_spacing: run_spacing)
+  return Widget(WidgetKind.wrap, key, children: children, spacing: spacing, run_spacing: run_spacing)
 
 public flex_row(children: List<Widget>, main_align: MainAxisAlignment = MainAxisAlignment.start, cross_align: CrossAxisAlignment = CrossAxisAlignment.start, main_size: MainAxisSize = MainAxisSize.max, key: String = "") -> Widget:
-  return Widget(ROW, key, children: children, flex_mode: true, main_align: main_align, cross_align: cross_align, main_size: main_size)
+  return Widget(WidgetKind.row, key, children: children, flex_mode: true, main_align: main_align, cross_align: cross_align, main_size: main_size)
 
 public flex_column(children: List<Widget>, main_align: MainAxisAlignment = MainAxisAlignment.start, cross_align: CrossAxisAlignment = CrossAxisAlignment.start, main_size: MainAxisSize = MainAxisSize.max, reverse: bool = false, key: String = "") -> Widget:
-  return Widget(COLUMN, key, children: children, flex_mode: true, main_align: main_align, cross_align: cross_align, main_size: main_size, reverse: reverse)
+  return Widget(WidgetKind.column, key, children: children, flex_mode: true, main_align: main_align, cross_align: cross_align, main_size: main_size, reverse: reverse)
 
 public container(
   child: Widget? = missing,
@@ -306,7 +280,7 @@ public container(
   directional: bool = false,
   key: String = ""
 ) -> Widget:
-  var current = Widget(LABEL)
+  var current = Widget(WidgetKind.label)
   if let inner = child:
     current = inner
   if let pad = padding_insets:
@@ -333,19 +307,19 @@ public container(
     effective = geo.BoxConstraints(min_w, max_w, min_h, max_h)
   if let lim = effective:
     if margin == missing:
-      current = Widget(CONSTRAINED, key, children: [current], background: background, single: SingleLayout(CONSTRAINED, limits: lim))
+      current = Widget(WidgetKind.constrained, key, children: [current], background: background, single: SingleLayout(WidgetKind.constrained, limits: lim))
     else:
-      current = Widget(CONSTRAINED, children: [current], background: background, single: SingleLayout(CONSTRAINED, limits: lim))
+      current = Widget(WidgetKind.constrained, children: [current], background: background, single: SingleLayout(WidgetKind.constrained, limits: lim))
   else:
     if background != missing or (margin == missing and key != ""):
       box_key = if margin == missing: key else: ""
-      current = Widget(PADDED, box_key, children: [current], background: background, single: SingleLayout(PADDED, insets: Insets(0.0, 0.0, 0.0, 0.0)))
+      current = Widget(WidgetKind.padded, box_key, children: [current], background: background, single: SingleLayout(WidgetKind.padded, insets: Insets(0.0, 0.0, 0.0, 0.0)))
   if let outer = margin:
     current = padding(current, outer, key: key)
   return current
 
 public class Widget:
-  kind: int
+  kind: WidgetKind
   key: String = ""
   text: String = ""
   children: List<Widget> = []
@@ -373,41 +347,40 @@ public class Widget:
     if flex_mode:
       return true
     for child in children:
-      if child.kind == FLEX_ITEM:
+      if child.kind == WidgetKind.flex_item:
         return true
     return false
 
   measures_children(intrinsic_parent: bool) -> bool:
-    if kind == ALIGNED or kind == UNCONSTRAINED or kind == FITTED or kind == FRACTIONAL or kind == STACK or kind == INDEXED_STACK or kind == WRAP or kind == INTRINSIC_W or kind == INTRINSIC_H or kind == BASELINE_BOX:
+    if kind == WidgetKind.aligned or kind == WidgetKind.unconstrained or kind == WidgetKind.fitted or kind == WidgetKind.fractional or kind == WidgetKind.stack or kind == WidgetKind.indexed_stack or kind == WidgetKind.wrap or kind == WidgetKind.intrinsic_w or kind == WidgetKind.intrinsic_h or kind == WidgetKind.baseline_box:
       return true
     if uses_flex():
       return true
     if let spec = single:
       if spec.tight():
         return false
-      if kind == OVERFLOW:
+      if kind == WidgetKind.overflow:
         return true
     return intrinsic_parent and placement == missing
 
   valid(can_measure: bool = false, intrinsic_parent: bool = false) -> bool:
     if spacing < 0.0 or run_spacing < 0.0 or stack_ax < -1.0 or stack_ax > 1.0 or stack_ay < -1.0 or stack_ay > 1.0:
       return false
-    if kind == LABEL and intrinsic_parent and placement == missing and not can_measure and (text != "" or source != missing):
+    if kind == WidgetKind.label and intrinsic_parent and placement == missing and not can_measure and (text != "" or source != missing):
       return false
-    if align_baseline and (kind != ROW or not can_measure):
+    if align_baseline and (kind != WidgetKind.row or not can_measure):
       return false
     if let area = placement:
       if area.left < 0 or area.top < 0 or area.width < 0 or area.height < 0:
         return false
     if let observable = source:
-      if kind != LABEL or observable.disposed():
+      if kind != WidgetKind.label or observable.disposed():
         return false
     if let spec = single:
       if spec.kind != kind or children.length != 1 or not spec.valid() or placement != missing:
         return false
     else:
-      is_multi = kind == STACK or kind == INDEXED_STACK or kind == WRAP
-      if (not is_multi and (kind < LABEL or kind > ROW)) or (kind == LABEL and children.length > 0):
+      if kind == WidgetKind.label and children.length > 0:
         return false
     var seen = Map<String, int>()
     for child in children:
@@ -415,7 +388,7 @@ public class Widget:
         if seen.contains(child.key):
           return false
         seen.set(child.key, 1)
-      if align_baseline and (child.kind != LABEL or child.placement != missing):
+      if align_baseline and (child.kind != WidgetKind.label or child.placement != missing):
         return false
       if not child.valid(can_measure, measures_children(intrinsic_parent)):
         return false
@@ -511,9 +484,9 @@ public class RenderBox:
     if let area = placement:
       return LineMetrics((area.left to double) + (area.width to double), (area.top to double) + (area.height to double), 0.0)
     if let spec = single:
-      if spec.kind == SIZED:
+      if spec.kind == WidgetKind.sized:
         return LineMetrics(spec.x, spec.y, 0.0)
-      if spec.kind == CONSTRAINED:
+      if spec.kind == WidgetKind.constrained:
         if spec.tight():
           return LineMetrics(spec.limits.min_width, spec.limits.min_height, 0.0)
         var avail_w = if width < spec.limits.max_width: width else: spec.limits.max_width
@@ -521,15 +494,15 @@ public class RenderBox:
         demand = children[0].intrinsic(avail_w, direction, measurer)
         sized = spec.limits.constrain(demand.width, demand.height)
         return LineMetrics(sized.width, sized.height, demand.baseline)
-      if spec.kind == UNCONSTRAINED:
+      if spec.kind == WidgetKind.unconstrained:
         avail_w = if spec.axis == Axis.horizontal: width else: geo.UNBOUNDED
         return children[0].intrinsic(avail_w, direction, measurer)
-      if spec.kind == LIMITED:
+      if spec.kind == WidgetKind.limited:
         avail_w = if width < geo.UNBOUNDED: width else: spec.x
         demand = children[0].intrinsic(avail_w, direction, measurer)
         rw = if width >= geo.UNBOUNDED and demand.width > spec.x: spec.x else: demand.width
         return LineMetrics(rw, demand.height, demand.baseline)
-      if spec.kind == OVERFLOW:
+      if spec.kind == WidgetKind.overflow:
         if spec.tight():
           return LineMetrics(spec.limits.min_width, spec.limits.min_height, 0.0)
         demand = children[0].intrinsic(spec.limits.max_width, direction, measurer)
@@ -572,7 +545,7 @@ public class RenderBox:
     if limit.min_width == limit.max_width and limit.min_height == limit.max_height:
       return limit.constrain(limit.min_width, limit.min_height)
     if let spec = single:
-      if spec.kind == LIMITED:
+      if spec.kind == WidgetKind.limited:
         eff_w = if limit.has_bounded_width(): limit.max_width else: spec.x
         eff_h = if limit.has_bounded_height(): limit.max_height else: spec.y
         child_limit = geo.BoxConstraints(limit.min_width, eff_w, limit.min_height, eff_h)
@@ -583,14 +556,14 @@ public class RenderBox:
 
   perform_resize(px: double, py: double, width: double, height: double, direction: TextDirection) -> geo.Rect:
     if let spec = single:
-      if spec.kind == SIZED:
+      if spec.kind == WidgetKind.sized:
         limit = geo.BoxConstraints(0.0, width, 0.0, height)
         actual = limit.constrain(spec.x, spec.y)
         return geo.Rect(px, py, actual.width, actual.height)
-      if spec.kind == CONSTRAINED:
+      if spec.kind == WidgetKind.constrained:
         enforced = spec.limits.enforce(geo.BoxConstraints(0.0, width, 0.0, height))
         return geo.Rect(px, py, enforced.max_width, enforced.max_height)
-      if spec.kind == ASPECT_RATIO:
+      if spec.kind == WidgetKind.aspect_ratio:
         var aw = width
         var ah = width / spec.x
         if ah > height:
@@ -633,42 +606,42 @@ public class RenderBox:
       return
     if let spec = single:
       child = children[0]
-      child.parent_uses_size = spec.kind == ALIGNED or spec.kind == UNCONSTRAINED or spec.kind == OVERFLOW or spec.kind == FRACTIONAL or spec.kind == FITTED or spec.kind == INTRINSIC_W or spec.kind == INTRINSIC_H or spec.kind == BASELINE_BOX
+      child.parent_uses_size = spec.kind == WidgetKind.aligned or spec.kind == WidgetKind.unconstrained or spec.kind == WidgetKind.overflow or spec.kind == WidgetKind.fractional or spec.kind == WidgetKind.fitted or spec.kind == WidgetKind.intrinsic_w or spec.kind == WidgetKind.intrinsic_h or spec.kind == WidgetKind.baseline_box
       child.measured = missing
-      if spec.kind == OFFSTAGE:
+      if spec.kind == WidgetKind.offstage:
         if spec.directional:
           bounds = geo.Rect(x, y, 0.0, 0.0)
           child.bounds = geo.Rect(0.0, 0.0, 0.0, 0.0)
         else:
           child.layout(x, y, w, h, direction, measurer, epoch)
         return
-      if spec.kind == ROTATED_BOX:
+      if spec.kind == WidgetKind.rotated_box:
         if (spec.flex % 2) != 0:
           child.layout(x, y, h, w, direction, measurer, epoch)
         else:
           child.layout(x, y, w, h, direction, measurer, epoch)
         return
-      if spec.kind == OPACITY_BOX or spec.kind == CLIP_BOX or spec.kind == REPAINT_BOUNDARY or spec.kind == TRANSFORM_BOX:
+      if spec.kind == WidgetKind.opacity_box or spec.kind == WidgetKind.clip_box or spec.kind == WidgetKind.repaint_boundary or spec.kind == WidgetKind.transform_box:
         child.layout(x, y, w, h, direction, measurer, epoch)
         return
-      if spec.kind == INTRINSIC_W:
+      if spec.kind == WidgetKind.intrinsic_w:
         natural = child.compute_dry_layout(geo.BoxConstraints(0.0, w, 0.0, h), direction, measurer)
         bounds = geo.Rect(x, y, natural.width, h)
         child.layout(x, y, natural.width, h, direction, measurer, epoch)
         return
-      if spec.kind == INTRINSIC_H:
+      if spec.kind == WidgetKind.intrinsic_h:
         natural = child.compute_dry_layout(geo.BoxConstraints(0.0, w, 0.0, h), direction, measurer)
         bounds = geo.Rect(x, y, w, natural.height)
         child.layout(x, y, w, natural.height, direction, measurer, epoch)
         return
-      if spec.kind == BASELINE_BOX:
+      if spec.kind == WidgetKind.baseline_box:
         natural = child.intrinsic(w, direction, measurer)
         cw = if natural.width < w: natural.width else: w
         ch = if natural.height < h: natural.height else: h
         top = spec.x - natural.baseline
         child.layout(x, y + top, cw, ch, direction, measurer, epoch)
         return
-      if spec.kind == FRACTIONAL:
+      if spec.kind == WidgetKind.fractional:
         wf = spec.limits.min_width
         hf = spec.limits.min_height
         natural = child.compute_dry_layout(geo.BoxConstraints(0.0, w, 0.0, h), direction, measurer)
@@ -679,7 +652,7 @@ public class RenderBox:
         top = (h - ch) * (spec.y + 1.0) * 0.5
         child.layout(x + left, y + top, cw, ch, direction, measurer, epoch)
         return
-      if spec.kind == FITTED:
+      if spec.kind == WidgetKind.fitted:
         natural = child.compute_dry_layout(geo.BoxConstraints(0.0, geo.UNBOUNDED, 0.0, geo.UNBOUNDED), direction, measurer)
         var fw = natural.width
         var fh = natural.height
@@ -719,14 +692,14 @@ public class RenderBox:
         top = (h - fh) * (spec.y + 1.0) * 0.5
         child.layout(x + left, y + top, fw, fh, direction, measurer, epoch)
         return
-      if spec.kind == ALIGNED or spec.kind == UNCONSTRAINED or spec.kind == OVERFLOW:
+      if spec.kind == WidgetKind.aligned or spec.kind == WidgetKind.unconstrained or spec.kind == WidgetKind.overflow:
         var limit = geo.BoxConstraints(0.0, w, 0.0, h)
-        if spec.kind == UNCONSTRAINED:
+        if spec.kind == WidgetKind.unconstrained:
           mw = if spec.axis == Axis.horizontal: w else: geo.UNBOUNDED
           mh = if spec.axis == Axis.vertical: h else: geo.UNBOUNDED
           limit = geo.BoxConstraints(0.0, mw, 0.0, mh)
         else:
-          if spec.kind == OVERFLOW:
+          if spec.kind == WidgetKind.overflow:
             limit = spec.limits
         size = child.compute_dry_layout(limit, direction, measurer)
         if size.width > w and size.width - w > overflow:
@@ -744,10 +717,10 @@ public class RenderBox:
         top = if pad.top > h: h else: pad.top
         child.layout(x + left, y + top, inner.width, inner.height, direction, measurer, epoch)
       return
-    if multi_kind == STACK or multi_kind == INDEXED_STACK:
+    if multi_kind == WidgetKind.stack or multi_kind == WidgetKind.indexed_stack:
       perform_stack_layout(direction, measurer, epoch)
       return
-    if multi_kind == WRAP:
+    if multi_kind == WidgetKind.wrap:
       perform_wrap_layout(direction, measurer, epoch)
       return
     n = children.length to double
@@ -786,7 +759,7 @@ public class RenderBox:
   var cross_align: CrossAxisAlignment = CrossAxisAlignment.start
   var main_size: MainAxisSize = MainAxisSize.max
   var reverse: bool = false
-  var multi_kind: int = 0
+  var multi_kind: WidgetKind = WidgetKind.label
   var stack_ax: double = -1.0
   var stack_ay: double = -1.0
   var stack_dir: bool = true
@@ -801,13 +774,13 @@ public class RenderBox:
     h = bounds.height
     for i in 0..<children.length:
       child = children[i]
-      if multi_kind == INDEXED_STACK and i != stack_index:
+      if multi_kind == WidgetKind.indexed_stack and i != stack_index:
         child.bounds = geo.Rect(0.0, 0.0, 0.0, 0.0)
         continue
       child.parent_uses_size = true
       var is_pos = false
       if let spec = child.single:
-        if spec.kind == POSITIONED_ITEM:
+        if spec.kind == WidgetKind.positioned_item:
           is_pos = true
           ins = spec.insets
           var l = ins.left
@@ -866,13 +839,13 @@ public class RenderBox:
 
   child_flex(child: RenderBox) -> int:
     if let spec = child.single:
-      if spec.kind == FLEX_ITEM:
+      if spec.kind == WidgetKind.flex_item:
         return spec.flex
     return 0
 
   child_fit(child: RenderBox) -> FlexFit:
     if let spec = child.single:
-      if spec.kind == FLEX_ITEM:
+      if spec.kind == WidgetKind.flex_item:
         return spec.flex_fit
     return FlexFit.loose
 
@@ -1032,7 +1005,7 @@ public class Element:
     var hx = x
     var hy = y
     if let spec = box.single:
-      if spec.kind == TRANSFORM_BOX:
+      if spec.kind == WidgetKind.transform_box:
         hx = (x - spec.x) / spec.limits.min_width
         hy = (y - spec.y) / spec.limits.min_height
     var i = children.length
@@ -1107,8 +1080,8 @@ public class Element:
     box.placement = next.placement
     box.background = next.background
     box.single = next.single
-    box.is_label = next.kind == LABEL
-    box.horizontal = next.kind == ROW
+    box.is_label = next.kind == WidgetKind.label
+    box.horizontal = next.kind == WidgetKind.row
     box.align_baseline = next.align_baseline
     box.flex_mode = next.uses_flex()
     box.main_align = next.main_align
@@ -1125,7 +1098,7 @@ public class Element:
     widget = next
 
 public class View:
-  var root: Element = Element(Widget(COLUMN), RenderBox())
+  var root: Element = Element(Widget(WidgetKind.column), RenderBox())
   var dirty: bool = false
   var needs_layout: bool = false
   var layouts: int = 0

@@ -1,21 +1,18 @@
 # Hosted, single-owner service dispatcher. All deadlines are monotonic ms.
 use std/time as clock
 
-public const START: int = 1
-public const TICK: int = 2
-public const STOP: int = 3
-public const EXIT: int = 2
-public const DONE: int = 1
+public enum ServiceEvent: start, tick, stop
+public enum ServiceStatus: ok, done, exit, failed
 
 public class Service:
   name: String
   period: int
-  handler: (int) -> int
+  handler: (ServiceEvent) -> ServiceStatus
   dependencies: List<String> = []
   var active: bool = false
   var deadline: int = 0
 
-  send(event: int) -> int:
+  send(event: ServiceEvent) -> ServiceStatus:
     callback = handler
     return callback(event)
 
@@ -61,7 +58,7 @@ public class Application:
         return false
     return true
 
-  dispatch(item: Service, event: int) -> int:
+  dispatch(item: Service, event: ServiceEvent) -> ServiceStatus:
     dispatching = true
     result = item.send(event)
     dispatching = false
@@ -79,7 +76,7 @@ public class Application:
               if dep == name:
                 return false
         item.active = false
-        if dispatch(item, STOP) != 0:
+        if dispatch(item, ServiceEvent.stop) != ServiceStatus.ok:
           error = "stop failed: {name}"
           return false
         return true
@@ -94,7 +91,7 @@ public class Application:
       item = order[i]
       if item.active:
         item.active = false
-        if dispatch(item, STOP) != 0 and error == "":
+        if dispatch(item, ServiceEvent.stop) != ServiceStatus.ok and error == "":
           error = "stop failed: {item.name}"
     running = false
 
@@ -104,7 +101,7 @@ public class Application:
     error = ""
     running = true
     for item in order:
-      if dispatch(item, START) != 0:
+      if dispatch(item, ServiceEvent.start) != ServiceStatus.ok:
         error = "start failed: {item.name}"
         shutdown()
         return false
@@ -120,13 +117,13 @@ public class Application:
     for item in order:
       if item.active:
         if now >= item.deadline:
-          result = dispatch(item, TICK)
-          if result == DONE and stop(item.name):
+          result = dispatch(item, ServiceEvent.tick)
+          if result == ServiceStatus.done and stop(item.name):
             continue
-          if result == EXIT:
+          if result == ServiceStatus.exit:
             shutdown()
             return -1
-          if result != 0:
+          if result != ServiceStatus.ok:
             error = "tick failed: {item.name}"
             shutdown()
             return -1

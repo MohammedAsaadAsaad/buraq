@@ -8,17 +8,17 @@ use std/time as clock
 class Counter:
   count: reactive.ValueNotifier<int>
 
-  event(e: int) -> int:
-    if e == rt.TICK:
+  event(e: rt.ServiceEvent) -> rt.ServiceStatus:
+    if e == rt.ServiceEvent.tick:
       count.set(count.current + 1)
       if count.current == 6:
-        return rt.DONE
-    return 0
+        return rt.ServiceStatus.done
+    return rt.ServiceStatus.ok
 
 main():
   app = rt.Application()
   counter = Counter(reactive.ValueNotifier<int>(0))
-  callback = capture(counter) (e: int) -> int => counter.event(e)
+  callback = capture(counter) (e: rt.ServiceEvent) -> rt.ServiceStatus => counter.event(e)
   if not app.register(rt.Service("counter", 50, callback)) or not app.start(clock.monotonic_ms()):
     panic "counter startup failed"
   defer app.shutdown()
@@ -38,7 +38,7 @@ main():
       if n == 0 or n == 4:
         if not window.open("Service monitor", 100, 100, 240, 80):
           panic "cannot open monitor"
-        if not window.present(ui.Widget(ui.LABEL, text: "Count ", source: ui.bind<int>(counter.count, (n: int) -> String => "{n}"))):
+        if not window.present(ui.Widget(ui.WidgetKind.label, text: "Count ", source: ui.bind<int>(counter.count, (n: int) -> String => "{n}"))):
           panic "cannot bind monitor"
       if n == 2:
         window.close()

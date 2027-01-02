@@ -67,7 +67,7 @@ main():
       pos.max_y = window.height - h
       x = pos.clamp(pos.left + pos.dx, pos.max_x)
       y = pos.clamp(pos.top + pos.dy, pos.max_y)
-      control = ui.Widget(ui.LABEL, "handle", "Drag • سحب", on_tap: tap, on_drag: drag, placement: ui.Placement(x, y, w, h), background: ui.Fill(0.93, 0.96, 1.0))
+      control = ui.Widget(ui.WidgetKind.label, "handle", "Drag • سحب", on_tap: tap, on_drag: drag, placement: ui.Placement(x, y, w, h), background: ui.Fill(0.93, 0.96, 1.0))
       if not window.present(control) or not window.input_region(x, y, w, h):
         panic "cannot present control or apply X Shape input region"
       pos.changed = false
