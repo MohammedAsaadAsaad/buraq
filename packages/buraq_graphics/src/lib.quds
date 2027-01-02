@@ -9,14 +9,24 @@ extern "C":
   cairo_status(cr: Ptr<void>) -> i32
   cairo_set_source_rgba(cr: Ptr<void>, r: double, g: double, b: double, a: double) -> void
   cairo_rectangle(cr: Ptr<void>, x: double, y: double, w: double, h: double) -> void
+  cairo_save(cr: Ptr<void>) -> void
+  cairo_restore(cr: Ptr<void>) -> void
+  cairo_clip(cr: Ptr<void>) -> void
   cairo_fill(cr: Ptr<void>) -> void
   cairo_set_operator(cr: Ptr<void>, op: i32) -> void
   cairo_paint(cr: Ptr<void>) -> void
   cairo_move_to(cr: Ptr<void>, x: double, y: double) -> void
   pango_cairo_create_layout(cr: Ptr<void>) -> Ptr<void>
   pango_layout_set_text(layout: Ptr<void>, s: Ptr<u8>, n: i32) -> void
+  pango_layout_get_pixel_size(layout: Ptr<void>, width: Ptr<i32>, height: Ptr<i32>) -> void
+  pango_layout_get_baseline(layout: Ptr<void>) -> i32
   pango_cairo_show_layout(cr: Ptr<void>, layout: Ptr<void>) -> void
   g_object_unref(obj: Ptr<void>) -> void
+
+public value class TextMetrics:
+  width: int
+  height: int
+  baseline: double
 
 public class Canvas:
   var surface: Ptr<void> = null
@@ -70,6 +80,31 @@ public class Canvas:
     unsafe:
       cairo_rectangle(cr, x, y, w, h)
       cairo_fill(cr)
+
+  measure_text(s: String) -> TextMetrics:
+    check()
+    var width: i32 = 0
+    var height: i32 = 0
+    unsafe:
+      layout = pango_cairo_create_layout(cr)
+      pango_layout_set_text(layout, s.asCStr(), s.byteLength to i32)
+      pango_layout_get_pixel_size(layout, addr_of(width), addr_of(height))
+      baseline = pango_layout_get_baseline(layout)
+      g_object_unref(layout)
+      # Pango reports the baseline in 1/1024 of a device unit.
+      return TextMetrics(width to int, height to int, (baseline to double) / 1024.0)
+
+  text_in_box(x: double, y: double, w: double, h: double, s: String) -> void:
+    check()
+    if w <= 0.0 or h <= 0.0:
+      return
+    unsafe:
+      cairo_save(cr)
+      cairo_rectangle(cr, x, y, w, h)
+      cairo_clip(cr)
+    text(x, y, s)
+    unsafe:
+      cairo_restore(cr)
 
   text(x: double, y: double, s: String) -> void:
     check()

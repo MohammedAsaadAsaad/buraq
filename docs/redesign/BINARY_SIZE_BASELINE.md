@@ -28,3 +28,12 @@ After drag support the counter measured 55904 bytes (+4096), multi-window 51760 
 Quds 2ac774c with Placement and Fill, Linux release bytes from tests/composited.sh. Transparent window 55936, counter 55920, multi-window 51776, hybrid 64120, service 26944 and worker 18712. The X11 figures exclude installed shared libraries.
 
 Animated transparent_window release binary on Linux x86-64 measured 55984 bytes (+48). Windowed and fullscreen use the same executable. Other measured binaries were unchanged from the placement checkpoint.
+
+Clipped label painting with Quds 2ac774c, Linux release bytes.
+Counter 60040 (+4120), multi_window 51800 (+24), hybrid 64144 (+24),
+transparent_window 56008 (+24). Worker, service and custom drawing unchanged.
+Compared the counter from e34c885 and this tree with identical --release
+--no-cache flags. GNU size reported text 48441 to 48803, data 1937 to 1961,
+BSS unchanged. readelf -Wl showed the executable LOAD segment growing from
+0x8fb9 to 0x9079, moving the following segment from 0xb000 to 0xc000.
+Page alignment accounts for the extra 4096 bytes on disk.

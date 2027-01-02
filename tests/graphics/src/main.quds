@@ -1,0 +1,17 @@
+use buraq_graphics as gfx
+use std/testing as t
+
+main():
+  canvas = gfx.Canvas()
+  t.assert_true(canvas.image(240, 100), "image")
+  defer canvas.dispose()
+  canvas.clear()
+  canvas.color(1.0, 1.0, 1.0)
+  label = "مرحباً بالعالم • Buraq 3 • مرحباً بالعالم"
+  metrics = canvas.measure_text(label)
+  t.assert_true(metrics.width > 48 and metrics.height > 0, "mixed text dimensions")
+  t.assert_true(metrics.baseline > 0.0 and metrics.baseline <= (metrics.height to double), "baseline")
+  canvas.text_in_box(8.0, 4.0, 48.0, 32.0, label)
+  canvas.text_in_box(8.0, 44.0, 48.0, 32.0, "Long English text outside the bounds")
+  canvas.rect(220.0, 80.0, 10.0, 10.0)
+  t.assert_true(canvas.save_png("clip.png"), "save")

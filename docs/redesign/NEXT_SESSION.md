@@ -2,4 +2,4 @@
 
 Run tests/composited.sh with Quds 2ac774c or later. Both counter windows now share a `ValueNotifier<int>`. Window.redraw flushes pending label changes. Preserve the tests for coalescing, unsubscribed views and cleanup.
 
-Next implement bounded painting for text and native Pango measurements. Exercise long Arabic and English labels inside small placements, confirm no spill into transparent regions and preserve existing input tests.
+Next add per-view text direction and RTL row placement. Test mirrored geometry and hit targets in two views sharing a widget configuration. Then integrate measured text baselines into layout without adding a graphics dependency to buraq_view.

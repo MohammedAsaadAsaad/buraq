@@ -33,3 +33,5 @@ Quds 2ac774c passed make -j3 test with 171 end-to-end checks. The optional_exit 
 Sanitized tests/view passed with independent 8 and 16 ms deadlines, missed frames, exact and late endpoints, reverse, reduced motion, invalid interval and disposal.
 
 Linux x86-64, Quds 2ac774c. tests/composited.sh passed on Xvfb 1024x768 with xcompmgr. Checked windowed mode, fullscreen with a 600 ms width animation and fullscreen with immediate reduced-motion width. XTest and root pixel samples verify input and color near the expanding edge, relocation across the screen, pass-through at the old location and tap dismissal. This does not validate hardware acceleration or a desktop window manager.
+
+Linux tests/composited.sh passed with tests/graphics. Verified mixed-script dimensions, baseline range, visible mixed and English text, zero coverage outside the permitted rectangles and drawing after clip restoration. The mask test reads the red channel of extracted grayscale coverage. Including the new alpha channel of the mask originally produced a false positive on blank pixels.

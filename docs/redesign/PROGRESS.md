@@ -22,3 +22,5 @@ See [test results](TEST_RESULTS.md) and [next session](NEXT_SESSION.md). No rele
 - [x] Widget placement, RGBA backgrounds and draggable transparent X11 example. See tests/view and tests/drag_x11.py.
 
 - [x] Animation deadlines and fullscreen X11 control. See docs/ANIMATIONS.md, examples/transparent_window and tests/drag_x11.py. Explicit reduced motion is tested. Automatic desktop preference detection and VSync remain pending.
+
+- [x] Pango text measurements and bounded Cairo label painting. See tests/graphics and tests/check.sh.

@@ -3,7 +3,7 @@
 - [x] Quds generic reference classes with explicit type arguments (bc06234)
 - [x] Migrate observable state and reactive label bindings to generic values (Quds ee5b2fd, tests/state and tests/view)
 
-**Next — clipped painting and text measurement.** Follow [checkpoint history](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md) and [test evidence](docs/redesign/TEST_RESULTS.md). Checked items have passing tests. Each implementation checkpoint updates this file before push.
+**Next — directional layout and text baselines.** Follow [checkpoint history](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md) and [test evidence](docs/redesign/TEST_RESULTS.md). Checked items have passing tests. Each implementation checkpoint updates this file before push.
 
 ## Verified baseline
 
@@ -32,6 +32,8 @@
 
 - [x] Independent animation deadlines and reduced motion (tests/view)
 - [x] Fullscreen X11 control with animated and reduced-motion input regions (tests/drag_x11.py)
+
+- [x] Measure Pango layouts and clip multilingual label paint (tests/graphics)
 
 ## Remaining milestones
 

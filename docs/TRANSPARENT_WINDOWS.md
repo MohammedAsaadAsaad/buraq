@@ -34,7 +34,7 @@ and waits indefinitely for input afterward. Tap the handle to exit.
 The handle uses the regular widget tree. Placement gives the offset and
 size inside the allocated slot. The view constrains the dimensions to the
 remaining space. Fill takes RGBA components in the range zero to one.
-A background rectangle does not clip overflowing text.
+The X11 painter clips each label to its own layout bounds.
 
 The app applies the same integer rectangle to Window.input_region after
 presentation. This is a separate native request. Visual transparency alone

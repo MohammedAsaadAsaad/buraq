@@ -37,6 +37,17 @@ if [[ ${1:-} == --headless ]]; then
   echo 'Graphics explicitly skipped'
   exit 0
 fi
+(cd tests/graphics && "$q" build src/main.quds --no-cache -o "$out/graphics")
+(
+  cd "$out"
+  ./graphics
+  for area in 48x32+8+4 48x32+8+44 10x10+220+80; do
+    test "$(convert clip.png -alpha extract -crop "$area" +repage -channel R -format '%[fx:maxima>0]' info:)" = 1
+  done
+  # Mask the two permitted boxes and the marker painted after clip restoration.
+  test "$(convert clip.png -alpha extract -fill black -draw 'rectangle 8,4 55,35 rectangle 8,44 55,75 rectangle 220,80 229,89' -channel R -format '%[fx:maxima]' info:)" = 0
+  echo "text metrics and clipping passed"
+)
 build_example custom_rendering
 (
   cd "$out"

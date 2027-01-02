@@ -52,7 +52,7 @@ paint(canvas: gfx.Canvas, box: ui.RenderBox) -> void:
     canvas.rect(box.bounds.x, box.bounds.y, box.bounds.width, box.bounds.height)
     canvas.color(0.1, 0.35, 0.6)
   if box.text != "":
-    canvas.text(box.bounds.x, box.bounds.y, box.text)
+    canvas.text_in_box(box.bounds.x, box.bounds.y, box.bounds.width, box.bounds.height, box.text)
   for child in box.children:
     paint(canvas, child)
 
