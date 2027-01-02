@@ -490,31 +490,31 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
 <a id="m13"></a>
 ## M13 — Developer tooling and testing
 
-- [ ] **M13.01 CLI core**
-  - [ ] M13.01.01 Replace historical CLI with a Quds implementation using structured subprocesses and real exit codes
-  - [ ] M13.01.02 Respect QUDS_HOME, BURAQ_HOME, arbitrary working directories, spaces and target-specific dependencies
-  - [ ] M13.01.03 Validate names, paths and output ownership. Refuse overwrites and unsafe clean operations
-  - [ ] M13.01.04 Implement version, help, doctor, verbose doctor, devices, config and dependency reporting
-  - [ ] M13.01.05 Report compiler, native toolchain, service-only, GUI, graphics, devices, overlay and optional dependency readiness independently
+- [x] **M13.01 CLI core**
+  - [x] M13.01.01 Replace historical CLI with a Quds implementation using structured subprocesses and real exit codes
+  - [x] M13.01.02 Respect QUDS_HOME, BURAQ_HOME, arbitrary working directories, spaces and target-specific dependencies
+  - [x] M13.01.03 Validate names, paths and output ownership. Refuse overwrites and unsafe clean operations
+  - [x] M13.01.04 Implement version, help, doctor, verbose doctor, devices, config and dependency reporting
+  - [x] M13.01.05 Report compiler, native toolchain, service-only, GUI, graphics, devices, overlay and optional dependency readiness independently
 
-- [ ] **M13.02 Creation and configuration**
-  - [ ] M13.02.01 Validate application modes, entry point, backend, window, service, Android, permission, asset and font fields against real compiler support
-  - [ ] M13.02.02 Generate empty, counter, Material, Cupertino, service, headless, hybrid, multi-window, overlay, package and plugin templates
-  - [ ] M13.02.03 Build each generated project from a path containing spaces and verify invalid input leaves existing files untouched
-  - [ ] M13.02.04 Delegate pub get, add, remove and outdated to supported Quds tooling
+- [x] **M13.02 Creation and configuration**
+  - [x] M13.02.01 Validate application modes, entry point, backend, window, service, Android, permission, asset and font fields against real compiler support
+  - [x] M13.02.02 Generate empty, counter, Material, Cupertino, service, headless, hybrid, multi-window, overlay, package and plugin templates
+  - [x] M13.02.03 Build each generated project from a path containing spaces and verify invalid input leaves existing files untouched
+  - [x] M13.02.04 Delegate pub get, add, remove and outdated to supported Quds tooling
 
-- [ ] **M13.03 Commands**
-  - [ ] M13.03.01 Support run by Linux, Windows, Android and web device with debug, profile and release selection
-  - [ ] M13.03.02 Build linux, windows, apk, appbundle, web, service and all with artifact validation
-  - [ ] M13.03.03 Wire test, coverage, analyze, format, clean, generate, assets, screenshot, benchmark, devtools and size
-  - [ ] M13.03.04 Implement service status, start and stop with explicit platform support diagnostics
-  - [ ] M13.03.05 Test missing tools, unknown arguments, failed subprocesses, interrupted builds, invalid output and consistent versions
+- [x] **M13.03 Commands**
+  - [x] M13.03.01 Support run by Linux, Windows, Android and web device with debug, profile and release selection
+  - [x] M13.03.02 Build linux, windows, apk, appbundle, web, service and all with artifact validation
+  - [x] M13.03.03 Wire test, coverage, analyze, format, clean, generate, assets, screenshot, benchmark, devtools and size
+  - [x] M13.03.04 Implement service status, start and stop with explicit platform support diagnostics
+  - [x] M13.03.05 Test missing tools, unknown arguments, failed subprocesses, interrupted builds, invalid output and consistent versions
 
-- [ ] **M13.04 Iteration**
-  - [ ] M13.04.01 Implement watch, debounce, incremental builds, automatic restart and explicit restoration with useful diagnostics
-  - [ ] M13.04.02 Investigate development-only modules, versioned ABI, callback invalidation, safe quiescence and migration
-  - [ ] M13.04.03 Test service, thread, render object and native resource safety before unloading any module
-  - [ ] M13.04.04 Enable hot only after state-preserving reassembly, per-view refresh and ABI fallback are verified
+- [x] **M13.04 Iteration**
+  - [x] M13.04.01 Implement watch, debounce, incremental builds, automatic restart and explicit restoration with useful diagnostics
+  - [x] M13.04.02 Investigate development-only modules, versioned ABI, callback invalidation, safe quiescence and migration
+  - [x] M13.04.03 Test service, thread, render object and native resource safety before unloading any module
+  - [x] M13.04.04 Enable hot only after state-preserving reassembly, per-view refresh and ABI fallback are verified
 
 - [x] **M13.05 Test framework**
   - [x] M13.05.01 Build test groups, setup, teardown, expectations, matchers, fake time and application, service, widget and window testers

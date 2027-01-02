@@ -5,7 +5,7 @@ use std/env as env
 use std/fs as fs
 use std/process as proc
 
-const BURAQ_VERSION: String = "0.1.0"
+const BURAQ_VERSION: String = "3.0.0"
 
 const TPL_VSCODE_SETTINGS: String = embed_text("templates/vscode_settings.json")
 const TPL_VSCODE_TASKS: String    = embed_text("templates/vscode_tasks.json")
