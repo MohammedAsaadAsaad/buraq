@@ -100,6 +100,7 @@ public class NavigationBar extends w.StatelessWidget implements w.Widget:
         child: w.GestureDetector(
           on_tap: capture(idx_cap, cb_opt) () -> void => do_nav_select(cb_opt, idx_cap),
           ink_ripple: true,
+          ripple_radius: 16.0,
           child: w.Column(
             children: [
               w.AnimatedNavPill(
@@ -305,6 +306,8 @@ public class Button extends w.StatelessWidget implements w.Widget:
       child: w.GestureDetector(
         on_tap: on_pressed,
         ink_ripple: true,
+        ripple_radius: 20.0,
+        ink_color: fg,
         child: w.Container(
           decoration: pt.BoxDecoration(color: bg, border: brd, border_radius: pt.radius_all(20.0)),
           has_decoration: true,
@@ -340,6 +343,8 @@ public class IconButton extends w.StatelessWidget implements w.Widget:
     return w.GestureDetector(
       on_tap: on_pressed,
       ink_ripple: true,
+      ripple_radius: 22.0,
+      ink_color: fg,
       child: w.Container(
         width: 44.0,
         height: 44.0,
@@ -373,6 +378,8 @@ public class FilterChip extends w.StatelessWidget implements w.Widget:
     return w.GestureDetector(
       on_tap: on_tap,
       ink_ripple: true,
+      ripple_radius: 8.0,
+      ink_color: fg,
       child: w.Container(
         decoration: pt.BoxDecoration(color: bg, border: brd, border_radius: pt.radius_all(8.0)),
         has_decoration: true,
@@ -443,6 +450,7 @@ public class SwitchTile extends w.StatelessWidget implements w.Widget:
     return w.GestureDetector(
       on_tap: on_toggle,
       ink_ripple: true,
+      ripple_radius: 12.0,
       child: w.Padding(
         padding: pt.insets_sym(16.0, 12.0),
         child: w.Row(
@@ -464,6 +472,7 @@ public class CheckboxTile extends w.StatelessWidget implements w.Widget:
     return w.GestureDetector(
       on_tap: on_toggle,
       ink_ripple: true,
+      ripple_radius: 12.0,
       child: w.Padding(
         padding: pt.insets_sym(16.0, 14.0),
         child: w.Row(
@@ -488,6 +497,7 @@ public class RadioTile extends w.StatelessWidget implements w.Widget:
     return w.GestureDetector(
       on_tap: on_select,
       ink_ripple: true,
+      ripple_radius: 12.0,
       child: w.Padding(
         padding: pt.insets_sym(16.0, 14.0),
         child: w.Row(
@@ -525,6 +535,7 @@ public class ListTile extends w.StatelessWidget implements w.Widget:
     return w.GestureDetector(
       on_tap: on_tap,
       ink_ripple: true,
+      ripple_radius: 12.0,
       child: w.Padding(
         padding: pt.insets_sym(16.0, 12.0),
         child: w.Row(children: kids, cross_align: pt.CROSS_CENTER, spacing: 16.0)
@@ -554,8 +565,7 @@ public class TextField extends w.StatelessWidget implements w.Widget:
       text_color: c.on_surface,
       hint_color: c.on_surface_variant,
       cursor_color: c.primary,
-      on_submitted: on_submitted,
-      on_menu_toast: (msg: String) -> void => w.binding_show_snackbar(msg, "", missing, 2.5)
+      on_submitted: on_submitted
     )
 
 # =========================================================================
@@ -685,11 +695,13 @@ public value class NavigationDrawerDestination:
 
 public class NavigationDrawer extends w.StatelessWidget implements w.Widget:
   var open: bool = false
+  var can_edge_open: bool = true
   var header_title: String = ""
   var header_subtitle: String = ""
   var selected_index: int = 0
   var destinations: List<NavigationDrawerDestination> = []
   var on_select: ((int) -> void)? = missing
+  var on_open: (() -> void)? = missing
   var on_dismiss: (() -> void)? = missing
 
   widget_type() -> String = "NavigationDrawer"
@@ -723,6 +735,8 @@ public class NavigationDrawer extends w.StatelessWidget implements w.Widget:
         child: w.GestureDetector(
           on_tap: capture(idx_cap, cb_opt) () -> void => do_nav_select(cb_opt, idx_cap),
           ink_ripple: true,
+          ripple_radius: 28.0,
+          ink_color: fg,
           child: w.Container(
             decoration: pt.BoxDecoration(color: bg, border_radius: pt.radius_all(28.0)),
             has_decoration: true,
@@ -742,8 +756,10 @@ public class NavigationDrawer extends w.StatelessWidget implements w.Widget:
 
     return w.AnimatedDrawer(
       open: open,
+      can_edge_open: can_edge_open,
       drawer_w: 304.0,
       bg_color: c.surface_low,
+      on_open: on_open,
       on_dismiss: on_dismiss,
       child: w.Column(children: items, main_size: pt.MAIN_SIZE_MAX, cross_align: pt.CROSS_STRETCH, spacing: 2.0)
     )

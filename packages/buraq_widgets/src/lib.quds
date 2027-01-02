@@ -635,12 +635,16 @@ public class GestureDetector extends SingleChildRenderWidget implements Widget:
   var on_long_press: (() -> void)? = missing
   var modal_backdrop: bool = false
   var ink_ripple: bool = false
-  var ripple_radius: double = 14.0
+  var ripple_radius: double = 0.0
+  var ink_color: u32 = 0 to u32
   var typed_ro: rend.RenderPointerListener? = missing
 
   widget_type() -> String = "GestureDetector"
   create_render_object() -> rend.RenderBox?:
-    r = rend.RenderPointerListener(on_tap: on_tap, on_long_press: on_long_press, modal_backdrop: modal_backdrop, ink_ripple: ink_ripple, ripple_radius: ripple_radius)
+    r = rend.RenderPointerListener(
+      on_tap: on_tap, on_long_press: on_long_press, modal_backdrop: modal_backdrop,
+      ink_ripple: ink_ripple, ripple_radius: ripple_radius, ink_color: ink_color
+    )
     typed_ro = r
     return r
   update_render_object(ro: rend.RenderBox) -> void:
@@ -650,6 +654,7 @@ public class GestureDetector extends SingleChildRenderWidget implements Widget:
       r.modal_backdrop = modal_backdrop
       r.ink_ripple = ink_ripple
       r.ripple_radius = ripple_radius
+      r.ink_color = ink_color
 
 public class SingleChildScrollView extends SingleChildRenderWidget implements Widget:
   var controller: rend.ScrollController = rend.ScrollController()
@@ -972,12 +977,17 @@ public class AnimatedTabSwitcher extends SingleChildRenderWidget implements Widg
 
 public class AnimatedDrawer extends SingleChildRenderWidget implements Widget:
   var open: bool = false
+  var can_edge_open: bool = true
   var drawer_w: double = 304.0
   var bg_color: u32 = 0 to u32
+  var on_open: (() -> void)? = missing
   var on_dismiss: (() -> void)? = missing
   widget_type() -> String = "AnimatedDrawer"
   create_render_object() -> rend.RenderBox?:
-    return rend.RenderAnimatedDrawer(open: open, drawer_w: drawer_w, bg_color: bg_color, on_dismiss: on_dismiss)
+    return rend.RenderAnimatedDrawer(
+      open: open, can_edge_open: can_edge_open, drawer_w: drawer_w,
+      bg_color: bg_color, on_open: on_open, on_dismiss: on_dismiss
+    )
 
 public class ModalSheetHost extends SingleChildRenderWidget implements Widget:
   var open: bool = false

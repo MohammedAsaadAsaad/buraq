@@ -132,6 +132,7 @@ static var g_tpressed: [i32; 3] = [0 to i32; 3]
 static var g_treleased: [i32; 3] = [0 to i32; 3]
 static var g_tx: [f32; 3] = [-1000.0 to f32; 3]
 static var g_ty: [f32; 3] = [-1000.0 to f32; 3]
+static var g_tdrag_dx: [f32; 3] = [0.0 to f32; 3]
 static var g_tdrag_dy: [f32; 3] = [0.0 to f32; 3]
 static var g_tdrag_dist: [f32; 3] = [0.0 to f32; 3]
 static var g_dpr: double = 2.625
@@ -287,6 +288,7 @@ handle_looper_input(slot: int, queue: Ptr<void>) -> c_int:
           g_ty[slot] = my
           g_tdown[slot] = 1 to i32
           g_tpressed[slot] = 1 to i32
+          g_tdrag_dx[slot] = 0.0 to f32
           g_tdrag_dy[slot] = 0.0 to f32
           g_tdrag_dist[slot] = 0.0 to f32
         else if act == AMOTION_EVENT_ACTION_MOVE:
@@ -294,6 +296,7 @@ handle_looper_input(slot: int, queue: Ptr<void>) -> c_int:
           dx = mx - g_tx[slot]
           g_tx[slot] = mx
           g_ty[slot] = my
+          g_tdrag_dx[slot] = g_tdrag_dx[slot] + dx
           g_tdrag_dy[slot] = g_tdrag_dy[slot] + dy
           adx = if dx < (0.0 to f32): (0.0 to f32) - dx else: dx
           ady = if dy < (0.0 to f32): (0.0 to f32) - dy else: dy
@@ -417,10 +420,12 @@ render_thread_main(arg: Ptr<void>) -> Ptr<void>:
       inp.down = g_tdown[slot] != (0 to i32)
       inp.just_pressed = g_tpressed[slot] != (0 to i32)
       inp.just_released = g_treleased[slot] != (0 to i32)
+      inp.drag_dx = (g_tdrag_dx[slot] to double) * inv_dpr
       inp.drag_dy = (g_tdrag_dy[slot] to double) * inv_dpr
       inp.dragged = ((g_tdrag_dist[slot] to double) * inv_dpr) > 12.0
       g_tpressed[slot] = 0 to i32
       g_treleased[slot] = 0 to i32
+      g_tdrag_dx[slot] = 0.0 to f32
       g_tdrag_dy[slot] = 0.0 to f32
       unlock_state()
 

@@ -10,6 +10,7 @@ public value class PointerEvent:
   just_pressed: bool = false
   just_released: bool = false
   right_click: bool = false
+  drag_dx: double = 0.0
   drag_dy: double = 0.0
   dragged: bool = false
   scroll_y: double = 0.0
@@ -25,6 +26,7 @@ public from_core_input(inp: core.InputState, dt: double, long_press: bool) -> Po
     just_pressed: inp.just_pressed,
     just_released: inp.just_released,
     right_click: inp.right_click,
+    drag_dx: inp.drag_dx,
     drag_dy: inp.drag_dy,
     dragged: inp.dragged,
     scroll_y: inp.scroll_y,

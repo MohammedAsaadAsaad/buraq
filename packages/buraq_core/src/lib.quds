@@ -45,6 +45,7 @@ public value class InputState:
   just_pressed: bool = false
   just_released: bool = false
   right_click: bool = false
+  drag_dx: double = 0.0
   drag_dy: double = 0.0
   dragged: bool = false
   scroll_y: double = 0.0
@@ -325,7 +326,7 @@ public const SHORTCUT_CUT: int        = 2
 public const SHORTCUT_PASTE: int      = 3
 public const SHORTCUT_SELECT_ALL: int = 4
 
-static var g_txt_q: [u8; 256] = [0 to u8; 256]
+static var g_txt_q: [u8; 512] = [0 to u8; 512]
 static var g_txt_q_len: int = 0
 static var g_txt_bs_count: int = 0
 static var g_txt_enter: bool = false
@@ -341,9 +342,9 @@ public text_input_push_utf8(p: Ptr<u8>, byte_len: int) -> void:
     return
   var i = 0
   unsafe:
-    while i < byte_len and g_txt_q_len < 254:
+    while i < byte_len and g_txt_q_len < 510:
       b = p.offset(i).read()
-      if b != (0 to u8):
+      if b != (0 to u8) and b != (8 to u8):
         g_txt_q[g_txt_q_len] = b
         g_txt_q_len = g_txt_q_len + 1
       i = i + 1
@@ -377,7 +378,10 @@ public text_input_push_codepoint(cp: int) -> void:
     text_input_push_utf8(tmp.asPtr(), n)
 
 public text_input_backspace() -> void:
-  g_txt_bs_count = g_txt_bs_count + 1
+  if g_txt_q_len < 510:
+    g_txt_q[g_txt_q_len] = 8 to u8
+    g_txt_q_len = g_txt_q_len + 1
+    g_txt_q[g_txt_q_len] = 0 to u8
   mark_all_dirty()
 
 public text_input_enter() -> void:

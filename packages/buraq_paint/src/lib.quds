@@ -224,6 +224,13 @@ public draw_circle(cx: double, cy: double, r: double, color: u32) -> void:
 public draw_circular_progress(x: double, y: double, size: double, ratio: double, stroke_w: double, active_col: u32, track_col: u32, start_angle: double = -1.5707963) -> void:
   push_instance(x, y, size, size, active_col, track_col, core.clamp_f64(ratio, 0.0, 1.0), stroke_w, 4.0, start_angle, 0.0, 0.0, 0.0, 0.0)
 
+public draw_ink_ripple(x: double, y: double, w: double, h: double, corner_r: double, local_cx: double, local_cy: double, wave_r: double, wave_col: u32, hl_col: u32) -> void:
+  if w <= 0.5 or h <= 0.5:
+    return
+  cx = local_cx - w * 0.5
+  cy = local_cy - h * 0.5
+  push_instance(x, y, w, h, wave_col, hl_col, corner_r, wave_r, 6.0, 0.0, cx, cy, cx, cy)
+
 public draw_icon(x: double, y: double, size: double, icon_cp: int, color: u32, weight: int = 500) -> void:
   gm = txt.lookup_glyph(icon_cp)
   if not gm.found or gm.w <= 0 or gm.h <= 0:

@@ -195,6 +195,7 @@ poll_events() -> bool:
   g_inp.just_released = false
   g_inp.right_click = false
   g_inp.scroll_y = 0.0
+  g_inp.drag_dx = 0.0
   g_inp.drag_dy = 0.0
   g_inp.key_code = 0
   unsafe:
@@ -254,6 +255,7 @@ poll_events() -> bool:
         if g_inp.down:
           dx = nx - g_inp.mx
           dy = ny - g_inp.my
+          g_inp.drag_dx = g_inp.drag_dx + dx
           g_inp.drag_dy = g_inp.drag_dy + dy
           adx = if dx < 0.0: -dx else: dx
           ady = if dy < 0.0: -dy else: dy
@@ -390,6 +392,7 @@ public platform_run(
     var linp = g_inp
     linp.mx = g_inp.mx / dpr
     linp.my = g_inp.my / dpr
+    linp.drag_dx = g_inp.drag_dx / dpr
     linp.drag_dy = g_inp.drag_dy / dpr
 
     core.services_tick(dt)

@@ -847,16 +847,7 @@ public caret_pos_in_paragraph_ptr(p: Ptr<u8>, byte_len: int, font_size: double, 
     cx_empty = if pm.base_rtl: max_w else: 0.0
     return CaretPos(x: cx_empty, y: cy, line_idx: li, line_h: lh)
 
-  # 1. Start of line
-  if raw_i <= st:
-    cx_s = if pm.base_rtl: g_vis_x1[vn - 1] else: g_vis_x0[0]
-    return CaretPos(x: cx_s, y: cy, line_idx: li, line_h: lh)
-  # 2. End of line
-  if raw_i >= en:
-    cx_e = if pm.base_rtl: g_vis_x0[0] else: g_vis_x1[vn - 1]
-    return CaretPos(x: cx_e, y: cy, line_idx: li, line_h: lh)
-
-  # 3. Exact glyph matching raw_i (leading edge of glyph containing raw_i)
+  # 1. Exact glyph matching raw_i (bidi-aware leading edge of glyph containing raw_i)
   for v in 0..<vn:
     if raw_i >= g_vis_raw_s[v] and raw_i < g_vis_raw_e[v]:
       # Inside a 2-char Lam+Alef ligature -> midpoint
@@ -865,12 +856,16 @@ public caret_pos_in_paragraph_ptr(p: Ptr<u8>, byte_len: int, font_size: double, 
       cx = if g_vis_rtl[v]: g_vis_x1[v] else: g_vis_x0[v]
       return CaretPos(x: cx, y: cy, line_idx: li, line_h: lh)
 
-  # 4. Trailing edge of previous glyph (raw_i == g_vis_raw_e[v])
+  # 2. Trailing edge of previous glyph (bidi-aware when raw_i == g_vis_raw_e[v])
   for v in 0..<vn:
     if raw_i == g_vis_raw_e[v]:
       cx = if g_vis_rtl[v]: g_vis_x0[v] else: g_vis_x1[v]
       return CaretPos(x: cx, y: cy, line_idx: li, line_h: lh)
 
+  # 3. Line-edge fallbacks (empty/trailing whitespace)
+  if raw_i <= st:
+    cx_s = if pm.base_rtl: g_vis_x1[vn - 1] else: g_vis_x0[0]
+    return CaretPos(x: cx_s, y: cy, line_idx: li, line_h: lh)
   cx_fb = if pm.base_rtl: g_vis_x0[0] else: g_vis_x1[vn - 1]
   return CaretPos(x: cx_fb, y: cy, line_idx: li, line_h: lh)
 

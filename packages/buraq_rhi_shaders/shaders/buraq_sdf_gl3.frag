@@ -22,6 +22,21 @@ void main() {
     vec2 halfSz = vSize * 0.5;
     float radius = min(vParams.x, min(halfSz.x, halfSz.y));
 
+    if (mode == 6) {
+        // Authentic Material 3 Rounded-Clipped Soft Ink Ripple + Hold Highlight
+        float dist = sdRoundedBox(vLocalPos, halfSz, radius);
+        float aa = max(fwidth(dist), 0.40);
+        float clipMask = 1.0 - smoothstep(-aa, aa, dist);
+        if (clipMask < 0.004) discard;
+        float rDist = length(vLocalPos - vUv) - vParams.y;
+        float softEdge = max(vParams.y * 0.14, 10.0);
+        float waveMask = 1.0 - smoothstep(-softEdge, 4.0, rDist);
+        float outA = clipMask * max(waveMask * vColor.a, vColor2.a);
+        if (outA < 0.003) discard;
+        FragColor = vec4(vColor.rgb * outA, outA);
+        return;
+    }
+
     if (mode == 5) {
         // GPU Embedded Image Asset with crisp SDF rounded-corner clipping!
         float dist = sdRoundedBox(vLocalPos, halfSz, radius);

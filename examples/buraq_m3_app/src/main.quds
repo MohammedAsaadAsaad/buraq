@@ -438,10 +438,12 @@ class BuraqGalleryApp extends w.StatelessWidget implements w.Widget:
 
     nav_drawer = m3.NavigationDrawer(
       open: st.drawer_open,
+      can_edge_open: !can_back,
       header_title: "Buraq • Material 3",
       header_subtitle: if ar: "القائمة الجانبية (Drawer)" else: "Navigation Drawer",
       selected_index: drawer_idx,
       on_select: capture(st) (idx: int) -> void => st.on_drawer_select(idx),
+      on_open: capture(st) () -> void => st.open_drawer(),
       on_dismiss: capture(st) () -> void => st.close_drawer(),
       destinations: [
         m3.NavigationDrawerDestination(label: if ar: "المعرض الرئيسي" else: "Gallery Home", icon_cp: w.IC_HOME),
