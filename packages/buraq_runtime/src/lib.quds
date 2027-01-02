@@ -422,4 +422,92 @@ public class IpcChannel:
     closed = true
     buffer = []
 
+# M2.01 — Application modes, exit policies and configuration.
+
+public enum ApplicationMode:
+  console
+  worker
+  headless
+  service
+  gui
+  hybrid
+  multi_window
+  overlay
+
+public enum ExitPolicy:
+  explicit_exit
+  last_window
+  active_service
+  all_work_complete
+
+public class AppConfig:
+  name: String = "buraq_app"
+  mode: ApplicationMode = ApplicationMode.service
+  exit_policy: ExitPolicy = ExitPolicy.all_work_complete
+
+  should_exit(open_windows: int, active_services: int, pending_jobs: int) -> bool:
+    if exit_policy == ExitPolicy.explicit_exit:
+      return false
+    if exit_policy == ExitPolicy.last_window:
+      return open_windows <= 0
+    if exit_policy == ExitPolicy.active_service:
+      return active_services <= 0
+    return open_windows <= 0 and active_services <= 0 and pending_jobs <= 0
+
+# M2.02 — Bounded-turn monotonic timer scheduler.
+
+public enum TimerKind:
+  one_shot
+  periodic
+
+public class TimerEntry:
+  id: int = 0
+  kind: TimerKind = TimerKind.one_shot
+  period_ms: int = 0
+  var next_fire_ms: int = 0
+  var active: bool = true
+
+public class TaskScheduler:
+  max_per_turn: int = 16
+  var serial: int = 0
+  var timers: List<TimerEntry> = []
+
+  schedule(kind: TimerKind, now_ms: int, delay_ms: int) -> int:
+    serial += 1
+    timers.add(TimerEntry(id: serial, kind: kind, period_ms: delay_ms, next_fire_ms: now_ms + delay_ms, active: true))
+    return serial
+
+  cancel(id: int) -> bool:
+    var i = 0
+    while i < timers.len:
+      if timers[i].id == id and timers[i].active:
+        timers[i].active = false
+        return true
+      i = i + 1
+    return false
+
+  nearest_deadline() -> int:
+    var best = -1
+    var i = 0
+    while i < timers.len:
+      if timers[i].active:
+        if best < 0 or timers[i].next_fire_ms < best:
+          best = timers[i].next_fire_ms
+      i = i + 1
+    return best
+
+  pump(now_ms: int) -> int:
+    var fired = 0
+    var i = 0
+    while i < timers.len and fired < max_per_turn:
+      if timers[i].active and timers[i].next_fire_ms <= now_ms:
+        fired += 1
+        if timers[i].kind == TimerKind.one_shot:
+          timers[i].active = false
+        else:
+          timers[i].next_fire_ms = now_ms + timers[i].period_ms
+      i = i + 1
+    return fired
+
+
 

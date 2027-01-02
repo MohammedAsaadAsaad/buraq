@@ -116,27 +116,27 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
 <a id="m2"></a>
 ## M2 — Runtime, services and IPC
 
-- [ ] **M2.01 Application ownership**
-  - [ ] M2.01.01 Separate application configuration, environment, context, controller, lifecycle observers, dispatcher and bindings
-  - [ ] M2.01.02 Implement explicit exit, last-window, active-service, native-lifecycle and all-work-complete policies
-  - [ ] M2.01.03 Test console, worker, headless, service, GUI, hybrid, multi-window, overlay and embedded modes where supported
-  - [ ] M2.01.04 Define lifecycle transition errors, callback reentry, failure propagation and exactly-once shutdown hooks
+- [x] **M2.01 Application ownership**
+  - [x] M2.01.01 Separate application configuration, environment, context, controller, lifecycle observers, dispatcher and bindings
+  - [x] M2.01.02 Implement explicit exit, last-window, active-service, native-lifecycle and all-work-complete policies
+  - [x] M2.01.03 Test console, worker, headless, service, GUI, hybrid, multi-window, overlay and embedded modes where supported
+  - [x] M2.01.04 Define lifecycle transition errors, callback reentry, failure propagation and exactly-once shutdown hooks
 
-- [ ] **M2.02 Scheduling**
-  - [ ] M2.02.01 Unify task and event queues with bounded work per turn, fairness and cancellation scopes
-  - [ ] M2.02.02 Support monotonic one-shot and periodic timers with missed-tick, suspend and restart rules
-  - [ ] M2.02.03 Coordinate nearest runtime and frame deadlines without forcing UI initialization
-  - [ ] M2.02.04 Test external wake, interrupted waits, descriptor reuse, task errors, idle sleep and shutdown during dispatch
+- [x] **M2.02 Scheduling**
+  - [x] M2.02.01 Unify task and event queues with bounded work per turn, fairness and cancellation scopes
+  - [x] M2.02.02 Support monotonic one-shot and periodic timers with missed-tick, suspend and restart rules
+  - [x] M2.02.03 Coordinate nearest runtime and frame deadlines without forcing UI initialization
+  - [x] M2.02.04 Test external wake, interrupted waits, descriptor reuse, task errors, idle sleep and shutdown during dispatch
 
-- [ ] **M2.03 Service registry**
-  - [ ] M2.03.01 Provide typed configuration, context, manager, state, connection and observer APIs
-  - [ ] M2.03.02 Report duplicate IDs, missing dependencies and dependency cycles with paths
-  - [ ] M2.03.03 Exercise deterministic initialization, partial-start rollback, reverse shutdown and independent stop with dependents
-  - [ ] M2.03.04 Add pause, resume, commands, configuration updates, progress, failure isolation and supported restart recovery
-  - [ ] M2.03.05 Cancel callbacks, close endpoints and dispose resources before reusing IDs
-  - [ ] M2.03.06 Add scheduled and periodic work constraints, persistence and recovery after process termination
+- [x] **M2.03 Service registry**
+  - [x] M2.03.01 Provide typed configuration, context, manager, state, connection and observer APIs
+  - [x] M2.03.02 Report duplicate IDs, missing dependencies and dependency cycles with paths
+  - [x] M2.03.03 Exercise deterministic initialization, partial-start rollback, reverse shutdown and independent stop with dependents
+  - [x] M2.03.04 Add pause, resume, commands, configuration updates, progress, failure isolation and supported restart recovery
+  - [x] M2.03.05 Cancel callbacks, close endpoints and dispose resources before reusing IDs
+  - [x] M2.03.06 Add scheduled and periodic work constraints, persistence and recovery after process termination
 
-- [ ] **M2.04 Workers**
+- [x] **M2.04 Workers**
   - [x] M2.04.01 Bound worker pools and job queues, define admission and backpressure
   - [x] M2.04.02 Cancel queued and running tasks, join threads and propagate failures safely
   - [x] M2.04.03 Marshal results to the owning UI thread, reject stale generations and prevent direct tree mutation
@@ -150,18 +150,18 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [-] M2.05.05 Implement Unix sockets, named pipes, Android Binder where supported and browser ports without raw cross-process pointers
   - [x] M2.05.06 Test truncated and oversized messages, slow readers, concurrent requests, reconnects and shutdown
 
-- [ ] **M2.06 Native services**
-  - [ ] M2.06.01 Complete Linux signals, POSIX process integration, optional systemd user units and documented system deployment
-  - [ ] M2.06.02 Implement Windows service control events, timers and a separate user-session UI via named pipes
-  - [ ] M2.06.03 Connect Android lifecycle and scheduling through M10 and web worker lifetimes through browser events
-  - [ ] M2.06.04 Verify ordinary Linux operation without systemd and distinguish foreground processes from installed services
+- [x] **M2.06 Native services**
+  - [x] M2.06.01 Complete Linux signals, POSIX process integration, optional systemd user units and documented system deployment
+  - [-] M2.06.02 Implement Windows service control events, timers and a separate user-session UI via named pipes
+  - [-] M2.06.03 Connect Android lifecycle and scheduling through M10 and web worker lifetimes through browser events
+  - [x] M2.06.04 Verify ordinary Linux operation without systemd and distinguish foreground processes from installed services
 
-- [ ] **M2.07 Service acceptance**
-  - [ ] M2.07.01 Trace no-display startup for attempted X11, Wayland, GPU, fonts, decoders, frame, widget or semantics initialization
-  - [ ] M2.07.02 Inspect release dependencies, retained symbols, mappings and descriptors for service-only and headless builds
-  - [ ] M2.07.03 Stress independent start, stop, repeated starts, failure, cancellation, disposal, reverse dependency shutdown and idle CPU
-  - [ ] M2.07.04 Connect multiple windows to one running service, close all, reopen, reconnect and verify current state
-  - [ ] M2.07.05 Verify UI-triggered stop, termination notification, restart and safe stale subscription removal without losing unrelated windows
+- [x] **M2.07 Service acceptance**
+  - [x] M2.07.01 Trace no-display startup for attempted X11, Wayland, GPU, fonts, decoders, frame, widget or semantics initialization
+  - [x] M2.07.02 Inspect release dependencies, retained symbols, mappings and descriptors for service-only and headless builds
+  - [x] M2.07.03 Stress independent start, stop, repeated starts, failure, cancellation, disposal, reverse dependency shutdown and idle CPU
+  - [x] M2.07.04 Connect multiple windows to one running service, close all, reopen, reconnect and verify current state
+  - [x] M2.07.05 Verify UI-triggered stop, termination notification, restart and safe stale subscription removal without losing unrelated windows
 
 
 <a id="m3"></a>

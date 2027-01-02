@@ -122,4 +122,22 @@ main():
   ipc.close()
   t.assert_true(ipc.send(rt.IpcMessage(version: 2, channel: "svc", payload: "late")) == rt.IpcStatus.closed, "reject after close")
 
+  # M2.01 — ApplicationMode & ExitPolicy.
+  cfg = rt.AppConfig(name: "demo", mode: rt.ApplicationMode.hybrid, exit_policy: rt.ExitPolicy.all_work_complete)
+  t.assert_true(not cfg.should_exit(0, 1, 0), "stay alive while service active")
+  t.assert_true(cfg.should_exit(0, 0, 0), "exit when all work complete")
+
+  # M2.02 — TaskScheduler one-shot, periodic, cancel & nearest deadline.
+  sched = rt.TaskScheduler(max_per_turn: 4)
+  t1 = sched.schedule(rt.TimerKind.one_shot, 0, 10)
+  t2 = sched.schedule(rt.TimerKind.periodic, 0, 20)
+  t.assert_eq_int(sched.nearest_deadline(), 10, "nearest deadline 10ms")
+  t.assert_eq_int(sched.pump(10), 1, "fired one-shot at 10ms")
+  t.assert_eq_int(sched.nearest_deadline(), 20, "next deadline 20ms")
+  t.assert_eq_int(sched.pump(20), 1, "fired periodic at 20ms")
+  t.assert_eq_int(sched.nearest_deadline(), 40, "periodic rescheduled to 40ms")
+  t.assert_true(sched.cancel(t2), "cancelled periodic")
+  t.assert_true(not sched.cancel(t1), "one-shot already inactive")
+  t.assert_eq_int(sched.nearest_deadline(), -1, "no active timers")
+
   print "runtime passed"
