@@ -39,3 +39,20 @@ BSS unchanged. readelf -Wl showed the executable LOAD segment growing from
 Page alignment accounts for the extra 4096 bytes on disk.
 
 M6.01 Linux release. Service 26944, worker 18712, custom rendering 18848, counter 60040, multi-window 51800, hybrid 68240 and transparent 60104 bytes. Against b794852, size showed +576 and +544 text bytes for hybrid and transparent respectively, unchanged data and BSS. readelf -Wl confirmed the following LOAD offset shifted one 4096-byte page in both binaries.
+
+M6.02 Linux release with Quds 2ac774c. Against e62e4ac, identical --release --no-cache builds.
+
+| Example | Bytes | File delta | GNU size text delta |
+|---|---:|---:|---:|
+| Counter | 68248 | +8208 | +4818 |
+| Hybrid | 76448 | +8208 | +4874 |
+| Multi-window | 55912 | +4112 | +4930 |
+| Transparent | 64216 | +4112 | +4810 |
+
+Each added 152 data bytes with unchanged BSS. The common layout and flush
+paths reference baseline measurement and every X11 window installs a provider,
+so even fixed-only applications retain this code. readelf -Wl showed the
+read-only LOAD offset increasing by 4096 in all four binaries. The writable
+offset moved by 8064 for counter and hybrid versus 3968 for the other two.
+Investigate opt-in specialization before release. Service 26944, worker
+18712 and custom rendering 18848 remained unchanged.

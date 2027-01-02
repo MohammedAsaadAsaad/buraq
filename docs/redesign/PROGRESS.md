@@ -28,3 +28,5 @@ See [test results](TEST_RESULTS.md) and [next session](NEXT_SESSION.md). No rele
 The [master tracker](../../TODO.md) now breaks down M0–M14, official examples and documentation. Use the [continuation prompt](HANDOFF.md) for a fresh agent. This planning checkpoint changes no runtime behavior.
 
 - [x] M6.01 per-view RTL, physical and directional placement, input and cancellation. See tests/view and tests/overlay.
+
+- [x] M6.02 injectable baseline rows, native Pango measurements and cache invalidation. See tests/view, tests/windows and docs/TEXT_AND_TYPOGRAPHY.md. Font, scale and style changes require explicit host invalidation.

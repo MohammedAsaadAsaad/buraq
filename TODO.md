@@ -1,6 +1,6 @@
 # Buraq 3.0 implementation tracker
 
-**Resume at M6.02.01 — injectable text measurement and baseline alignment.**
+**Resume at M6.03.01 — dry layout, intrinsic measurements and parent size dependencies.**
 
 [AI handoff](docs/redesign/HANDOFF.md) · [Next session](docs/redesign/NEXT_SESSION.md) · [Build instructions](docs/QUICK_START.md) · [Test evidence](docs/redesign/TEST_RESULTS.md) · [Size data](docs/redesign/BINARY_SIZE_BASELINE.md) · [History](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md)
 
@@ -267,11 +267,11 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [x] M6.01.04 Mount one shared keyed configuration in two views. Assert exact mirrored bounds, boundary taps, nested rows, unchanged siblings and no listener churn
   - [x] M6.01.05 Switch direction at runtime, resize, test drag cancellation and verify X11 pointer routing in both directions
 
-- [ ] **M6.02 Text baselines**
-  - [ ] M6.02.01 Define injectable text measurement in the view layer with a deterministic fake and no native imports
-  - [ ] M6.02.02 Connect Linux Canvas.measure_text in the adapter and cache by text, scale, style, direction, font and width
-  - [ ] M6.02.03 Compute row ascent, descent, baseline offsets and overflow with mixed Arabic and Latin labels
-  - [ ] M6.02.04 Relayout when measured geometry changes, retain paint-only updates for fixed geometry and test invalidation counters
+- [x] **M6.02 Text baselines**
+  - [x] M6.02.01 Define injectable text measurement in the view layer with a deterministic fake and no native imports
+  - [x] M6.02.02 Connect Linux Canvas.measure_text in the adapter and cache by text, scale, style, direction, font and width
+  - [x] M6.02.03 Compute row ascent, descent, baseline offsets and overflow with mixed Arabic and Latin labels
+  - [x] M6.02.04 Relayout when measured geometry changes, retain paint-only updates for fixed geometry and test invalidation counters
 
 - [ ] **M6.03 Constraints and boxes**
   - [ ] M6.03.01 Separate dry layout, intrinsic sizing, performResize, performLayout and parent-uses-size tracking

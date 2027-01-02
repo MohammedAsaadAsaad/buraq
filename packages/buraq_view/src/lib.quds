@@ -88,8 +88,11 @@ public class Widget:
   on_drag: Drag? = missing
   placement: Placement? = missing
   background: Fill? = missing
+  align_baseline: bool = false
 
-  valid() -> bool:
+  valid(can_measure: bool = false) -> bool:
+    if align_baseline and (kind != ROW or not can_measure):
+      return false
     if let area = placement:
       if area.anchor < LEFT or area.anchor > END or area.left < 0 or area.top < 0 or area.width < 0 or area.height < 0:
         return false
@@ -104,9 +107,45 @@ public class Widget:
         if seen.contains(child.key):
           return false
         seen.set(child.key, 1)
-      if not child.valid():
+      if align_baseline and (child.kind != LABEL or child.placement != missing):
+        return false
+      if not child.valid(can_measure):
         return false
     return true
+
+public value class LineMetrics:
+  width: double
+  height: double
+  baseline: double
+
+public class TextMeasurer:
+  measure: (String, double, int) -> LineMetrics
+
+  read(s: String, width: double, direction: int) -> LineMetrics:
+    callback = measure
+    line = callback(s, width, direction)
+    if not (line.width >= 0.0 and line.height >= line.baseline and line.baseline >= 0.0 and line.width - line.width == 0.0 and line.height - line.height == 0.0):
+      panic "invalid text metrics"
+    return line
+
+# One entry per measured label. No native resource or view is retained here.
+class LineCache:
+  var text: String = ""
+  var width: double = 0.0
+  var direction: int = LTR
+  var revision: int = -1
+  var line: LineMetrics = LineMetrics(0.0, 0.0, 0.0)
+
+  refresh(provider: TextMeasurer, s: String, w: double, d: int, epoch: int) -> bool:
+    if epoch == revision and w == width and direction == d and s == text:
+      return false
+    previous = line
+    line = provider.read(s, w, d)
+    revision = epoch
+    width = w
+    direction = d
+    text = s
+    return previous.height != line.height or previous.baseline != line.baseline
 
 public class RenderBox:
   var bounds: geo.Rect = geo.Rect(0.0, 0.0, 0.0, 0.0)
@@ -117,7 +156,22 @@ public class RenderBox:
   var placement: Placement? = missing
   var background: Fill? = missing
 
-  layout(px: double, py: double, width: double, height: double, direction: int = LTR) -> void:
+  var align_baseline: bool = false
+  var ascent: double = 0.0
+  var descent: double = 0.0
+  var overflow: double = 0.0
+  var measured: LineCache? = missing
+
+  measure_line(provider: TextMeasurer, width: double, direction: int, epoch: int) -> LineMetrics:
+    if let existing = measured:
+      existing.refresh(provider, text, width, direction, epoch)
+      return existing.line
+    fresh = LineCache()
+    fresh.refresh(provider, text, width, direction, epoch)
+    measured = fresh
+    return fresh.line
+
+  layout(px: double, py: double, width: double, height: double, direction: int = LTR, measurer: TextMeasurer? = missing, epoch: int = 0) -> void:
     var x = px
     var y = py
     var w = width
@@ -136,14 +190,37 @@ public class RenderBox:
       w = size.width
       h = size.height
     bounds = geo.Rect(x, y, w, h)
+    ascent = 0.0
+    descent = 0.0
+    overflow = 0.0
     if children.length == 0:
       return
     n = children.length to double
     dx = if horizontal: w / n else: 0.0
     dy = if horizontal: 0.0 else: h / n
+    if align_baseline:
+      if let provider = measurer:
+        for child in children:
+          line = child.measure_line(provider, dx, direction, epoch)
+          if line.baseline > ascent:
+            ascent = line.baseline
+          if line.height - line.baseline > descent:
+            descent = line.height - line.baseline
+        if ascent + descent > h:
+          overflow = ascent + descent - h
     for i in 0..<children.length:
       slot = if horizontal and direction == RTL: children.length - 1 - i else: i
-      children[i].layout(x + dx * (slot to double), y + dy * (i to double), if horizontal: dx else: w, if horizontal: h else: dy, direction)
+      child = children[i]
+      var offset = dy * (i to double)
+      var extent = if horizontal: h else: dy
+      if align_baseline:
+        if let cache = child.measured:
+          offset = ascent - cache.line.baseline
+          available = if h > offset: h - offset else: 0.0
+          extent = if cache.line.height < available: cache.line.height else: available
+      else:
+        child.measured = missing
+      child.layout(x + dx * (slot to double), y + offset, if horizontal: dx else: w, extent, direction, measurer, epoch)
 
 # A pending change owns only its paint target, never an element or source.
 class LabelChange:
@@ -162,13 +239,20 @@ class Changes:
       change.queued = true
       pending.add(change)
 
-  flush() -> int:
+  var relayout: bool = false
+
+  flush(measurer: TextMeasurer? = missing, epoch: int = 0) -> int:
+    relayout = false
     var count = 0
     if pending.length > 0:
       for change in pending:
         change.queued = false
         if change.active:
           change.target.text = "{change.prefix}{change.latest}"
+          if let cache = change.target.measured:
+            if let provider = measurer:
+              if cache.refresh(provider, change.target.text, cache.width, cache.direction, epoch):
+                relayout = true
           count += 1
       pending = []
     return count
@@ -251,6 +335,7 @@ public class Element:
     box.placement = next.placement
     box.background = next.background
     box.horizontal = next.kind == ROW
+    box.align_baseline = next.align_baseline
     widget = next
 
 public class View:
@@ -333,20 +418,36 @@ public class View:
               return true
     return false
 
+  var measurer: TextMeasurer? = missing
+  var text_epoch: int = 0
+
+  # The host must invalidate on font, scale or style changes.
+  invalidate_text_metrics() -> void:
+    text_epoch += 1
+    needs_layout = true
+    dirty = true
+
+  set_measurer(provider: TextMeasurer) -> void:
+    measurer = provider
+    invalidate_text_metrics()
+
   flush_changes() -> int:
-    count = changes.flush()
+    count = changes.flush(measurer, text_epoch)
+    if changes.relayout:
+      needs_layout = true
     if count > 0:
       dirty = true
     return count
 
   dispose() -> void:
     root.unmount()
+    measurer = missing
     cancel_pointer()
     changes.flush()
     dirty = false
 
   build(config: Widget) -> bool:
-    if not root.mounted or not config.valid():
+    if not root.mounted or not config.valid(measurer != missing):
       return false
     captured = pressed
     var previous: Drag? = missing
@@ -373,7 +474,7 @@ public class View:
     size = constraints.constrain(width, height)
     layouts += 1
     needs_layout = false
-    root.box.layout(0.0, 0.0, size.width, size.height, direction)
+    root.box.layout(0.0, 0.0, size.width, size.height, direction, measurer, text_epoch)
     dirty = false
 
 # Driven by the host monotonic clock. No timers or callbacks survive disposal.

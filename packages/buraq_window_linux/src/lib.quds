@@ -56,6 +56,12 @@ paint(canvas: gfx.Canvas, box: ui.RenderBox) -> void:
   for child in box.children:
     paint(canvas, child)
 
+# Current labels are unwrapped. Width and direction participate in the cache
+# while Pango chooses paragraph direction from content.
+natural_line(canvas: gfx.Canvas, s: String, width: double, direction: int) -> ui.LineMetrics:
+  line = canvas.measure_text(s)
+  return ui.LineMetrics(line.width to double, line.height to double, line.baseline)
+
 public class Window:
   var display: Ptr<void> = null
   var handle: u64 = 0
@@ -204,6 +210,8 @@ public class Window:
       XMapWindow(display, handle)
       XSync(display, 0)
     view = ui.View()
+    target = canvas
+    view.set_measurer(ui.TextMeasurer(capture(target) (s: String, w: double, d: int) -> ui.LineMetrics => natural_line(target, s, w, d)))
     width = w
     height = h
     return true

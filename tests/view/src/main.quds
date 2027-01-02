@@ -1,6 +1,49 @@
 use buraq_state as state
 use buraq_view as ui
 use std/testing as t
+
+class Fonts:
+  var calls: int = 0
+
+  measure(s: String, width: double, direction: int) -> ui.LineMetrics:
+    calls += 1
+    if s == "عربي":
+      return ui.LineMetrics(20.0, 18.0, 14.0)
+    return ui.LineMetrics(16.0, 16.0, 10.0)
+
+test_baseline() -> void:
+  fonts = Fonts()
+  v = ui.View()
+  source = state.ValueNotifier<String>("Latin")
+  latin = ui.Widget(ui.LABEL, "a", source: ui.bind<String>(source, (s: String) -> String => s))
+  arabic = ui.Widget(ui.LABEL, "b", "عربي")
+  row = ui.Widget(ui.ROW, children: [latin, arabic], align_baseline: true)
+  t.assert_true(not v.build(row), "require metric provider")
+  v.set_measurer(ui.TextMeasurer(capture(fonts) (s: String, w: double, d: int) -> ui.LineMetrics => fonts.measure(s, w, d)))
+  t.assert_true(v.build(row), "baseline row")
+  v.layout(100.0, 18.0)
+  parent = v.root.box
+  t.assert_true(parent.ascent == 14.0 and parent.descent == 6.0 and parent.overflow == 2.0, "line extents")
+  t.assert_true(parent.children[0].bounds.y == 4.0 and parent.children[0].bounds.height == 14.0, "clipped offset")
+  v.layout(100.0, 22.0)
+  t.assert_eq_int(fonts.calls, 2, "reuse at same width")
+  source.set("Other")
+  v.flush_changes()
+  t.assert_true(v.dirty and not v.needs_layout, "same metrics paint only")
+  source.set("عربي")
+  v.flush_changes()
+  t.assert_true(v.needs_layout, "baseline change")
+  v.layout(100.0, 22.0)
+  t.assert_eq_int(fonts.calls, 4, "reuse flush measurement")
+  t.assert_true(parent.children[0].bounds.y == 0.0 and parent.overflow == 0.0, "aligned again")
+  v.set_direction(ui.RTL)
+  v.layout(100.0, 22.0)
+  v.layout(120.0, 22.0)
+  v.invalidate_text_metrics()
+  v.layout(120.0, 22.0)
+  t.assert_eq_int(fonts.calls, 10, "direction width and font revision")
+  v.dispose()
+
 test_direction() -> void:
   hits = Hits()
   trace = Trace()
@@ -165,6 +208,7 @@ test_placement() -> void:
   view.dispose()
 
 main():
+  test_baseline()
   test_direction()
   test_timing()
   test_placement()
