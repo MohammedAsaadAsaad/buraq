@@ -39,6 +39,13 @@ public bind<T>(source: state.ValueNotifier<T>, format: (T) -> String) -> Binding
     capture(source) (id: int) -> bool => source.cancel(id)
   )
 
+public class Tap:
+  callback: () -> void
+
+  invoke() -> void:
+    action = callback
+    action()
+
 public class Widget:
   kind: int
   key: String = ""
@@ -46,6 +53,7 @@ public class Widget:
   children: List<Widget> = []
 
   source: Binding? = missing
+  on_tap: Tap? = missing
 
   valid() -> bool:
     if let observable = source:
@@ -116,6 +124,19 @@ public class Element:
   var subscription: int = 0
   var binding: LabelChange? = missing
 
+  hit_test(x: double, y: double) -> Element?:
+    if not mounted or not box.bounds.contains(x, y):
+      return missing
+    var i = children.length
+    while i > 0:
+      i -= 1
+      hit = children[i].hit_test(x, y)
+      if let target = hit:
+        return target
+    if let handler = widget.on_tap:
+      return self
+    return missing
+
   detach() -> void:
     if let change = binding:
       change.active = false
@@ -178,6 +199,34 @@ public class View:
 
   var changes: Changes = Changes()
 
+  var pressed: Element? = missing
+
+  cancel_pointer() -> void:
+    pressed = missing
+
+  pointer_down(x: double, y: double) -> bool:
+    cancel_pointer()
+    if not needs_layout:
+      hit = root.hit_test(x, y)
+      if let target = hit:
+        pressed = target
+        return true
+    return false
+
+  pointer_up(x: double, y: double) -> bool:
+    captured = pressed
+    if let original = captured:
+      # Clear before invoking user code, which can rebuild or dispose the view.
+      cancel_pointer()
+      if original.mounted and not needs_layout:
+        hit = root.hit_test(x, y)
+        if let target = hit:
+          if original == target:
+            if let handler = target.widget.on_tap:
+              handler.invoke()
+              return true
+    return false
+
   flush_changes() -> int:
     count = changes.flush()
     if count > 0:
@@ -185,6 +234,7 @@ public class View:
     return count
 
   dispose() -> void:
+    cancel_pointer()
     root.unmount()
     changes.flush()
     dirty = false
@@ -196,6 +246,9 @@ public class View:
       root.unmount()
       root = Element(config, RenderBox())
     root.update(config, changes)
+    if let target = pressed:
+      if not target.mounted or target.widget.on_tap == missing:
+        cancel_pointer()
     needs_layout = true
     changes.flush()
     dirty = true

@@ -1,8 +1,48 @@
 use buraq_state as state
 use buraq_view as ui
 use std/testing as t
+class Hits:
+  var total: int = 0
+
+  add(n: int) -> void:
+    total += n
+
+test_taps() -> void:
+  hits = Hits()
+  inner = ui.Tap(capture(hits) () -> void => hits.add(1))
+  outer = ui.Tap(capture(hits) () -> void => hits.add(10))
+  left = ui.Widget(ui.LABEL, "left", on_tap: inner)
+  right = ui.Widget(ui.LABEL, "right")
+  panel = ui.Widget(ui.ROW, children: [left, right], on_tap: outer)
+  a = ui.View()
+  b = ui.View()
+  t.assert_true(a.build(panel) and b.build(panel), "shared config")
+  t.assert_true(not a.pointer_down(5.0, 5.0), "pending layout")
+  a.layout(100.0, 50.0)
+  b.layout(100.0, 50.0)
+  t.assert_true(a.pointer_down(5.0, 5.0), "child down")
+  t.assert_true(not b.pointer_up(5.0, 5.0), "foreign release")
+  t.assert_true(a.pointer_up(5.0, 5.0), "child wins")
+  t.assert_eq_int(hits.total, 1, "no parent bubbling")
+  t.assert_true(not a.pointer_up(5.0, 5.0), "no replay")
+  b.pointer_down(50.0, 5.0)
+  t.assert_true(b.pointer_up(50.0, 5.0), "parent fallback")
+  a.pointer_down(5.0, 5.0)
+  t.assert_true(not a.pointer_up(85.0, 5.0), "release elsewhere")
+  a.pointer_down(5.0, 5.0)
+  t.assert_true(a.build(ui.Widget(ui.ROW, children: [right])), "remove target")
+  t.assert_true(a.build(panel), "recreate key")
+  a.layout(100.0, 50.0)
+  t.assert_true(not a.pointer_up(5.0, 5.0), "removed target")
+  b.pointer_down(5.0, 5.0)
+  b.dispose()
+  t.assert_true(not b.pointer_up(5.0, 5.0), "disposed view")
+  t.assert_eq_int(hits.total, 11, "only two taps")
+  a.dispose()
+
 
 main():
+  test_taps()
   view = ui.View()
   a = ui.Widget(ui.LABEL, "a", "first")
   b = ui.Widget(ui.LABEL, "b", "second")

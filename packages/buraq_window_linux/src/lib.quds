@@ -89,6 +89,8 @@ public class Window:
         handle = 0
         close()
         return CLOSED
+      if kind == 18 or kind == 22:
+        view.cancel_pointer()
       if kind == 22:
         width = event.fields[14] to int
         height = event.fields[15] to int
@@ -105,6 +107,11 @@ public class Window:
         if kind == 6:
           return MOTION
         button = event.fields[21] to int
+        if button == 1:
+          if kind == 4:
+            view.pointer_down(pointer_x to double, pointer_y to double)
+          else:
+            view.pointer_up(pointer_x to double, pointer_y to double)
         return if kind == 4: PRESS else: RELEASE
     return OTHER
 

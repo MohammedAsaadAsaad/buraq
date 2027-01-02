@@ -3,17 +3,14 @@ use windows as host
 use io_wait as io
 use buraq_view as ui
 
-class Counter:
-  count: reactive.ValueNotifier<int>
+increment(count: reactive.ValueNotifier<int>) -> void:
+  count.set(count.current + 1)
 
-  drain(window: host.Window) -> void:
-    for i in 0..<64:
-      event = window.next_event()
-      if event == host.NONE or event == host.CLOSED:
-        break
-      if event == host.PRESS and window.button == 1:
-        if window.view.root.box.bounds.contains(window.pointer_x to double, window.pointer_y to double):
-          count.set(count.current + 1)
+drain(window: host.Window) -> void:
+  for i in 0..<64:
+    event = window.next_event()
+    if event == host.NONE or event == host.CLOSED:
+      break
 
 main():
   first = host.Window()
@@ -25,15 +22,15 @@ main():
   if not waiter.open() or not first.open("Counter A", 30, 50, 320, 100) or not second.open("Counter B", 380, 50, 320, 100):
     panic "cannot open counter views"
   count = reactive.ValueNotifier<int>(0)
-  state = Counter(count)
+  tap = ui.Tap(capture(count) () -> void => increment(count))
   message = ui.Widget(ui.LABEL, "total", "Count ", source: ui.bind<int>(count, (n: int) -> String => "{n}"))
   hint = ui.Widget(ui.LABEL, "hint", "Click to increment • اضغط للزيادة")
-  panel = ui.Widget(ui.COLUMN, children: [message, hint])
+  panel = ui.Widget(ui.COLUMN, children: [message, hint], on_tap: tap)
   if not first.present(panel) or not second.present(panel):
     panic "presentation failed"
   while first.is_open() or second.is_open():
-    state.drain(first)
-    state.drain(second)
+    drain(first)
+    drain(second)
     if first.is_open():
       first.redraw()
     if second.is_open():

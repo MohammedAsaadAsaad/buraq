@@ -23,3 +23,5 @@ a live key across types with a queued stale write, and disposal. Re-ran
 `quds run src/main.quds --sanitize --leak-check --no-cache` in tests/state
 with boolean and class identity cases alongside the nested dispatch tests.
 Both state and view passed sanitizer and leak checks.
+
+Linux tests/composited.sh passed with widget taps. Sanitized view tests cover nested targets, cross-view release, replays, removal and disposal. X11 counter tests send primary pairs, right clicks, an outside release and closure during a press. The final count was two.

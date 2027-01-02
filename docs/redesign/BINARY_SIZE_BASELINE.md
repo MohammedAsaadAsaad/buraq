@@ -20,3 +20,5 @@ Generic bindings with Quds ee5b2fd, tests/composited.sh, Linux x86-64.
 Counter 51808 and hybrid 60008 bytes remained unchanged. The static multi-window
 sample measured 47664 bytes (4096 fewer). Service 26944, worker 18712 and
 custom rendering 18848 bytes. These are executable sizes only.
+
+Widget taps on Linux x86-64 measured counter 51808, multi-window 51760 and hybrid 64104 bytes. The latter two grew 4096 bytes each with hit testing reachable from next_event. Service and worker stayed at 26944 and 18712 bytes.

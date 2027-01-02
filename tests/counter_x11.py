@@ -34,7 +34,7 @@ def find(title, visible=True):
     raise RuntimeError(f"unexpected visibility for {title}")
 
 
-def event(window, close=False):
+def event(window, close=False, kind=4, x=20, button=1):
     data = (xid * 24)()
     data[4] = window
     if close:
@@ -43,10 +43,10 @@ def event(window, close=False):
         data[6] = 32
         data[7] = atom(display, b"WM_DELETE_WINDOW", 0)
     else:
-        data[0] = 4
+        data[0] = kind
         fields = c.cast(data, c.POINTER(integer))
-        fields[16], fields[17], fields[21] = 20, 15, 1
-    if not send(display, window, 0, 0 if close else 4, data):
+        fields[16], fields[17], fields[21] = x, 15, button
+    if not send(display, window, 0, 0 if close else (4 if kind == 4 else 8), data):
         raise RuntimeError("event delivery failed")
     sync(display, 0)
 
@@ -55,9 +55,17 @@ process = subprocess.Popen([sys.argv[1]], stdout=subprocess.PIPE, text=True)
 try:
     a, b = find("Counter A"), find("Counter B")
     event(a)
+    event(a, kind=5)
+    event(a, button=3)
+    event(a, kind=5, button=3)
+    event(a)
+    event(a, kind=5, x=-1)
+    event(a)
     event(a, close=True)
     find("Counter A", False)
+    event(b, kind=5)
     event(b)
+    event(b, kind=5)
     event(b, close=True)
     output, _ = process.communicate(timeout=3)
     if process.returncode or output.strip() != "final count 2":
