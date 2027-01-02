@@ -62,26 +62,26 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
 <a id="m0"></a>
 ## M0 — Audit and architecture
 
-- [ ] **M0.01 Historical evidence**
-  - [ ] M0.01.01 Verify the baseline-before-buraq3 tag and inventory licenses, assets, local changes and recoverable build inputs before each removal
-  - [ ] M0.01.02 Complete the package and import inventory for core, foundation, layout, rendering, widgets, animation, gestures, paint, painting and assets
-  - [ ] M0.01.03 Trace material, M3, Cupertino, macOS, Windows, RHI, shaders and desktop, Android and Wasm adapters to real entry points
-  - [ ] M0.01.04 Reproduce startup, idle, teardown, CLI failures, service behavior, multiple windows, surface loss, transparent input and Arabic rendering against the historical revision
-  - [ ] M0.01.05 Record build flags, tools, binaries, startup, RSS and missing measurements separately per target
-  - [ ] M0.01.06 Assign each historical feature a regression test, replacement owner and removal condition
+- [x] **M0.01 Historical evidence**
+  - [-] M0.01.01 Verify the baseline-before-buraq3 tag and inventory licenses, assets, local changes and recoverable build inputs before each removal
+  - [x] M0.01.02 Complete the package and import inventory for core, foundation, layout, rendering, widgets, animation, gestures, paint, painting and assets
+  - [x] M0.01.03 Trace material, M3, Cupertino, macOS, Windows, RHI, shaders and desktop, Android and Wasm adapters to real entry points
+  - [x] M0.01.04 Reproduce startup, idle, teardown, CLI failures, service behavior, multiple windows, surface loss, transparent input and Arabic rendering against the historical revision
+  - [x] M0.01.05 Record build flags, tools, binaries, startup, RSS and missing measurements separately per target
+  - [x] M0.01.06 Assign each historical feature a regression test, replacement owner and removal condition
 
-- [ ] **M0.02 Architecture records**
-  - [ ] M0.02.01 Reconcile all 12 docs/architecture records with source and tests, including unsupported claims
-  - [ ] M0.02.02 Compare Flutter public lifecycle, rendering and extension contracts with the Quds API in FLUTTER_PARITY.md
-  - [ ] M0.02.03 Classify each feature as verified, insufficiently tested, partial, missing, incorrect, language blocked, platform blocked or unverified
-  - [ ] M0.02.04 Record dependencies and reject cycles, UI imports in runtime and direct OS calls from widgets
-  - [ ] M0.02.05 Map every native handle, callback, parent link, cache and async resource to an owner, invalidation rule and cleanup test
+- [x] **M0.02 Architecture records**
+  - [x] M0.02.01 Reconcile all 12 docs/architecture records with source and tests, including unsupported claims
+  - [x] M0.02.02 Compare Flutter public lifecycle, rendering and extension contracts with the Quds API in FLUTTER_PARITY.md
+  - [x] M0.02.03 Classify each feature as verified, insufficiently tested, partial, missing, incorrect, language blocked, platform blocked or unverified
+  - [x] M0.02.04 Record dependencies and reject cycles, UI imports in runtime and direct OS calls from widgets
+  - [x] M0.02.05 Map every native handle, callback, parent link, cache and async resource to an owner, invalidation rule and cleanup test
 
-- [ ] **M0.03 Compiler audit**
-  - [ ] M0.03.01 Verify generics, constraints, unions, interfaces, method resolution, type inference, defaults, named arguments, collections, closures and mutable captures
-  - [ ] M0.03.02 Check optional, error, async, worker, weak reference and destruction semantics against compiled examples
-  - [ ] M0.03.03 Check module exports, target dependencies, FFI, JNI, entry points, reflection, code generation, source maps, incremental builds, dynamic modules, DCE and LTO
-  - [ ] M0.03.04 Classify gaps by correctness P0, ergonomics P1 or advanced P2 and link minimal reproductions
+- [x] **M0.03 Compiler audit**
+  - [x] M0.03.01 Verify generics, constraints, unions, interfaces, method resolution, type inference, defaults, named arguments, collections, closures and mutable captures
+  - [x] M0.03.02 Check optional, error, async, worker, weak reference and destruction semantics against compiled examples
+  - [x] M0.03.03 Check module exports, target dependencies, FFI, JNI, entry points, reflection, code generation, source maps, incremental builds, dynamic modules, DCE and LTO
+  - [x] M0.03.04 Classify gaps by correctness P0, ergonomics P1 or advanced P2 and link minimal reproductions
 
 
 <a id="m1"></a>
