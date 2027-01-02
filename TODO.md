@@ -1,6 +1,6 @@
 # Buraq 3.0 implementation tracker
 
-**Resume at M6.03.01 — dry layout, intrinsic measurements and parent size dependencies.**
+**Resume at M6.03.02 — relayout boundaries, cache invalidation, baseline propagation and overflow diagnostics.**
 
 [AI handoff](docs/redesign/HANDOFF.md) · [Next session](docs/redesign/NEXT_SESSION.md) · [Build instructions](docs/QUICK_START.md) · [Test evidence](docs/redesign/TEST_RESULTS.md) · [Size data](docs/redesign/BINARY_SIZE_BASELINE.md) · [History](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md)
 
@@ -273,8 +273,8 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [x] M6.02.03 Compute row ascent, descent, baseline offsets and overflow with mixed Arabic and Latin labels
   - [x] M6.02.04 Relayout when measured geometry changes, retain paint-only updates for fixed geometry and test invalidation counters
 
-- [ ] **M6.03 Constraints and boxes**
-  - [ ] M6.03.01 Separate dry layout, intrinsic sizing, performResize, performLayout and parent-uses-size tracking
+- [~] **M6.03 Constraints and boxes**
+  - [x] M6.03.01 Separate dry layout, intrinsic sizing, performResize, performLayout and parent-uses-size tracking
   - [ ] M6.03.02 Implement relayout boundaries, cache invalidation, baseline propagation and overflow diagnostics
   - [ ] M6.03.03 Add Container, SizedBox, ConstrainedBox, UnconstrainedBox, LimitedBox, OverflowBox, Padding, Align and Center
   - [ ] M6.03.04 Replace equal splits with non-flex and flex passes, Expanded, Flexible, Spacer, tight and loose fits
@@ -652,7 +652,7 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [ ] D.04.04 Write and validate `docs/WIDGETS.md`
   - [ ] D.04.05 Write and validate `docs/ELEMENTS.md`
   - [ ] D.04.06 Write and validate `docs/RENDERING.md`
-  - [ ] D.04.07 Write and validate `docs/LAYOUT.md`
+  - [ ] D.04.07 Complete and verify [docs/LAYOUT.md](docs/LAYOUT.md)
 
 - [ ] **D.05 State and interaction**
   - [ ] D.05.01 Complete and verify [docs/STATE_MANAGEMENT.md](docs/STATE_MANAGEMENT.md)

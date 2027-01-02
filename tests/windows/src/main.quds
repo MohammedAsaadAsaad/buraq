@@ -1,3 +1,4 @@
+use buraq_geometry as geo
 use buraq_state as state
 use windows as host
 use io_wait as io
@@ -64,6 +65,9 @@ main():
   r = a.canvas.measure_text("العربية")
   t.assert_true(row.ascent > 0.0 and row.overflow == 0.0, "native extents")
   t.assert_true(row.children[0].bounds.y + l.baseline == row.children[1].bounds.y + r.baseline, "Pango baselines")
+  natural = a.view.compute_dry_layout(geo.BoxConstraints(0.0, 2000.0, 0.0, 1000.0))
+  widest = if l.width > r.width: l.width else: r.width
+  t.assert_true(natural.width == (widest to double) * 2.0 and natural.height == row.ascent + row.descent, "Pango natural size")
   a.close()
   t.assert_eq_int(count.listener_count(), 0, "unmounted")
   print "events passed"

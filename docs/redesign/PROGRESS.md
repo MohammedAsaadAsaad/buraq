@@ -30,3 +30,5 @@ The [master tracker](../../TODO.md) now breaks down M0–M14, official examples 
 - [x] M6.01 per-view RTL, physical and directional placement, input and cancellation. See tests/view and tests/overlay.
 
 - [x] M6.02 injectable baseline rows, native Pango measurements and cache invalidation. See tests/view, tests/windows and docs/TEXT_AND_TYPOGRAPHY.md. Font, scale and style changes require explicit host invalidation.
+
+- [x] M6.03.01 natural and dry sizing, resize and layout separation, parent size dependency tracking for current box types. See docs/LAYOUT.md and tests/view.

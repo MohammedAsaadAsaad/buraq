@@ -39,3 +39,5 @@ Linux tests/composited.sh passed with tests/graphics. Verified mixed-script dime
 M6.01 Linux Quds 2ac774c. Before implementation the new test failed E209 for set_direction. Sanitized view passed. First composited run encountered Bad Window in xwininfo during close. Retried only that transient query within the existing timeout. tests/composited.sh then passed, including XTest taps before and after mirroring, independent keyed rows and stable listener IDs.
 
 M6.02 Quds 2ac774c Linux. New tests initially failed E200 for missing LineMetrics. Sanitized tests/view passed with fake ascent, descent, overflow, direction, width, epoch, cache reuse and paint-only changes. tests/composited.sh passed including native mixed Arabic and Latin baseline alignment and both fullscreen modes. No compiler changes.
+
+M6.03.01 Linux Quds 2ac774c. Initial tests failed E209 and E208 for missing sizing API and size dependency field. Sanitized tests/view and tests/composited.sh passed with tight and loose dry sizing, cache isolation, committed RTL geometry and Pango natural row sizes. quds emit-c for counter omitted RenderBox.intrinsic.

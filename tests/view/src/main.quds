@@ -1,6 +1,30 @@
+use buraq_geometry as geo
 use buraq_state as state
 use buraq_view as ui
 use std/testing as t
+test_dry() -> void:
+  v = ui.View()
+  fonts = Fonts()
+  v.set_measurer(ui.TextMeasurer(capture(fonts) (s: String, w: double, d: int) -> ui.LineMetrics => fonts.measure(s, w, d)))
+  latin = ui.Widget(ui.LABEL, text: "Latin")
+  arabic = ui.Widget(ui.LABEL, text: "عربي")
+  row = ui.Widget(ui.ROW, children: [latin, arabic], align_baseline: true)
+  fixed = ui.Widget(ui.LABEL, placement: ui.Placement(5, 4, 45, 18, ui.END))
+  t.assert_true(v.build(ui.Widget(ui.COLUMN, children: [row, fixed])), "dry tree")
+  v.set_direction(ui.RTL)
+  size = v.compute_dry_layout(geo.BoxConstraints(0.0, 200.0, 0.0, 100.0))
+  t.assert_true(size.width == 50.0 and size.height == 44.0, "equal slots need largest footprint")
+  t.assert_true(v.needs_layout and v.layouts == 0 and v.root.box.bounds.width == 0.0, "no commit")
+  t.assert_eq_int(fonts.calls, 2, "skip tightly placed label")
+  v.layout(size.width, size.height)
+  line = v.root.box.children[0]
+  t.assert_true(not line.parent_uses_size and line.children[0].parent_uses_size, "baseline dependency")
+  t.assert_true(line.ascent == 14.0 and line.descent == 6.0 and line.children[0].bounds.x == 25.0, "wet matches dry")
+  small = v.compute_dry_layout(geo.BoxConstraints(12.0, 12.0, 8.0, 8.0))
+  t.assert_true(small.width == 12.0 and small.height == 8.0, "tight constraints")
+  t.assert_true(line.bounds.width == 50.0 and v.layouts == 1 and not v.dirty, "unchanged committed state")
+  v.dispose()
+
 
 class Fonts:
   var calls: int = 0
@@ -208,6 +232,7 @@ test_placement() -> void:
   view.dispose()
 
 main():
+  test_dry()
   test_baseline()
   test_direction()
   test_timing()

@@ -171,7 +171,49 @@ public class RenderBox:
     measured = fresh
     return fresh.line
 
-  layout(px: double, py: double, width: double, height: double, direction: int = LTR, measurer: TextMeasurer? = missing, epoch: int = 0) -> void:
+  var parent_uses_size: bool = false
+  var is_label: bool = false
+
+  # Natural slot demand. Never populate the live layout cache during a query.
+  intrinsic(width: double, direction: int, measurer: TextMeasurer?) -> LineMetrics:
+    if let area = placement:
+      return LineMetrics((area.left to double) + (area.width to double), (area.top to double) + (area.height to double), 0.0)
+    if is_label:
+      if let provider = measurer:
+        return provider.read(text, width, direction)
+      if text != "":
+        panic "intrinsic label sizing requires a text measurer"
+    if children.length == 0:
+      return LineMetrics(0.0, 0.0, 0.0)
+    count = children.length to double
+    slot_width = if horizontal: width / count else: width
+    var widest = 0.0
+    var tallest = 0.0
+    var above = 0.0
+    var below = 0.0
+    for child in children:
+      natural = child.intrinsic(slot_width, direction, measurer)
+      if natural.width > widest:
+        widest = natural.width
+      if natural.height > tallest:
+        tallest = natural.height
+      if natural.baseline > above:
+        above = natural.baseline
+      if natural.height - natural.baseline > below:
+        below = natural.height - natural.baseline
+    if align_baseline:
+      return LineMetrics(widest * count, above + below, above)
+    if horizontal:
+      return LineMetrics(widest * count, tallest, 0.0)
+    return LineMetrics(widest, tallest * count, 0.0)
+
+  compute_dry_layout(limit: geo.BoxConstraints, direction: int, measurer: TextMeasurer?) -> geo.Size:
+    if limit.min_width == limit.max_width and limit.min_height == limit.max_height:
+      return limit.constrain(limit.min_width, limit.min_height)
+    natural = intrinsic(limit.max_width, direction, measurer)
+    return limit.constrain(natural.width, natural.height)
+
+  perform_resize(px: double, py: double, width: double, height: double, direction: int) -> geo.Rect:
     var x = px
     var y = py
     var w = width
@@ -189,7 +231,17 @@ public class RenderBox:
         x = px + available_w - size.width
       w = size.width
       h = size.height
-    bounds = geo.Rect(x, y, w, h)
+    return geo.Rect(x, y, w, h)
+
+  layout(px: double, py: double, width: double, height: double, direction: int = LTR, measurer: TextMeasurer? = missing, epoch: int = 0) -> void:
+    bounds = perform_resize(px, py, width, height, direction)
+    perform_layout(direction, measurer, epoch)
+
+  perform_layout(direction: int, measurer: TextMeasurer?, epoch: int) -> void:
+    x = bounds.x
+    y = bounds.y
+    w = bounds.width
+    h = bounds.height
     ascent = 0.0
     descent = 0.0
     overflow = 0.0
@@ -211,6 +263,7 @@ public class RenderBox:
     for i in 0..<children.length:
       slot = if horizontal and direction == RTL: children.length - 1 - i else: i
       child = children[i]
+      child.parent_uses_size = align_baseline
       var offset = dy * (i to double)
       var extent = if horizontal: h else: dy
       if align_baseline:
@@ -334,6 +387,7 @@ public class Element:
       box.text = "{next.text}{observable.current()}"
     box.placement = next.placement
     box.background = next.background
+    box.is_label = next.kind == LABEL
     box.horizontal = next.kind == ROW
     box.align_baseline = next.align_baseline
     widget = next
@@ -468,6 +522,11 @@ public class View:
           if let drag = previous:
             drag.end(true)
     return true
+
+  compute_dry_layout(limit: geo.BoxConstraints) -> geo.Size:
+    if not root.mounted or not limit.valid():
+      panic "dry layout requires a mounted view and valid constraints"
+    return root.box.compute_dry_layout(limit, direction, measurer)
 
   layout(width: double, height: double) -> void:
     constraints = geo.BoxConstraints(0.0, width, 0.0, height)

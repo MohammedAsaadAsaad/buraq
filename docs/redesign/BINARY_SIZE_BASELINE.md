@@ -56,3 +56,5 @@ read-only LOAD offset increasing by 4096 in all four binaries. The writable
 offset moved by 8064 for counter and hybrid versus 3968 for the other two.
 Investigate opt-in specialization before release. Service 26944, worker
 18712 and custom rendering 18848 remained unchanged.
+
+M6.03.01 Linux release compared with ddad334. Multi-window 60008 bytes (+4096), size showed +664 text bytes and unchanged data and BSS. readelf -Wl showed the following LOAD offset moved from 0xb000 to 0xc000. Counter 68248, transparent 64216, hybrid 76448, worker 18712, service 26944 and custom rendering 18848 unchanged.
