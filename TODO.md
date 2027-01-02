@@ -1,6 +1,6 @@
 # Buraq 3.0 implementation tracker
 
-**Resume at M6.04 — Painting contract (Paint, Color, Path, shapes, gradients, CustomPainter).**
+**Resume at M6.05 — Retention and compositing (recording, display lists, layers, repaint boundary reuse).**
 
 [AI handoff](docs/redesign/HANDOFF.md) · [Next session](docs/redesign/NEXT_SESSION.md) · [Build instructions](docs/QUICK_START.md) · [Test evidence](docs/redesign/TEST_RESULTS.md) · [Size data](docs/redesign/BINARY_SIZE_BASELINE.md) · [History](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md)
 
@@ -288,12 +288,12 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [x] M6.03.09 Provide custom single and multi-child delegates, Table and Flow
   - [x] M6.03.10 Test precise sizes, positions, hit testing, overflow and measurement counts under changing constraints
 
-- [ ] **M6.04 Painting contract**
-  - [ ] M6.04.01 Implement Paint, Color, Path, save, restore, transforms, clip stacks and scoped saveLayer
-  - [ ] M6.04.02 Add rounded rectangles, circles, ellipses, lines, polygons, quadratic and cubic curves, arcs and strokes
-  - [ ] M6.04.03 Add linear, radial and sweep gradients, borders, shadows, box and shape decorations and image fills
-  - [ ] M6.04.04 Expose blending, color and image filters, opacity and capability-gated backdrop effects
-  - [ ] M6.04.05 Expose PaintingContext and CustomPainter using the public canvas, with repaint decisions and semantics
+- [x] **M6.04 Painting contract**
+  - [x] M6.04.01 Implement Paint, Color, Path, save, restore, transforms, clip stacks and scoped saveLayer
+  - [x] M6.04.02 Add rounded rectangles, circles, ellipses, lines, polygons, quadratic and cubic curves, arcs and strokes
+  - [x] M6.04.03 Add linear, radial and sweep gradients, borders, shadows, box and shape decorations and image fills
+  - [x] M6.04.04 Expose blending, color and image filters, opacity and capability-gated backdrop effects
+  - [x] M6.04.05 Expose PaintingContext and CustomPainter using the public canvas, with repaint decisions and semantics
 
 - [ ] **M6.05 Retention and compositing**
   - [ ] M6.05.01 Implement lightweight recording, pictures, display lists and dirty-region reuse

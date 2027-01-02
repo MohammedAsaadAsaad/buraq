@@ -1,5 +1,5 @@
 # Resume
 
-See the [master checklist](../../TODO.md) and [copyable handoff](HANDOFF.md). Resume at M6.04.
+See the [master checklist](../../TODO.md) and [copyable handoff](HANDOFF.md). Resume at M6.05.
 
-Run tests/composited.sh with Quds 2ac774c or later. M6.01, M6.02, M6.03 (all layout primitives, flex, Stack/Wrap/Table/Flow/delegates) and full enum refactor are verified. Next implement M6.04 painting contract (Color, Paint, Path, shapes, gradients, CustomPainter) in buraq_graphics.
+Run tests/composited.sh with Quds 2ac774c or later. M6.01–M6.04 (direction, text baselines, all layout primitives/flex/delegates, painting contract with enums) are verified. Next implement M6.05 (recording, display lists, layers, repaint boundary reuse), then M7 (input, focus and motion).

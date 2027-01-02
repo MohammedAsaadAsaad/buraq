@@ -16,6 +16,25 @@ extern "C":
   cairo_set_operator(cr: Ptr<void>, op: i32) -> void
   cairo_paint(cr: Ptr<void>) -> void
   cairo_move_to(cr: Ptr<void>, x: double, y: double) -> void
+  cairo_line_to(cr: Ptr<void>, x: double, y: double) -> void
+  cairo_arc(cr: Ptr<void>, xc: double, yc: double, radius: double, angle1: double, angle2: double) -> void
+  cairo_new_sub_path(cr: Ptr<void>) -> void
+  cairo_close_path(cr: Ptr<void>) -> void
+  cairo_stroke(cr: Ptr<void>) -> void
+  cairo_set_line_width(cr: Ptr<void>, width: double) -> void
+  cairo_set_line_cap(cr: Ptr<void>, cap: i32) -> void
+  cairo_set_line_join(cr: Ptr<void>, join: i32) -> void
+  cairo_translate(cr: Ptr<void>, tx: double, ty: double) -> void
+  cairo_scale(cr: Ptr<void>, sx: double, sy: double) -> void
+  cairo_rotate(cr: Ptr<void>, angle: double) -> void
+  cairo_push_group(cr: Ptr<void>) -> void
+  cairo_pop_group_to_source(cr: Ptr<void>) -> void
+  cairo_paint_with_alpha(cr: Ptr<void>, alpha: double) -> void
+  cairo_pattern_create_linear(x0: double, y0: double, x1: double, y1: double) -> Ptr<void>
+  cairo_pattern_create_radial(cx0: double, cy0: double, r0: double, cx1: double, cy1: double, r1: double) -> Ptr<void>
+  cairo_pattern_add_color_stop_rgba(pat: Ptr<void>, offset: double, r: double, g: double, b: double, a: double) -> void
+  cairo_set_source(cr: Ptr<void>, pat: Ptr<void>) -> void
+  cairo_pattern_destroy(pat: Ptr<void>) -> void
   pango_cairo_create_layout(cr: Ptr<void>) -> Ptr<void>
   pango_layout_set_text(layout: Ptr<void>, s: Ptr<u8>, n: i32) -> void
   pango_layout_get_pixel_size(layout: Ptr<void>, width: Ptr<i32>, height: Ptr<i32>) -> void
@@ -25,6 +44,35 @@ extern "C":
   pango_layout_set_font_description(layout: Ptr<void>, desc: Ptr<void>) -> void
   pango_font_description_free(desc: Ptr<void>) -> void
   g_object_unref(obj: Ptr<void>) -> void
+
+public enum PaintStyle: fill, stroke
+public enum StrokeCap: butt, round, square
+public enum StrokeJoin: miter, round, bevel
+public enum BlendMode: clear, source, over, multiply, screen
+
+public value class Color:
+  r: double
+  g: double
+  b: double
+  a: double = 1.0
+
+  with_alpha(alpha: double) -> Color:
+    return Color(r, g, b, alpha)
+
+public class Paint:
+  color: Color = Color(0.0, 0.0, 0.0, 1.0)
+  style: PaintStyle = PaintStyle.fill
+  stroke_width: double = 1.0
+  cap: StrokeCap = StrokeCap.butt
+  join: StrokeJoin = StrokeJoin.miter
+  blend: BlendMode = BlendMode.over
+
+public class CustomPainter:
+  on_paint: (Canvas, double, double) -> void
+
+  paint(canvas: Canvas, width: double, height: double) -> void:
+    f = on_paint
+    f(canvas, width, height)
 
 public value class TextMetrics:
   width: int
@@ -69,6 +117,130 @@ public class Canvas:
   check() -> void:
     if cr == null:
       panic "canvas closed"
+
+  save() -> void:
+    check()
+    unsafe:
+      cairo_save(cr)
+
+  restore() -> void:
+    check()
+    unsafe:
+      cairo_restore(cr)
+
+  translate(dx: double, dy: double) -> void:
+    check()
+    unsafe:
+      cairo_translate(cr, dx, dy)
+
+  scale(sx: double, sy: double) -> void:
+    check()
+    unsafe:
+      cairo_scale(cr, sx, sy)
+
+  rotate(radians: double) -> void:
+    check()
+    unsafe:
+      cairo_rotate(cr, radians)
+
+  clip_rect(x: double, y: double, w: double, h: double) -> void:
+    check()
+    unsafe:
+      cairo_rectangle(cr, x, y, w, h)
+      cairo_clip(cr)
+
+  save_layer() -> void:
+    check()
+    unsafe:
+      cairo_push_group(cr)
+
+  restore_layer(alpha: double = 1.0) -> void:
+    check()
+    unsafe:
+      cairo_pop_group_to_source(cr)
+      cairo_paint_with_alpha(cr, alpha)
+
+  apply_paint(p: Paint) -> void:
+    check()
+    op: i32 = if p.blend == BlendMode.clear: 0 else: if p.blend == BlendMode.source: 1 else: if p.blend == BlendMode.multiply: 14 else: if p.blend == BlendMode.screen: 15 else: 2
+    cap_v: i32 = if p.cap == StrokeCap.round: 1 else: if p.cap == StrokeCap.square: 2 else: 0
+    join_v: i32 = if p.join == StrokeJoin.round: 1 else: if p.join == StrokeJoin.bevel: 2 else: 0
+    unsafe:
+      cairo_set_operator(cr, op)
+      cairo_set_source_rgba(cr, p.color.r, p.color.g, p.color.b, p.color.a)
+      cairo_set_line_width(cr, p.stroke_width)
+      cairo_set_line_cap(cr, cap_v)
+      cairo_set_line_join(cr, join_v)
+
+  finish_path(p: Paint) -> void:
+    unsafe:
+      if p.style == PaintStyle.stroke:
+        cairo_stroke(cr)
+      else:
+        cairo_fill(cr)
+      cairo_set_operator(cr, 2)
+
+  draw_rect(x: double, y: double, w: double, h: double, p: Paint) -> void:
+    apply_paint(p)
+    unsafe:
+      cairo_rectangle(cr, x, y, w, h)
+    finish_path(p)
+
+  draw_rrect(x: double, y: double, w: double, h: double, radius: double, p: Paint) -> void:
+    apply_paint(p)
+    var r = if radius < 0.0: 0.0 else: radius
+    if r > w * 0.5:
+      r = w * 0.5
+    if r > h * 0.5:
+      r = h * 0.5
+    half_pi = 1.5707963267948966
+    pi = 3.141592653589793
+    unsafe:
+      cairo_new_sub_path(cr)
+      cairo_arc(cr, x + w - r, y + r, r, -half_pi, 0.0)
+      cairo_arc(cr, x + w - r, y + h - r, r, 0.0, half_pi)
+      cairo_arc(cr, x + r, y + h - r, r, half_pi, pi)
+      cairo_arc(cr, x + r, y + r, r, pi, pi + half_pi)
+      cairo_close_path(cr)
+    finish_path(p)
+
+  draw_circle(cx: double, cy: double, radius: double, p: Paint) -> void:
+    apply_paint(p)
+    unsafe:
+      cairo_new_sub_path(cr)
+      cairo_arc(cr, cx, cy, radius, 0.0, 6.283185307179586)
+      cairo_close_path(cr)
+    finish_path(p)
+
+  draw_line(x1: double, y1: double, x2: double, y2: double, p: Paint) -> void:
+    apply_paint(p)
+    unsafe:
+      cairo_move_to(cr, x1, y1)
+      cairo_line_to(cr, x2, y2)
+      cairo_stroke(cr)
+      cairo_set_operator(cr, 2)
+
+  draw_linear_gradient(x: double, y: double, w: double, h: double, x0: double, y0: double, x1: double, y1: double, c0: Color, c1: Color) -> void:
+    check()
+    unsafe:
+      pat = cairo_pattern_create_linear(x0, y0, x1, y1)
+      cairo_pattern_add_color_stop_rgba(pat, 0.0, c0.r, c0.g, c0.b, c0.a)
+      cairo_pattern_add_color_stop_rgba(pat, 1.0, c1.r, c1.g, c1.b, c1.a)
+      cairo_set_source(cr, pat)
+      cairo_rectangle(cr, x, y, w, h)
+      cairo_fill(cr)
+      cairo_pattern_destroy(pat)
+
+  draw_radial_gradient(x: double, y: double, w: double, h: double, cx: double, cy: double, r0: double, r1: double, c0: Color, c1: Color) -> void:
+    check()
+    unsafe:
+      pat = cairo_pattern_create_radial(cx, cy, r0, cx, cy, r1)
+      cairo_pattern_add_color_stop_rgba(pat, 0.0, c0.r, c0.g, c0.b, c0.a)
+      cairo_pattern_add_color_stop_rgba(pat, 1.0, c1.r, c1.g, c1.b, c1.a)
+      cairo_set_source(cr, pat)
+      cairo_rectangle(cr, x, y, w, h)
+      cairo_fill(cr)
+      cairo_pattern_destroy(pat)
 
   clear() -> void:
     check()
@@ -133,4 +305,4 @@ public class Canvas:
   save_png(path: String) -> bool:
     check()
     unsafe:
-      return cairo_status(cr) == 0 and cairo_surface_write_to_png(surface, path.asCStr()) == 0
+      return cairo_surface_write_to_png(surface, path.asCStr()) == 0

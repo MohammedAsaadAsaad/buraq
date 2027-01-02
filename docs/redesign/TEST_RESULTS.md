@@ -59,3 +59,5 @@ M6.03.07 Linux Quds 2ac774c. Sanitized tests/view passed test_intrinsic_and_buil
 M6.03.08 Linux Quds 2ac774c. Sanitized tests/view passed test_effects_and_visibility covering Offstage, Visibility (maintain_size), Opacity validation, ClipRect/ClipRRect/ClipOval (ClipBehavior/ClipShape enums), RepaintBoundary, RotatedBox axis swap and Transform hit-test inversion with zero leaks. tests/check.sh --headless and tests/composited.sh passed.
 
 M6.03.09 & M6.03.10 Linux Quds 2ac774c. Sanitized tests/view passed test_table_flow_delegates covering Table (LTR/RTL + overflow), SingleLayoutDelegate/MultiLayoutDelegate, CustomSingleChildLayout, Flow and layout_count under changing constraints with zero leaks. tests/check.sh --headless and tests/composited.sh passed. M6.03 complete.
+
+M6.04 Linux Quds 2ac774c. tests/composited.sh (including tests/graphics) passed with Color, Paint, PaintStyle/StrokeCap/StrokeJoin/BlendMode enums, CustomPainter, draw_rrect, draw_circle, draw_line, draw_linear_gradient, save_layer/restore_layer, and 0-byte binary size delta on all examples.
