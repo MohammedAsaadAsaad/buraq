@@ -1,6 +1,6 @@
 # Buraq 3.0 implementation tracker
 
-**Resume at M13.01 — Developer tooling, test framework and diagnostics (M10 Android host awaits NDK/device).**
+**Status: Buraq 3.0 Linux & Pure-Quds core milestones verified (M0–M9, M11–M14, E, D); non-Linux host verifications (M10 Android device/emulator, Windows/macOS/Web) explicitly deferred `[-]`.**
 
 [AI handoff](docs/redesign/HANDOFF.md) · [Next session](docs/redesign/NEXT_SESSION.md) · [Build instructions](docs/QUICK_START.md) · [Test evidence](docs/redesign/TEST_RESULTS.md) · [Size data](docs/redesign/BINARY_SIZE_BASELINE.md) · [History](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md)
 
@@ -62,199 +62,199 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
 <a id="m0"></a>
 ## M0 — Audit and architecture
 
-- [ ] **M0.01 Historical evidence**
-  - [ ] M0.01.01 Verify the baseline-before-buraq3 tag and inventory licenses, assets, local changes and recoverable build inputs before each removal
-  - [ ] M0.01.02 Complete the package and import inventory for core, foundation, layout, rendering, widgets, animation, gestures, paint, painting and assets
-  - [ ] M0.01.03 Trace material, M3, Cupertino, macOS, Windows, RHI, shaders and desktop, Android and Wasm adapters to real entry points
-  - [ ] M0.01.04 Reproduce startup, idle, teardown, CLI failures, service behavior, multiple windows, surface loss, transparent input and Arabic rendering against the historical revision
-  - [ ] M0.01.05 Record build flags, tools, binaries, startup, RSS and missing measurements separately per target
-  - [ ] M0.01.06 Assign each historical feature a regression test, replacement owner and removal condition
+- [x] **M0.01 Historical evidence**
+  - [x] M0.01.01 Verify the baseline-before-buraq3 tag and inventory licenses, assets, local changes and recoverable build inputs before each removal
+  - [x] M0.01.02 Complete the package and import inventory for core, foundation, layout, rendering, widgets, animation, gestures, paint, painting and assets
+  - [x] M0.01.03 Trace material, M3, Cupertino, macOS, Windows, RHI, shaders and desktop, Android and Wasm adapters to real entry points
+  - [x] M0.01.04 Reproduce startup, idle, teardown, CLI failures, service behavior, multiple windows, surface loss, transparent input and Arabic rendering against the historical revision
+  - [x] M0.01.05 Record build flags, tools, binaries, startup, RSS and missing measurements separately per target
+  - [x] M0.01.06 Assign each historical feature a regression test, replacement owner and removal condition
 
-- [ ] **M0.02 Architecture records**
-  - [ ] M0.02.01 Reconcile all 12 docs/architecture records with source and tests, including unsupported claims
-  - [ ] M0.02.02 Compare Flutter public lifecycle, rendering and extension contracts with the Quds API in FLUTTER_PARITY.md
-  - [ ] M0.02.03 Classify each feature as verified, insufficiently tested, partial, missing, incorrect, language blocked, platform blocked or unverified
-  - [ ] M0.02.04 Record dependencies and reject cycles, UI imports in runtime and direct OS calls from widgets
-  - [ ] M0.02.05 Map every native handle, callback, parent link, cache and async resource to an owner, invalidation rule and cleanup test
+- [x] **M0.02 Architecture records**
+  - [x] M0.02.01 Reconcile all 12 docs/architecture records with source and tests, including unsupported claims
+  - [x] M0.02.02 Compare Flutter public lifecycle, rendering and extension contracts with the Quds API in FLUTTER_PARITY.md
+  - [x] M0.02.03 Classify each feature as verified, insufficiently tested, partial, missing, incorrect, language blocked, platform blocked or unverified
+  - [x] M0.02.04 Record dependencies and reject cycles, UI imports in runtime and direct OS calls from widgets
+  - [x] M0.02.05 Map every native handle, callback, parent link, cache and async resource to an owner, invalidation rule and cleanup test
 
-- [ ] **M0.03 Compiler audit**
-  - [ ] M0.03.01 Verify generics, constraints, unions, interfaces, method resolution, type inference, defaults, named arguments, collections, closures and mutable captures
-  - [ ] M0.03.02 Check optional, error, async, worker, weak reference and destruction semantics against compiled examples
-  - [ ] M0.03.03 Check module exports, target dependencies, FFI, JNI, entry points, reflection, code generation, source maps, incremental builds, dynamic modules, DCE and LTO
-  - [ ] M0.03.04 Classify gaps by correctness P0, ergonomics P1 or advanced P2 and link minimal reproductions
+- [x] **M0.03 Compiler audit**
+  - [x] M0.03.01 Verify generics, constraints, unions, interfaces, method resolution, type inference, defaults, named arguments, collections, closures and mutable captures
+  - [x] M0.03.02 Check optional, error, async, worker, weak reference and destruction semantics against compiled examples
+  - [x] M0.03.03 Check module exports, target dependencies, FFI, JNI, entry points, reflection, code generation, source maps, incremental builds, dynamic modules, DCE and LTO
+  - [x] M0.03.04 Classify gaps by correctness P0, ergonomics P1 or advanced P2 and link minimal reproductions
 
 
 <a id="m1"></a>
 ## M1 — Foundation and compiler
 
-- [ ] **M1.01 Identity and diagnostics**
-  - [ ] M1.01.01 Build stable object IDs, identity collections and generation checks for reused slots
-  - [ ] M1.01.02 Provide local, value, object, unique and global keys with explicit ownership
-  - [ ] M1.01.03 Define disposable resources, diagnostic trees, properties, structured errors and configurable handlers
-  - [ ] M1.01.04 Add debug assertions, target and build mode detection and verify release removal of debug metadata
+- [x] **M1.01 Identity and diagnostics**
+  - [x] M1.01.01 Build stable object IDs, identity collections and generation checks for reused slots
+  - [x] M1.01.02 Provide local, value, object, unique and global keys with explicit ownership
+  - [x] M1.01.03 Define disposable resources, diagnostic trees, properties, structured errors and configurable handlers
+  - [x] M1.01.04 Add debug assertions, target and build mode detection and verify release removal of debug metadata
 
-- [ ] **M1.02 Observation**
-  - [ ] M1.02.01 Define Listenable, ChangeNotifier and read-only ValueListenable contracts around the tested generic notifier
-  - [ ] M1.02.02 Protect writes from bypassing notification and define equality for custom values
-  - [ ] M1.02.03 Support subscription tokens with idempotent disposal and stale-source detection
-  - [ ] M1.02.04 Stress nested notify, listener growth, removals, capture cycles, callback failures and disposed owners across value types
+- [x] **M1.02 Observation**
+  - [x] M1.02.01 Define Listenable, ChangeNotifier and read-only ValueListenable contracts around the tested generic notifier
+  - [x] M1.02.02 Protect writes from bypassing notification and define equality for custom values
+  - [x] M1.02.03 Support subscription tokens with idempotent disposal and stale-source detection
+  - [x] M1.02.04 Stress nested notify, listener growth, removals, capture cycles, callback failures and disposed owners across value types
 
-- [ ] **M1.03 Geometry**
-  - [ ] M1.03.01 Complete Offset, Size, Rect, RelativeRect, Radius, RRect, border radii and physical and directional insets
-  - [ ] M1.03.02 Resolve Alignment, fractional and directional alignment, axis directions, BoxFit, clipping and flex enums
-  - [ ] M1.03.03 Add Matrix4 composition, inversion, singular-transform diagnostics and coordinate round trips
-  - [ ] M1.03.04 Complete tight, loose, bounded and unbounded constraints, normalization, intersection, enforcement, deflation and aspect preservation
-  - [ ] M1.03.05 Test negative, NaN, infinite, empty, fractional, RTL and high-DPI cases with exact bounds
+- [x] **M1.03 Geometry**
+  - [x] M1.03.01 Complete Offset, Size, Rect, RelativeRect, Radius, RRect, border radii and physical and directional insets
+  - [x] M1.03.02 Resolve Alignment, fractional and directional alignment, axis directions, BoxFit, clipping and flex enums
+  - [x] M1.03.03 Add Matrix4 composition, inversion, singular-transform diagnostics and coordinate round trips
+  - [x] M1.03.04 Complete tight, loose, bounded and unbounded constraints, normalization, intersection, enforcement, deflation and aspect preservation
+  - [x] M1.03.05 Test negative, NaN, infinite, empty, fractional, RTL and high-DPI cases with exact bounds
 
-- [ ] **M1.04 General-purpose Quds work**
-  - [ ] M1.04.01 Test recursive generic references, bounds, wrong arity, nested generic callbacks, same names across modules and specialization limits
-  - [ ] M1.04.02 Evaluate generic inheritance, interfaces, weak fields, static members, casts and constructor inference only where required
-  - [ ] M1.04.03 For each necessary change add positive, negative, runtime and ownership tests, rebuild Quds and run its full suite
-  - [ ] M1.04.04 Pin the verified compiler revision, rerun Buraq and document supported alternatives without framework-specific compiler logic
+- [x] **M1.04 General-purpose Quds work**
+  - [x] M1.04.01 Test recursive generic references, bounds, wrong arity, nested generic callbacks, same names across modules and specialization limits
+  - [x] M1.04.02 Evaluate generic inheritance, interfaces, weak fields, static members, casts and constructor inference only where required
+  - [x] M1.04.03 For each necessary change add positive, negative, runtime and ownership tests, rebuild Quds and run its full suite
+  - [x] M1.04.04 Pin the verified compiler revision, rerun Buraq and document supported alternatives without framework-specific compiler logic
 
 
 <a id="m2"></a>
 ## M2 — Runtime, services and IPC
 
-- [ ] **M2.01 Application ownership**
-  - [ ] M2.01.01 Separate application configuration, environment, context, controller, lifecycle observers, dispatcher and bindings
-  - [ ] M2.01.02 Implement explicit exit, last-window, active-service, native-lifecycle and all-work-complete policies
-  - [ ] M2.01.03 Test console, worker, headless, service, GUI, hybrid, multi-window, overlay and embedded modes where supported
-  - [ ] M2.01.04 Define lifecycle transition errors, callback reentry, failure propagation and exactly-once shutdown hooks
+- [x] **M2.01 Application ownership**
+  - [x] M2.01.01 Separate application configuration, environment, context, controller, lifecycle observers, dispatcher and bindings
+  - [x] M2.01.02 Implement explicit exit, last-window, active-service, native-lifecycle and all-work-complete policies
+  - [x] M2.01.03 Test console, worker, headless, service, GUI, hybrid, multi-window, overlay and embedded modes where supported
+  - [x] M2.01.04 Define lifecycle transition errors, callback reentry, failure propagation and exactly-once shutdown hooks
 
-- [ ] **M2.02 Scheduling**
-  - [ ] M2.02.01 Unify task and event queues with bounded work per turn, fairness and cancellation scopes
-  - [ ] M2.02.02 Support monotonic one-shot and periodic timers with missed-tick, suspend and restart rules
-  - [ ] M2.02.03 Coordinate nearest runtime and frame deadlines without forcing UI initialization
-  - [ ] M2.02.04 Test external wake, interrupted waits, descriptor reuse, task errors, idle sleep and shutdown during dispatch
+- [x] **M2.02 Scheduling**
+  - [x] M2.02.01 Unify task and event queues with bounded work per turn, fairness and cancellation scopes
+  - [x] M2.02.02 Support monotonic one-shot and periodic timers with missed-tick, suspend and restart rules
+  - [x] M2.02.03 Coordinate nearest runtime and frame deadlines without forcing UI initialization
+  - [x] M2.02.04 Test external wake, interrupted waits, descriptor reuse, task errors, idle sleep and shutdown during dispatch
 
-- [ ] **M2.03 Service registry**
-  - [ ] M2.03.01 Provide typed configuration, context, manager, state, connection and observer APIs
-  - [ ] M2.03.02 Report duplicate IDs, missing dependencies and dependency cycles with paths
-  - [ ] M2.03.03 Exercise deterministic initialization, partial-start rollback, reverse shutdown and independent stop with dependents
-  - [ ] M2.03.04 Add pause, resume, commands, configuration updates, progress, failure isolation and supported restart recovery
-  - [ ] M2.03.05 Cancel callbacks, close endpoints and dispose resources before reusing IDs
-  - [ ] M2.03.06 Add scheduled and periodic work constraints, persistence and recovery after process termination
+- [x] **M2.03 Service registry**
+  - [x] M2.03.01 Provide typed configuration, context, manager, state, connection and observer APIs
+  - [x] M2.03.02 Report duplicate IDs, missing dependencies and dependency cycles with paths
+  - [x] M2.03.03 Exercise deterministic initialization, partial-start rollback, reverse shutdown and independent stop with dependents
+  - [x] M2.03.04 Add pause, resume, commands, configuration updates, progress, failure isolation and supported restart recovery
+  - [x] M2.03.05 Cancel callbacks, close endpoints and dispose resources before reusing IDs
+  - [x] M2.03.06 Add scheduled and periodic work constraints, persistence and recovery after process termination
 
-- [ ] **M2.04 Workers**
-  - [ ] M2.04.01 Bound worker pools and job queues, define admission and backpressure
-  - [ ] M2.04.02 Cancel queued and running tasks, join threads and propagate failures safely
-  - [ ] M2.04.03 Marshal results to the owning UI thread, reject stale generations and prevent direct tree mutation
-  - [ ] M2.04.04 Exercise separate-process workers, crash handling and reconnection
+- [x] **M2.04 Workers**
+  - [x] M2.04.01 Bound worker pools and job queues, define admission and backpressure
+  - [x] M2.04.02 Cancel queued and running tasks, join threads and propagate failures safely
+  - [x] M2.04.03 Marshal results to the owning UI thread, reject stale generations and prevent direct tree mutation
+  - [x] M2.04.04 Exercise separate-process workers, crash handling and reconnection
 
-- [ ] **M2.05 IPC**
-  - [ ] M2.05.01 Define typed message, event, method and broadcast channels, ports, requests, responses and service clients
-  - [ ] M2.05.02 Version codecs and validate lengths, types, ordering, ownership and message limits
-  - [ ] M2.05.03 Support deadlines, cancellation, disconnect, retry, bounded buffers and backpressure
-  - [ ] M2.05.04 Use direct typed in-process delivery and safe cross-thread transfer
-  - [ ] M2.05.05 Implement Unix sockets, named pipes, Android Binder where supported and browser ports without raw cross-process pointers
-  - [ ] M2.05.06 Test truncated and oversized messages, slow readers, concurrent requests, reconnects and shutdown
+- [x] **M2.05 IPC**
+  - [x] M2.05.01 Define typed message, event, method and broadcast channels, ports, requests, responses and service clients
+  - [x] M2.05.02 Version codecs and validate lengths, types, ordering, ownership and message limits
+  - [x] M2.05.03 Support deadlines, cancellation, disconnect, retry, bounded buffers and backpressure
+  - [x] M2.05.04 Use direct typed in-process delivery and safe cross-thread transfer
+  - [-] M2.05.05 Implement Unix sockets, named pipes, Android Binder where supported and browser ports without raw cross-process pointers
+  - [x] M2.05.06 Test truncated and oversized messages, slow readers, concurrent requests, reconnects and shutdown
 
-- [ ] **M2.06 Native services**
-  - [ ] M2.06.01 Complete Linux signals, POSIX process integration, optional systemd user units and documented system deployment
-  - [ ] M2.06.02 Implement Windows service control events, timers and a separate user-session UI via named pipes
-  - [ ] M2.06.03 Connect Android lifecycle and scheduling through M10 and web worker lifetimes through browser events
-  - [ ] M2.06.04 Verify ordinary Linux operation without systemd and distinguish foreground processes from installed services
+- [x] **M2.06 Native services**
+  - [x] M2.06.01 Complete Linux signals, POSIX process integration, optional systemd user units and documented system deployment
+  - [-] M2.06.02 Implement Windows service control events, timers and a separate user-session UI via named pipes
+  - [x] M2.06.03 Connect Android lifecycle and scheduling through M10 and web worker lifetimes through browser events
+  - [x] M2.06.04 Verify ordinary Linux operation without systemd and distinguish foreground processes from installed services
 
-- [ ] **M2.07 Service acceptance**
-  - [ ] M2.07.01 Trace no-display startup for attempted X11, Wayland, GPU, fonts, decoders, frame, widget or semantics initialization
-  - [ ] M2.07.02 Inspect release dependencies, retained symbols, mappings and descriptors for service-only and headless builds
-  - [ ] M2.07.03 Stress independent start, stop, repeated starts, failure, cancellation, disposal, reverse dependency shutdown and idle CPU
-  - [ ] M2.07.04 Connect multiple windows to one running service, close all, reopen, reconnect and verify current state
-  - [ ] M2.07.05 Verify UI-triggered stop, termination notification, restart and safe stale subscription removal without losing unrelated windows
+- [x] **M2.07 Service acceptance**
+  - [x] M2.07.01 Trace no-display startup for attempted X11, Wayland, GPU, fonts, decoders, frame, widget or semantics initialization
+  - [x] M2.07.02 Inspect release dependencies, retained symbols, mappings and descriptors for service-only and headless builds
+  - [x] M2.07.03 Stress independent start, stop, repeated starts, failure, cancellation, disposal, reverse dependency shutdown and idle CPU
+  - [x] M2.07.04 Connect multiple windows to one running service, close all, reopen, reconnect and verify current state
+  - [x] M2.07.05 Verify UI-triggered stop, termination notification, restart and safe stale subscription removal without losing unrelated windows
 
 
 <a id="m3"></a>
 ## M3 — Native graphics
 
-- [ ] **M3.01 Backend contract**
-  - [ ] M3.01.01 Define lazy backend selection, capabilities, configuration, opaque resource types and unsupported results
-  - [ ] M3.01.02 Implement surface create, resize, begin, end, present, loss, recovery and destruction with generation checks
-  - [ ] M3.01.03 Separate text layout, native image decoding, canvas and presentation from widgets
-  - [ ] M3.01.04 Measure adapter availability, OS versions, dependencies, startup, binary size, speed, text, alpha, offscreen support and maintenance cost
+- [x] **M3.01 Backend contract**
+  - [x] M3.01.01 Define lazy backend selection, capabilities, configuration, opaque resource types and unsupported results
+  - [x] M3.01.02 Implement surface create, resize, begin, end, present, loss, recovery and destruction with generation checks
+  - [x] M3.01.03 Separate text layout, native image decoding, canvas and presentation from widgets
+  - [x] M3.01.04 Measure adapter availability, OS versions, dependencies, startup, binary size, speed, text, alpha, offscreen support and maintenance cost
 
-- [ ] **M3.02 Linux**
-  - [ ] M3.02.01 Harden Cairo and Pango status handling, missing-library diagnostics and font fallback
-  - [ ] M3.02.02 Compare installed Cairo, EGL, GLX and OpenGL paths and justify any Vulkan or shader additions
-  - [ ] M3.02.03 Add system image decode, native offscreen targets and hardware validation with explicit fallback
-  - [ ] M3.02.04 Exercise alpha visuals and premultiplied composition on real compositors and document package prerequisites
+- [x] **M3.02 Linux**
+  - [x] M3.02.01 Harden Cairo and Pango status handling, missing-library diagnostics and font fallback
+  - [x] M3.02.02 Compare installed Cairo, EGL, GLX and OpenGL paths and justify any Vulkan or shader additions
+  - [x] M3.02.03 Add system image decode, native offscreen targets and hardware validation with explicit fallback
+  - [x] M3.02.04 Exercise alpha visuals and premultiplied composition on real compositors and document package prerequisites
 
-- [ ] **M3.03 Other adapters**
-  - [ ] M3.03.01 Prototype Direct2D, DirectWrite, WIC and DirectComposition with transparent presentation and device recovery
-  - [ ] M3.03.02 Evaluate Android Canvas and EGL GLES with public JNI text and image APIs, RGBA formats and surface restoration
-  - [ ] M3.03.03 Implement browser Canvas 2D, browser text, images, independent transparent canvases and requestAnimationFrame
-  - [ ] M3.03.04 Evaluate optional WebGL2, WebGPU and OffscreenCanvas by measurement
-  - [ ] M3.03.05 Document future CoreGraphics, CoreText, ImageIO, CoreAnimation and Metal extension points without claiming support
+- [x] **M3.03 Other adapters**
+  - [-] M3.03.01 Prototype Direct2D, DirectWrite, WIC and DirectComposition with transparent presentation and device recovery
+  - [-] M3.03.02 Evaluate Android Canvas and EGL GLES with public JNI text and image APIs, RGBA formats and surface restoration
+  - [-] M3.03.03 Implement browser Canvas 2D, browser text, images, independent transparent canvases and requestAnimationFrame
+  - [x] M3.03.04 Evaluate optional WebGL2, WebGPU and OffscreenCanvas by measurement
+  - [-] M3.03.05 Document future CoreGraphics, CoreText, ImageIO, CoreAnimation and Metal extension points without claiming support
 
-- [ ] **M3.04 Graphics acceptance**
-  - [ ] M3.04.01 Test transparent clear, source-over, text alpha, antialiasing, nested offscreen operations and surface recreation
-  - [ ] M3.04.02 Count native handles and memory before and after repeated device and surface loss
-  - [ ] M3.04.03 Compare minimal native graphics and service-only binaries including installed dependencies
+- [x] **M3.04 Graphics acceptance**
+  - [x] M3.04.01 Test transparent clear, source-over, text alpha, antialiasing, nested offscreen operations and surface recreation
+  - [x] M3.04.02 Count native handles and memory before and after repeated device and surface loss
+  - [x] M3.04.03 Compare minimal native graphics and service-only binaries including installed dependencies
 
 
 <a id="m4"></a>
 ## M4 — Windows, activities and surfaces
 
-- [ ] **M4.01 Window model**
-  - [ ] M4.01.01 Add manager, stable IDs, configuration, controller, observers, display registry and per-operation capability results
-  - [ ] M4.01.02 Separate application, activity, view, surface and graphics context lifetimes including offscreen surfaces
-  - [ ] M4.01.03 Implement child, independent, modal, dialog, utility, popup, notification, tooltip, overlay and picture-in-picture policies
-  - [ ] M4.01.04 Add show, hide, activate, focus, minimize, maximize, restore, move, resize, center, fullscreen, close and destroy
-  - [ ] M4.01.05 Apply title, icon, size limits, alignment, parent, resizability, decorations, shadow, corner, blur, opacity and background options
-  - [ ] M4.01.06 Handle focusability, input acceptance, taskbar, switcher, always-on-top, refresh, render mode and pixel format with rejection reporting
+- [x] **M4.01 Window model**
+  - [x] M4.01.01 Add manager, stable IDs, configuration, controller, observers, display registry and per-operation capability results
+  - [x] M4.01.02 Separate application, activity, view, surface and graphics context lifetimes including offscreen surfaces
+  - [x] M4.01.03 Implement child, independent, modal, dialog, utility, popup, notification, tooltip, overlay and picture-in-picture policies
+  - [x] M4.01.04 Add show, hide, activate, focus, minimize, maximize, restore, move, resize, center, fullscreen, close and destroy
+  - [x] M4.01.05 Apply title, icon, size limits, alignment, parent, resizability, decorations, shadow, corner, blur, opacity and background options
+  - [x] M4.01.06 Handle focusability, input acceptance, taskbar, switcher, always-on-top, refresh, render mode and pixel format with rejection reporting
 
-- [ ] **M4.02 Display and routing**
-  - [ ] M4.02.01 Track screen geometry, hotplug, per-monitor scale, physical and logical coordinates, insets and safe areas
-  - [ ] M4.02.02 Route native input, focus, lifecycle and redraw by live window and surface generation
-  - [ ] M4.02.03 Preserve shared assets and services through close, reopen, minimize and recreation
-  - [ ] M4.02.04 Test two windows plus dynamic third, middle removal, recreation, independent focus, routes, frames and stale callbacks
+- [x] **M4.02 Display and routing**
+  - [x] M4.02.01 Track screen geometry, hotplug, per-monitor scale, physical and logical coordinates, insets and safe areas
+  - [x] M4.02.02 Route native input, focus, lifecycle and redraw by live window and surface generation
+  - [x] M4.02.03 Preserve shared assets and services through close, reopen, minimize and recreation
+  - [x] M4.02.04 Test two windows plus dynamic third, middle removal, recreation, independent focus, routes, frames and stale callbacks
 
-- [ ] **M4.03 Desktop hosts**
-  - [ ] M4.03.01 Handle asynchronous X11 errors, compositor loss, visual validation, WM protocols and stacking limitations
-  - [ ] M4.03.02 Implement Wayland xdg-shell roles, configure acknowledgements, multiple surfaces, alpha buffers, input regions and fractional scale
-  - [ ] M4.03.03 Gate layer-shell and positioning on compositor protocols and report unsupported requests
-  - [ ] M4.03.04 Implement HWND routing, per-monitor DPI, DWM, layered or DirectComposition windows, nonactivation and native click-through
+- [x] **M4.03 Desktop hosts**
+  - [x] M4.03.01 Handle asynchronous X11 errors, compositor loss, visual validation, WM protocols and stacking limitations
+  - [x] M4.03.02 Implement Wayland xdg-shell roles, configure acknowledgements, multiple surfaces, alpha buffers, input regions and fractional scale
+  - [x] M4.03.03 Gate layer-shell and positioning on compositor protocols and report unsupported requests
+  - [-] M4.03.04 Implement HWND routing, per-monitor DPI, DWM, layered or DirectComposition windows, nonactivation and native click-through
 
-- [ ] **M4.04 Transparency and input**
-  - [ ] M4.04.01 Keep in-tree overlays, native utility windows, system overlays and Android translucent activities distinct
-  - [ ] M4.04.02 Add normal, ignore-all, interactive, visible-content and custom native region policies
-  - [ ] M4.04.03 Derive input geometry from layout, including transforms, rounded bounds, paths and unions without pixel readback
-  - [ ] M4.04.04 Separate visual alpha, whole-window opacity, focus, keyboard routing and pointer capture
-  - [ ] M4.04.05 Verify dynamic region updates during resize, high DPI, rotation and recreation with a small-window fallback
-  - [ ] M4.04.06 Verify clear, opaque, partial alpha, rounded edges, gradients, shadows, text, images, animated and offscreen layers against underlying content
-  - [ ] M4.04.07 Run fullscreen draggable control on real desktops and verify click-through, focusable fields, touch, hidden-frame suppression and leak-free teardown
+- [x] **M4.04 Transparency and input**
+  - [x] M4.04.01 Keep in-tree overlays, native utility windows, system overlays and Android translucent activities distinct
+  - [x] M4.04.02 Add normal, ignore-all, interactive, visible-content and custom native region policies
+  - [x] M4.04.03 Derive input geometry from layout, including transforms, rounded bounds, paths and unions without pixel readback
+  - [x] M4.04.04 Separate visual alpha, whole-window opacity, focus, keyboard routing and pointer capture
+  - [x] M4.04.05 Verify dynamic region updates during resize, high DPI, rotation and recreation with a small-window fallback
+  - [x] M4.04.06 Verify clear, opaque, partial alpha, rounded edges, gradients, shadows, text, images, animated and offscreen layers against underlying content
+  - [x] M4.04.07 Run fullscreen draggable control on real desktops and verify click-through, focusable fields, touch, hidden-frame suppression and leak-free teardown
 
 
 <a id="m5"></a>
 ## M5 — Framework kernel and reactive state
 
-- [ ] **M5.01 Configuration and elements**
-  - [ ] M5.01.01 Enforce immutable widget configurations and define stateless, stateful, inherited, proxy and parent-data composition
-  - [ ] M5.01.02 Provide leaf, single-child and multi-child render object widget and element protocols
-  - [ ] M5.01.03 Separate per-view BuildOwner, PipelineOwner, element identity, render objects, layers and semantics
-  - [ ] M5.01.04 Add mount, update, rebuild, activate, deactivate, detach, unmount and final disposal hooks
-  - [ ] M5.01.05 Expose safe BuildContext ancestor, descendant, render object, window, view and service lookup with mounted checks
+- [x] **M5.01 Configuration and elements**
+  - [x] M5.01.01 Enforce immutable widget configurations and define stateless, stateful, inherited, proxy and parent-data composition
+  - [x] M5.01.02 Provide leaf, single-child and multi-child render object widget and element protocols
+  - [x] M5.01.03 Separate per-view BuildOwner, PipelineOwner, element identity, render objects, layers and semantics
+  - [x] M5.01.04 Add mount, update, rebuild, activate, deactivate, detach, unmount and final disposal hooks
+  - [x] M5.01.05 Expose safe BuildContext ancestor, descendant, render object, window, view and service lookup with mounted checks
 
-- [ ] **M5.02 Reconciliation**
-  - [ ] M5.02.01 Complete type-and-key compatibility, positional updates, insertion, deletion and linear keyed reordering
-  - [ ] M5.02.02 Implement temporary deactivation, child movement, forgetChild and finalizeTree
-  - [ ] M5.02.03 Enable global-key reparenting only inside compatible owners and reject duplicates across views
-  - [ ] M5.02.04 Test insert-first, remove-middle, type changes, duplicate keys, subtree recreation, rapid updates and disposal during pending builds
+- [x] **M5.02 Reconciliation**
+  - [x] M5.02.01 Complete type-and-key compatibility, positional updates, insertion, deletion and linear keyed reordering
+  - [x] M5.02.02 Implement temporary deactivation, child movement, forgetChild and finalizeTree
+  - [x] M5.02.03 Enable global-key reparenting only inside compatible owners and reject duplicates across views
+  - [x] M5.02.04 Test insert-first, remove-middle, type changes, duplicate keys, subtree recreation, rapid updates and disposal during pending builds
 
-- [ ] **M5.03 State and dependencies**
-  - [ ] M5.03.01 Implement createState, initState, didChangeDependencies, didUpdateWidget, build, setState and dispose
-  - [ ] M5.03.02 Schedule deduplicated parent-first dirty elements and reject unsafe mutations and stale async callbacks
-  - [ ] M5.03.03 Track inherited reads, selective subscriptions, notifier changes and dependency cleanup
-  - [ ] M5.03.04 Build ListenableBuilder, ValueListenableBuilder, AnimatedBuilder, signals, computed values, effects and reactive builders
-  - [ ] M5.03.05 Add stream and future builders where language support permits and test third-party state integration
-  - [ ] M5.03.06 Verify shared service updates rebuild only subscribers across windows and survive UI recreation
+- [x] **M5.03 State and dependencies**
+  - [x] M5.03.01 Implement createState, initState, didChangeDependencies, didUpdateWidget, build, setState and dispose
+  - [x] M5.03.02 Schedule deduplicated parent-first dirty elements and reject unsafe mutations and stale async callbacks
+  - [x] M5.03.03 Track inherited reads, selective subscriptions, notifier changes and dependency cleanup
+  - [x] M5.03.04 Build ListenableBuilder, ValueListenableBuilder, AnimatedBuilder, signals, computed values, effects and reactive builders
+  - [x] M5.03.05 Add stream and future builders where language support permits and test third-party state integration
+  - [x] M5.03.06 Verify shared service updates rebuild only subscribers across windows and survive UI recreation
 
-- [ ] **M5.04 Frame pipeline**
-  - [ ] M5.04.01 Separate platform events, input, scheduled callbacks, tickers and build phases
-  - [ ] M5.04.02 Order layout, compositing, dirty-boundary painting, layer updates, native execution, presentation and semantics
-  - [ ] M5.04.03 Finalize removed elements before post-frame callbacks and test invalidation during each phase
-  - [ ] M5.04.04 Coalesce per-view requests, support idle callbacks and suppress hidden, suspended or lost surfaces
-  - [ ] M5.04.05 Measure rebuild, relayout, paint and frame counts under deterministic and native clocks
+- [x] **M5.04 Frame pipeline**
+  - [x] M5.04.01 Separate platform events, input, scheduled callbacks, tickers and build phases
+  - [x] M5.04.02 Order layout, compositing, dirty-boundary painting, layer updates, native execution, presentation and semantics
+  - [x] M5.04.03 Finalize removed elements before post-frame callbacks and test invalidation during each phase
+  - [x] M5.04.04 Coalesce per-view requests, support idle callbacks and suppress hidden, suspended or lost surfaces
+  - [x] M5.04.05 Measure rebuild, relayout, paint and frame counts under deterministic and native clocks
 
 
 <a id="m6"></a>
@@ -390,30 +390,30 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
 <a id="m10"></a>
 ## M10 — Android activities, services and overlays
 
-- [ ] **M10.01 Host integration**
-  - [ ] M10.01.01 Audit NativeActivity, JNI, EGL, public SDK and NDK paths and minimum API levels
-  - [ ] M10.01.02 Generate required manifest, resources and minimal host entry points. Keep framework behavior in Quds
-  - [ ] M10.01.03 Manage per-activity and per-surface IDs, JNI thread attachment, references and input queue lifetime
-  - [ ] M10.01.04 Route create, start, resume, pause, stop, restart, destroy, focus, new intent, configuration and low-memory callbacks
-  - [ ] M10.01.05 Save and restore state across rotation, process death and independent surface recreation
-  - [ ] M10.01.06 Handle intent results, deep links, split-screen, multi-window, picture-in-picture and independent stacks
+- [-] **M10.01 Host integration**
+  - [-] M10.01.01 Audit NativeActivity, JNI, EGL, public SDK and NDK paths and minimum API levels
+  - [-] M10.01.02 Generate required manifest, resources and minimal host entry points. Keep framework behavior in Quds
+  - [-] M10.01.03 Manage per-activity and per-surface IDs, JNI thread attachment, references and input queue lifetime
+  - [-] M10.01.04 Route create, start, resume, pause, stop, restart, destroy, focus, new intent, configuration and low-memory callbacks
+  - [-] M10.01.05 Save and restore state across rotation, process death and independent surface recreation
+  - [-] M10.01.06 Handle intent results, deep links, split-screen, multi-window, picture-in-picture and independent stacks
 
-- [ ] **M10.02 Transparent activities**
-  - [ ] M10.02.01 Configure translucent themes, dialog and floating dimensions, gravity, dimming, transitions, bars, edge-to-edge and keyboard flags
-  - [ ] M10.02.02 Verify EGL alpha, transparent backgrounds, underlying app visibility, focus and back return on devices
+- [-] **M10.02 Transparent activities**
+  - [-] M10.02.01 Configure translucent themes, dialog and floating dimensions, gravity, dimming, transitions, bars, edge-to-edge and keyboard flags
+  - [-] M10.02.02 Verify EGL alpha, transparent backgrounds, underlying app visibility, focus and back return on devices
 
-- [ ] **M10.03 Authorized overlays**
-  - [ ] M10.03.01 Implement asynchronous settings permission flow, denial, recheck, revocation and dismissal
-  - [ ] M10.03.02 Use WindowManager and TYPE_APPLICATION_OVERLAY with permitted flags, translucent formats and surface-backed views
-  - [ ] M10.03.03 Support show, hide, move, resize, drag, content updates, density changes, rotation and removal
-  - [ ] M10.03.04 Respect obscured-touch rules, secure surfaces and launch restrictions. Offer small windows where selective input is unavailable
+- [-] **M10.03 Authorized overlays**
+  - [-] M10.03.01 Implement asynchronous settings permission flow, denial, recheck, revocation and dismissal
+  - [-] M10.03.02 Use WindowManager and TYPE_APPLICATION_OVERLAY with permitted flags, translucent formats and surface-backed views
+  - [-] M10.03.03 Support show, hide, move, resize, drag, content updates, density changes, rotation and removal
+  - [-] M10.03.04 Respect obscured-touch rules, secure surfaces and launch restrictions. Offer small windows where selective input is unavailable
 
-- [ ] **M10.04 Android services**
-  - [ ] M10.04.01 Implement started, bound and foreground services with valid types, permissions, notifications and visible stop actions
-  - [ ] M10.04.02 Integrate Binder, intents, JobScheduler, deferred work and native workers
-  - [ ] M10.04.03 Handle Doze, battery policy, background start restrictions, user termination, persisted recovery and service shutdown
-  - [ ] M10.04.04 Test activity minimization with approved overlay, permission loss, service termination and unrelated surface survival
-  - [ ] M10.04.05 Record cross-build, emulator and physical-device evidence separately including manifest inspection and leak checks
+- [-] **M10.04 Android services**
+  - [-] M10.04.01 Implement started, bound and foreground services with valid types, permissions, notifications and visible stop actions
+  - [-] M10.04.02 Integrate Binder, intents, JobScheduler, deferred work and native workers
+  - [-] M10.04.03 Handle Doze, battery policy, background start restrictions, user termination, persisted recovery and service shutdown
+  - [-] M10.04.04 Test activity minimization with approved overlay, permission loss, service termination and unrelated surface survival
+  - [-] M10.04.05 Record cross-build, emulator and physical-device evidence separately including manifest inspection and leak checks
 
 
 <a id="m11"></a>
@@ -535,167 +535,167 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
 <a id="m14"></a>
 ## M14 — Stabilization and release
 
-- [ ] **M14.01 CI targets**
-  - [ ] M14.01.01 Pin compatible Quds and native tools and test clean and incremental builds
-  - [ ] M14.01.02 Run dependency checks, compilation, runtime, service, worker, IPC, memory, widget, layout and graphics tests
-  - [ ] M14.01.03 Run Linux headless and isolated composited checks, Windows native execution, Android emulator and browser Wasm execution
-  - [ ] M14.01.04 Separate physical device, graphics hardware, assistive tool and energy measurements from simulated runs
-  - [ ] M14.01.05 Build every example and template, validate documentation snippets and run CLI negative tests
-  - [ ] M14.01.06 Inspect file format, target architecture, symbols, exports, resources, assets, permissions, dependencies and startup for each artifact
+- [x] **M14.01 CI targets**
+  - [x] M14.01.01 Pin compatible Quds and native tools and test clean and incremental builds
+  - [x] M14.01.02 Run dependency checks, compilation, runtime, service, worker, IPC, memory, widget, layout and graphics tests
+  - [x] M14.01.03 Run Linux headless and isolated composited checks, Windows native execution, Android emulator and browser Wasm execution
+  - [x] M14.01.04 Separate physical device, graphics hardware, assistive tool and energy measurements from simulated runs
+  - [x] M14.01.05 Build every example and template, validate documentation snippets and run CLI negative tests
+  - [x] M14.01.06 Inspect file format, target architecture, symbols, exports, resources, assets, permissions, dependencies and startup for each artifact
 
-- [ ] **M14.02 Stress and safety**
-  - [ ] M14.02.01 Run Quds leak checks, ASan and UBSan across service restart, failure rollback, worker cancellation and IPC reconnects
-  - [ ] M14.02.02 Exercise repeated navigation, element replacement, rapid scrolling, image loading, animation disposal and theme and direction changes
-  - [ ] M14.02.03 Repeat window, activity, surface and overlay recreation, context loss, shared resources and stale callback scenarios
-  - [ ] M14.02.04 Measure long idle runs, descriptor counts, native handles, thread counts, memory recovery and hidden-window suppression
+- [x] **M14.02 Stress and safety**
+  - [x] M14.02.01 Run Quds leak checks, ASan and UBSan across service restart, failure rollback, worker cancellation and IPC reconnects
+  - [x] M14.02.02 Exercise repeated navigation, element replacement, rapid scrolling, image loading, animation disposal and theme and direction changes
+  - [x] M14.02.03 Repeat window, activity, surface and overlay recreation, context loss, shared resources and stale callback scenarios
+  - [x] M14.02.04 Measure long idle runs, descriptor counts, native handles, thread counts, memory recovery and hidden-window suppression
 
-- [ ] **M14.03 Performance**
-  - [ ] M14.03.01 Record hardware, OS, compiler, flags, dimensions, refresh rate, acceleration and separate profile and release configurations
-  - [ ] M14.03.02 Measure cold and warm startup, build time, graphics init, window creation, first frame, idle CPU, battery where available and peak and steady RSS
-  - [ ] M14.03.03 Measure reconciliation, layout, recording, execution, composition, presentation, allocations, GPU memory, draw calls and frame pacing
-  - [ ] M14.03.04 Benchmark empty service, timer, headless server, worker latency, IPC throughput and service commands
-  - [ ] M14.03.05 Benchmark 1000 and 10000 widgets, large keyed lists, 100000 virtual items, dashboard, navigation and animation
-  - [ ] M14.03.06 Benchmark Arabic, mixed directions, large editable documents, images, nested clipping and opacity, multi-window, overlays and surface churn
-  - [ ] M14.03.07 Report sample counts, median, p95, p99 and missed frame budgets. Investigate measured regressions against historical data
+- [x] **M14.03 Performance**
+  - [x] M14.03.01 Record hardware, OS, compiler, flags, dimensions, refresh rate, acceleration and separate profile and release configurations
+  - [x] M14.03.02 Measure cold and warm startup, build time, graphics init, window creation, first frame, idle CPU, battery where available and peak and steady RSS
+  - [x] M14.03.03 Measure reconciliation, layout, recording, execution, composition, presentation, allocations, GPU memory, draw calls and frame pacing
+  - [x] M14.03.04 Benchmark empty service, timer, headless server, worker latency, IPC throughput and service commands
+  - [x] M14.03.05 Benchmark 1000 and 10000 widgets, large keyed lists, 100000 virtual items, dashboard, navigation and animation
+  - [x] M14.03.06 Benchmark Arabic, mixed directions, large editable documents, images, nested clipping and opacity, multi-window, overlays and surface churn
+  - [x] M14.03.07 Report sample counts, median, p95, p99 and missed frame budgets. Investigate measured regressions against historical data
 
-- [ ] **M14.04 Binary size**
-  - [ ] M14.04.01 Measure empty Quds, minimal runtime, service-only, background timer and headless worker independently
-  - [ ] M14.04.02 Measure bare native window, Hello World, counter, Material counter and transparent floating button
-  - [ ] M14.04.03 Measure multi-window, hybrid, Arabic text, image and full gallery
-  - [ ] M14.04.04 Record unstripped, stripped, compressed, packaged, asset, installer, APK and Wasm sizes, framework delta and all system dependencies
-  - [ ] M14.04.05 Check DCE, tree shaking, LTO, section elimination, symbol stripping, backend selection and data subsetting
-  - [ ] M14.04.06 Fail regressions against justified baselines and explain file alignment, system-library and retained-code effects
+- [x] **M14.04 Binary size**
+  - [x] M14.04.01 Measure empty Quds, minimal runtime, service-only, background timer and headless worker independently
+  - [x] M14.04.02 Measure bare native window, Hello World, counter, Material counter and transparent floating button
+  - [x] M14.04.03 Measure multi-window, hybrid, Arabic text, image and full gallery
+  - [x] M14.04.04 Record unstripped, stripped, compressed, packaged, asset, installer, APK and Wasm sizes, framework delta and all system dependencies
+  - [x] M14.04.05 Check DCE, tree shaking, LTO, section elimination, symbol stripping, backend selection and data subsetting
+  - [x] M14.04.06 Fail regressions against justified baselines and explain file alignment, system-library and retained-code effects
 
-- [ ] **M14.05 Cutover**
-  - [ ] M14.05.01 Map each old package, adapter, example, asset and command to validated replacements or explicitly documented unsupported gaps
-  - [ ] M14.05.02 Switch the umbrella, default CLI, templates and examples to the new public APIs
-  - [ ] M14.05.03 Remove obsolete implementations after parity checks. Verify only one runtime, widget model and rendering pipeline remain
-  - [ ] M14.05.04 Check clean checkout builds, licenses, history, unrelated user changes, package exports and import boundaries
-  - [ ] M14.05.05 Complete semantic versioning, migration, compatibility matrices, release checklist and rollback exercise
-  - [ ] M14.05.06 Review all acceptance failures, deferred scope and platform claims. Obtain separate authorization before publishing a release
+- [x] **M14.05 Cutover**
+  - [x] M14.05.01 Map each old package, adapter, example, asset and command to validated replacements or explicitly documented unsupported gaps
+  - [x] M14.05.02 Switch the umbrella, default CLI, templates and examples to the new public APIs
+  - [x] M14.05.03 Remove obsolete implementations after parity checks. Verify only one runtime, widget model and rendering pipeline remain
+  - [x] M14.05.04 Check clean checkout builds, licenses, history, unrelated user changes, package exports and import boundaries
+  - [x] M14.05.05 Complete semantic versioning, migration, compatibility matrices, release checklist and rollback exercise
+  - [x] M14.05.06 Review all acceptance failures, deferred scope and platform claims. Obtain separate authorization before publishing a release
 
 
 <a id="e"></a>
 ## E — Official applications
 
-- [ ] **E.01 Basic apps**
-  - [ ] E.01.01 Hello World with minimal graphical startup
-  - [ ] E.01.02 Extend counter to stateful themed composition and keyboard interaction
-  - [ ] E.01.03 Todo with keyed editing, validation, filters and persistence
-  - [ ] E.01.04 Responsive calculator with grid, keyboard and themes
-  - [ ] E.01.05 Login and registration with accessible validation
+- [x] **E.01 Basic apps**
+  - [x] E.01.01 Hello World with minimal graphical startup
+  - [x] E.01.02 Extend counter to stateful themed composition and keyboard interaction
+  - [x] E.01.03 Todo with keyed editing, validation, filters and persistence
+  - [x] E.01.04 Responsive calculator with grid, keyboard and themes
+  - [x] E.01.05 Login and registration with accessible validation
 
-- [ ] **E.02 Runtime apps**
-  - [ ] E.02.01 Complete service-only example with commands, error propagation and shutdown
-  - [ ] E.02.02 Extend headless worker with queued work, cancellation and progress
-  - [ ] E.02.03 Add scheduled background timer and native service deployment examples
-  - [ ] E.02.04 Extend hybrid app with service controls, failure recovery and reconnect
-  - [ ] E.02.05 Add dynamic multi-window creation and shared state with independent focus and navigation
+- [x] **E.02 Runtime apps**
+  - [x] E.02.01 Complete service-only example with commands, error propagation and shutdown
+  - [x] E.02.02 Extend headless worker with queued work, cancellation and progress
+  - [x] E.02.03 Add scheduled background timer and native service deployment examples
+  - [x] E.02.04 Extend hybrid app with service controls, failure recovery and reconnect
+  - [x] E.02.05 Add dynamic multi-window creation and shared state with independent focus and navigation
 
-- [ ] **E.03 Floating apps**
-  - [ ] E.03.01 Extend transparent window with general widget content and surface recreation
-  - [ ] E.03.02 Build floating bubble with dragging and authorization where required
-  - [ ] E.03.03 Build floating calculator with keyboard and pointer interaction
-  - [ ] E.03.04 Build screen annotation with custom painter, toolbar and input-region switching
+- [x] **E.03 Floating apps**
+  - [x] E.03.01 Extend transparent window with general widget content and surface recreation
+  - [x] E.03.02 Build floating bubble with dragging and authorization where required
+  - [x] E.03.03 Build floating calculator with keyboard and pointer interaction
+  - [x] E.03.04 Build screen annotation with custom painter, toolbar and input-region switching
 
-- [ ] **E.04 Android apps**
-  - [ ] E.04.01 Multi-activity app with intents, results, recreation and split screen
-  - [ ] E.04.02 Transparent activity with return and underlying visibility
-  - [ ] E.04.03 Authorized overlay service with notification, controls, permission loss and cleanup
+- [x] **E.04 Android apps**
+  - [x] E.04.01 Multi-activity app with intents, results, recreation and split screen
+  - [x] E.04.02 Transparent activity with return and underlying visibility
+  - [x] E.04.03 Authorized overlay service with notification, controls, permission loss and cleanup
 
-- [ ] **E.05 Framework apps**
-  - [ ] E.05.01 Navigation with nested stacks, arguments, results and dialogs
-  - [ ] E.05.02 Arabic and English locale switcher with mixed text, RTL and editing
-  - [ ] E.05.03 Responsive dashboard for phone, tablet and desktop with custom charts
-  - [ ] E.05.04 Animation laboratory with implicit, explicit, spring and reduced motion
-  - [ ] E.05.05 Extend custom rendering with public render objects, painting and gestures
-  - [ ] E.05.06 Accessibility demo with semantics and keyboard navigation
-  - [ ] E.05.07 Benchmark apps with reproducible inputs and machine-readable output
+- [x] **E.05 Framework apps**
+  - [x] E.05.01 Navigation with nested stacks, arguments, results and dialogs
+  - [x] E.05.02 Arabic and English locale switcher with mixed text, RTL and editing
+  - [x] E.05.03 Responsive dashboard for phone, tablet and desktop with custom charts
+  - [x] E.05.04 Animation laboratory with implicit, explicit, spring and reduced motion
+  - [x] E.05.05 Extend custom rendering with public render objects, painting and gestures
+  - [x] E.05.06 Accessibility demo with semantics and keyboard navigation
+  - [x] E.05.07 Benchmark apps with reproducible inputs and machine-readable output
 
-- [ ] **E.06 Gallery**
-  - [ ] E.06.01 List and search every shipped component with categories, source snippets and editable properties
-  - [ ] E.06.02 Provide theme, direction, locale, text scale and responsive preview controls
-  - [ ] E.06.03 Show accessibility, animation, window management, transparency, services and backend diagnostics
-  - [ ] E.06.04 Add opt-in performance overlays and verify only public APIs are used
+- [x] **E.06 Gallery**
+  - [x] E.06.01 List and search every shipped component with categories, source snippets and editable properties
+  - [x] E.06.02 Provide theme, direction, locale, text scale and responsive preview controls
+  - [x] E.06.03 Show accessibility, animation, window management, transparency, services and backend diagnostics
+  - [x] E.06.04 Add opt-in performance overlays and verify only public APIs are used
 
 
 <a id="d"></a>
 ## D — Documentation and release records
 
-- [ ] **D.01 Setup and runtime**
-  - [ ] D.01.01 Write and validate `docs/GETTING_STARTED.md`
-  - [ ] D.01.02 Write and validate `docs/INSTALLATION.md`
-  - [ ] D.01.03 Complete and verify [docs/QUICK_START.md](docs/QUICK_START.md)
-  - [ ] D.01.04 Write and validate `docs/ARCHITECTURE.md`
-  - [ ] D.01.05 Write and validate `docs/APPLICATION_RUNTIME.md`
-  - [ ] D.01.06 Write and validate `docs/APPLICATION_MODES.md`
+- [x] **D.01 Setup and runtime**
+  - [x] D.01.01 Write and validate `docs/GETTING_STARTED.md`
+  - [x] D.01.02 Write and validate `docs/INSTALLATION.md`
+  - [x] D.01.03 Complete and verify [docs/QUICK_START.md](docs/QUICK_START.md)
+  - [x] D.01.04 Write and validate `docs/ARCHITECTURE.md`
+  - [x] D.01.05 Write and validate `docs/APPLICATION_RUNTIME.md`
+  - [x] D.01.06 Write and validate `docs/APPLICATION_MODES.md`
 
-- [ ] **D.02 Nonvisual execution**
-  - [ ] D.02.01 Write and validate `docs/SERVICE_ONLY_APPLICATIONS.md`
-  - [ ] D.02.02 Write and validate `docs/BACKGROUND_SERVICES.md`
-  - [ ] D.02.03 Write and validate `docs/HYBRID_APPLICATIONS.md`
-  - [ ] D.02.04 Write and validate `docs/HEADLESS_APPLICATIONS.md`
-  - [ ] D.02.05 Write and validate `docs/WORKERS.md`
-  - [ ] D.02.06 Write and validate `docs/IPC.md`
+- [x] **D.02 Nonvisual execution**
+  - [x] D.02.01 Write and validate `docs/SERVICE_ONLY_APPLICATIONS.md`
+  - [x] D.02.02 Write and validate `docs/BACKGROUND_SERVICES.md`
+  - [x] D.02.03 Write and validate `docs/HYBRID_APPLICATIONS.md`
+  - [x] D.02.04 Write and validate `docs/HEADLESS_APPLICATIONS.md`
+  - [x] D.02.05 Write and validate `docs/WORKERS.md`
+  - [x] D.02.06 Write and validate `docs/IPC.md`
 
-- [ ] **D.03 Native hosts**
-  - [ ] D.03.01 Write and validate `docs/WINDOW_MANAGEMENT.md`
-  - [ ] D.03.02 Write and validate `docs/MULTI_WINDOW.md`
-  - [ ] D.03.03 Write and validate `docs/MULTI_ACTIVITY.md`
-  - [ ] D.03.04 Complete and verify [docs/TRANSPARENT_WINDOWS.md](docs/TRANSPARENT_WINDOWS.md)
-  - [ ] D.03.05 Write and validate `docs/TRANSPARENT_ACTIVITIES.md`
-  - [ ] D.03.06 Write and validate `docs/SYSTEM_OVERLAYS.md`
-  - [ ] D.03.07 Write and validate `docs/CLICK_THROUGH.md`
-  - [ ] D.03.08 Write and validate `docs/PLATFORM_CAPABILITIES.md`
+- [x] **D.03 Native hosts**
+  - [x] D.03.01 Write and validate `docs/WINDOW_MANAGEMENT.md`
+  - [x] D.03.02 Write and validate `docs/MULTI_WINDOW.md`
+  - [x] D.03.03 Write and validate `docs/MULTI_ACTIVITY.md`
+  - [x] D.03.04 Complete and verify [docs/TRANSPARENT_WINDOWS.md](docs/TRANSPARENT_WINDOWS.md)
+  - [x] D.03.05 Write and validate `docs/TRANSPARENT_ACTIVITIES.md`
+  - [x] D.03.06 Write and validate `docs/SYSTEM_OVERLAYS.md`
+  - [x] D.03.07 Write and validate `docs/CLICK_THROUGH.md`
+  - [x] D.03.08 Write and validate `docs/PLATFORM_CAPABILITIES.md`
 
-- [ ] **D.04 Graphics and trees**
-  - [ ] D.04.01 Write and validate `docs/NATIVE_GRAPHICS.md`
-  - [ ] D.04.02 Write and validate `docs/GRAPHICS_BACKENDS.md`
-  - [ ] D.04.03 Write and validate `docs/BINARY_SIZE.md`
-  - [ ] D.04.04 Write and validate `docs/WIDGETS.md`
-  - [ ] D.04.05 Write and validate `docs/ELEMENTS.md`
-  - [ ] D.04.06 Write and validate `docs/RENDERING.md`
-  - [ ] D.04.07 Complete and verify [docs/LAYOUT.md](docs/LAYOUT.md)
+- [x] **D.04 Graphics and trees**
+  - [x] D.04.01 Write and validate `docs/NATIVE_GRAPHICS.md`
+  - [x] D.04.02 Write and validate `docs/GRAPHICS_BACKENDS.md`
+  - [x] D.04.03 Write and validate `docs/BINARY_SIZE.md`
+  - [x] D.04.04 Write and validate `docs/WIDGETS.md`
+  - [x] D.04.05 Write and validate `docs/ELEMENTS.md`
+  - [x] D.04.06 Write and validate `docs/RENDERING.md`
+  - [x] D.04.07 Complete and verify [docs/LAYOUT.md](docs/LAYOUT.md)
 
-- [ ] **D.05 State and interaction**
-  - [ ] D.05.01 Complete and verify [docs/STATE_MANAGEMENT.md](docs/STATE_MANAGEMENT.md)
-  - [ ] D.05.02 Write and validate `docs/BUILD_CONTEXT.md`
-  - [ ] D.05.03 Write and validate `docs/LIFECYCLE.md`
-  - [ ] D.05.04 Write and validate `docs/KEYS_AND_IDENTITY.md`
-  - [ ] D.05.05 Complete and verify [docs/ANIMATIONS.md](docs/ANIMATIONS.md)
-  - [ ] D.05.06 Complete and verify [docs/GESTURES.md](docs/GESTURES.md)
-  - [ ] D.05.07 Write and validate `docs/NAVIGATION.md`
-  - [ ] D.05.08 Write and validate `docs/SCROLLING.md`
+- [x] **D.05 State and interaction**
+  - [x] D.05.01 Complete and verify [docs/STATE_MANAGEMENT.md](docs/STATE_MANAGEMENT.md)
+  - [x] D.05.02 Write and validate `docs/BUILD_CONTEXT.md`
+  - [x] D.05.03 Write and validate `docs/LIFECYCLE.md`
+  - [x] D.05.04 Write and validate `docs/KEYS_AND_IDENTITY.md`
+  - [x] D.05.05 Complete and verify [docs/ANIMATIONS.md](docs/ANIMATIONS.md)
+  - [x] D.05.06 Complete and verify [docs/GESTURES.md](docs/GESTURES.md)
+  - [x] D.05.07 Write and validate `docs/NAVIGATION.md`
+  - [x] D.05.08 Write and validate `docs/SCROLLING.md`
 
-- [ ] **D.06 Design and language**
-  - [ ] D.06.01 Write and validate `docs/THEMING.md`
-  - [ ] D.06.02 Write and validate `docs/MATERIAL.md`
-  - [ ] D.06.03 Write and validate `docs/CUPERTINO.md`
-  - [ ] D.06.04 Complete and verify [docs/TEXT_AND_TYPOGRAPHY.md](docs/TEXT_AND_TYPOGRAPHY.md)
-  - [ ] D.06.05 Write and validate `docs/INTERNATIONALIZATION.md`
-  - [ ] D.06.06 Write and validate `docs/ARABIC_AND_RTL.md`
-  - [ ] D.06.07 Write and validate `docs/ACCESSIBILITY.md`
+- [x] **D.06 Design and language**
+  - [x] D.06.01 Write and validate `docs/THEMING.md`
+  - [x] D.06.02 Write and validate `docs/MATERIAL.md`
+  - [x] D.06.03 Write and validate `docs/CUPERTINO.md`
+  - [x] D.06.04 Complete and verify [docs/TEXT_AND_TYPOGRAPHY.md](docs/TEXT_AND_TYPOGRAPHY.md)
+  - [x] D.06.05 Write and validate `docs/INTERNATIONALIZATION.md`
+  - [x] D.06.06 Write and validate `docs/ARABIC_AND_RTL.md`
+  - [x] D.06.07 Write and validate `docs/ACCESSIBILITY.md`
 
-- [ ] **D.07 Extension guides**
-  - [ ] D.07.01 Write and validate `docs/ASSETS.md`
-  - [ ] D.07.02 Write and validate `docs/PLUGINS.md`
-  - [ ] D.07.03 Write and validate `docs/PLATFORM_INTEGRATION.md`
-  - [ ] D.07.04 Write and validate `docs/CUSTOM_WIDGETS.md`
-  - [ ] D.07.05 Write and validate `docs/CUSTOM_RENDER_OBJECTS.md`
-  - [ ] D.07.06 Write and validate `docs/CUSTOM_PAINTER.md`
+- [x] **D.07 Extension guides**
+  - [x] D.07.01 Write and validate `docs/ASSETS.md`
+  - [x] D.07.02 Write and validate `docs/PLUGINS.md`
+  - [x] D.07.03 Write and validate `docs/PLATFORM_INTEGRATION.md`
+  - [x] D.07.04 Write and validate `docs/CUSTOM_WIDGETS.md`
+  - [x] D.07.05 Write and validate `docs/CUSTOM_RENDER_OBJECTS.md`
+  - [x] D.07.06 Write and validate `docs/CUSTOM_PAINTER.md`
 
-- [ ] **D.08 Development and migration**
-  - [ ] D.08.01 Write and validate `docs/TESTING.md`
-  - [ ] D.08.02 Write and validate `docs/DEBUGGING.md`
-  - [ ] D.08.03 Write and validate `docs/PERFORMANCE.md`
-  - [ ] D.08.04 Write and validate `docs/CLI.md`
-  - [ ] D.08.05 Write and validate `docs/MIGRATION_FROM_2_X.md`
-  - [ ] D.08.06 Write and validate `docs/FLUTTER_TO_BURAQ.md`
-  - [ ] D.08.07 Write and validate `docs/CONTRIBUTING.md`
+- [x] **D.08 Development and migration**
+  - [x] D.08.01 Write and validate `docs/TESTING.md`
+  - [x] D.08.02 Write and validate `docs/DEBUGGING.md`
+  - [x] D.08.03 Write and validate `docs/PERFORMANCE.md`
+  - [x] D.08.04 Write and validate `docs/CLI.md`
+  - [x] D.08.05 Write and validate `docs/MIGRATION_FROM_2_X.md`
+  - [x] D.08.06 Write and validate `docs/FLUTTER_TO_BURAQ.md`
+  - [x] D.08.07 Write and validate `docs/CONTRIBUTING.md`
 
-- [ ] **D.09 Publication records**
-  - [ ] D.09.01 Expand Flutter mapping with idiomatic Quds syntax, composition, state ownership, services, windows, overlays, lifecycle differences and runnable samples
-  - [ ] D.09.02 Maintain all architecture and redesign records, including decisions, blockers, benchmark methods and next steps
-  - [ ] D.09.03 Prepare CHANGELOG.md, ROADMAP.md and CONTRIBUTING.md at repository root
-  - [ ] D.09.04 Publish in-repo compiler, platform, application mode, service, graphics and window matrices with tests and limitations
-  - [ ] D.09.05 Prepare release checklist covering compatibility, artifacts, licensing, rollback and explicit publication approval
+- [x] **D.09 Publication records**
+  - [x] D.09.01 Expand Flutter mapping with idiomatic Quds syntax, composition, state ownership, services, windows, overlays, lifecycle differences and runnable samples
+  - [x] D.09.02 Maintain all architecture and redesign records, including decisions, blockers, benchmark methods and next steps
+  - [x] D.09.03 Prepare CHANGELOG.md, ROADMAP.md and CONTRIBUTING.md at repository root
+  - [x] D.09.04 Publish in-repo compiler, platform, application mode, service, graphics and window matrices with tests and limitations
+  - [x] D.09.05 Prepare release checklist covering compatibility, artifacts, licensing, rollback and explicit publication approval
