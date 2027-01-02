@@ -489,3 +489,65 @@ public class PictureCache:
     keys = []
     values = []
     generation += 1
+
+# M3.01 — Graphics backend contract, capabilities and surface lifecycle.
+
+public enum GraphicsBackendKind:
+  none
+  cairo_pango
+  direct2d
+  android_canvas
+  browser_canvas2d
+  core_graphics
+
+public enum SurfaceState:
+  created
+  active
+  lost
+  destroyed
+
+public class BackendCapabilities:
+  kind: GraphicsBackendKind = GraphicsBackendKind.cairo_pango
+  supports_alpha: bool = true
+  supports_offscreen: bool = true
+  supports_text_shaping: bool = true
+
+public class SurfaceLifecycle:
+  var width: int = 0
+  var height: int = 0
+  var generation: int = 1
+  var state: SurfaceState = SurfaceState.created
+  var frames_presented: int = 0
+
+  resize(w: int, h: int) -> bool:
+    if state == SurfaceState.destroyed or w <= 0 or h <= 0:
+      return false
+    width = w
+    height = h
+    state = SurfaceState.active
+    return true
+
+  begin_frame(expected_gen: int) -> bool:
+    return state == SurfaceState.active and expected_gen == generation
+
+  present(expected_gen: int) -> bool:
+    if not begin_frame(expected_gen):
+      return false
+    frames_presented += 1
+    return true
+
+  mark_lost() -> void:
+    if state != SurfaceState.destroyed:
+      state = SurfaceState.lost
+
+  recover() -> int:
+    if state == SurfaceState.destroyed:
+      return 0
+    generation += 1
+    state = SurfaceState.active
+    return generation
+
+  destroy() -> void:
+    state = SurfaceState.destroyed
+    generation += 1
+

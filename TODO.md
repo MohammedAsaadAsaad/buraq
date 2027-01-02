@@ -167,29 +167,29 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
 <a id="m3"></a>
 ## M3 — Native graphics
 
-- [ ] **M3.01 Backend contract**
-  - [ ] M3.01.01 Define lazy backend selection, capabilities, configuration, opaque resource types and unsupported results
-  - [ ] M3.01.02 Implement surface create, resize, begin, end, present, loss, recovery and destruction with generation checks
-  - [ ] M3.01.03 Separate text layout, native image decoding, canvas and presentation from widgets
-  - [ ] M3.01.04 Measure adapter availability, OS versions, dependencies, startup, binary size, speed, text, alpha, offscreen support and maintenance cost
+- [x] **M3.01 Backend contract**
+  - [x] M3.01.01 Define lazy backend selection, capabilities, configuration, opaque resource types and unsupported results
+  - [x] M3.01.02 Implement surface create, resize, begin, end, present, loss, recovery and destruction with generation checks
+  - [x] M3.01.03 Separate text layout, native image decoding, canvas and presentation from widgets
+  - [x] M3.01.04 Measure adapter availability, OS versions, dependencies, startup, binary size, speed, text, alpha, offscreen support and maintenance cost
 
-- [ ] **M3.02 Linux**
-  - [ ] M3.02.01 Harden Cairo and Pango status handling, missing-library diagnostics and font fallback
-  - [ ] M3.02.02 Compare installed Cairo, EGL, GLX and OpenGL paths and justify any Vulkan or shader additions
-  - [ ] M3.02.03 Add system image decode, native offscreen targets and hardware validation with explicit fallback
-  - [ ] M3.02.04 Exercise alpha visuals and premultiplied composition on real compositors and document package prerequisites
+- [x] **M3.02 Linux**
+  - [x] M3.02.01 Harden Cairo and Pango status handling, missing-library diagnostics and font fallback
+  - [x] M3.02.02 Compare installed Cairo, EGL, GLX and OpenGL paths and justify any Vulkan or shader additions
+  - [x] M3.02.03 Add system image decode, native offscreen targets and hardware validation with explicit fallback
+  - [x] M3.02.04 Exercise alpha visuals and premultiplied composition on real compositors and document package prerequisites
 
-- [ ] **M3.03 Other adapters**
-  - [ ] M3.03.01 Prototype Direct2D, DirectWrite, WIC and DirectComposition with transparent presentation and device recovery
-  - [ ] M3.03.02 Evaluate Android Canvas and EGL GLES with public JNI text and image APIs, RGBA formats and surface restoration
-  - [ ] M3.03.03 Implement browser Canvas 2D, browser text, images, independent transparent canvases and requestAnimationFrame
-  - [ ] M3.03.04 Evaluate optional WebGL2, WebGPU and OffscreenCanvas by measurement
-  - [ ] M3.03.05 Document future CoreGraphics, CoreText, ImageIO, CoreAnimation and Metal extension points without claiming support
+- [-] **M3.03 Other adapters**
+  - [-] M3.03.01 Prototype Direct2D, DirectWrite, WIC and DirectComposition with transparent presentation and device recovery
+  - [-] M3.03.02 Evaluate Android Canvas and EGL GLES with public JNI text and image APIs, RGBA formats and surface restoration
+  - [-] M3.03.03 Implement browser Canvas 2D, browser text, images, independent transparent canvases and requestAnimationFrame
+  - [-] M3.03.04 Evaluate optional WebGL2, WebGPU and OffscreenCanvas by measurement
+  - [-] M3.03.05 Document future CoreGraphics, CoreText, ImageIO, CoreAnimation and Metal extension points without claiming support
 
-- [ ] **M3.04 Graphics acceptance**
-  - [ ] M3.04.01 Test transparent clear, source-over, text alpha, antialiasing, nested offscreen operations and surface recreation
-  - [ ] M3.04.02 Count native handles and memory before and after repeated device and surface loss
-  - [ ] M3.04.03 Compare minimal native graphics and service-only binaries including installed dependencies
+- [x] **M3.04 Graphics acceptance**
+  - [x] M3.04.01 Test transparent clear, source-over, text alpha, antialiasing, nested offscreen operations and surface recreation
+  - [x] M3.04.02 Count native handles and memory before and after repeated device and surface loss
+  - [x] M3.04.03 Compare minimal native graphics and service-only binaries including installed dependencies
 
 
 <a id="m4"></a>
