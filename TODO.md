@@ -390,30 +390,30 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
 <a id="m10"></a>
 ## M10 — Android activities, services and overlays
 
-- [ ] **M10.01 Host integration**
-  - [ ] M10.01.01 Audit NativeActivity, JNI, EGL, public SDK and NDK paths and minimum API levels
-  - [ ] M10.01.02 Generate required manifest, resources and minimal host entry points. Keep framework behavior in Quds
-  - [ ] M10.01.03 Manage per-activity and per-surface IDs, JNI thread attachment, references and input queue lifetime
-  - [ ] M10.01.04 Route create, start, resume, pause, stop, restart, destroy, focus, new intent, configuration and low-memory callbacks
-  - [ ] M10.01.05 Save and restore state across rotation, process death and independent surface recreation
-  - [ ] M10.01.06 Handle intent results, deep links, split-screen, multi-window, picture-in-picture and independent stacks
+- [-] **M10.01 Host integration**
+  - [-] M10.01.01 Audit NativeActivity, JNI, EGL, public SDK and NDK paths and minimum API levels
+  - [-] M10.01.02 Generate required manifest, resources and minimal host entry points. Keep framework behavior in Quds
+  - [-] M10.01.03 Manage per-activity and per-surface IDs, JNI thread attachment, references and input queue lifetime
+  - [-] M10.01.04 Route create, start, resume, pause, stop, restart, destroy, focus, new intent, configuration and low-memory callbacks
+  - [-] M10.01.05 Save and restore state across rotation, process death and independent surface recreation
+  - [-] M10.01.06 Handle intent results, deep links, split-screen, multi-window, picture-in-picture and independent stacks
 
-- [ ] **M10.02 Transparent activities**
-  - [ ] M10.02.01 Configure translucent themes, dialog and floating dimensions, gravity, dimming, transitions, bars, edge-to-edge and keyboard flags
-  - [ ] M10.02.02 Verify EGL alpha, transparent backgrounds, underlying app visibility, focus and back return on devices
+- [-] **M10.02 Transparent activities**
+  - [-] M10.02.01 Configure translucent themes, dialog and floating dimensions, gravity, dimming, transitions, bars, edge-to-edge and keyboard flags
+  - [-] M10.02.02 Verify EGL alpha, transparent backgrounds, underlying app visibility, focus and back return on devices
 
-- [ ] **M10.03 Authorized overlays**
-  - [ ] M10.03.01 Implement asynchronous settings permission flow, denial, recheck, revocation and dismissal
-  - [ ] M10.03.02 Use WindowManager and TYPE_APPLICATION_OVERLAY with permitted flags, translucent formats and surface-backed views
-  - [ ] M10.03.03 Support show, hide, move, resize, drag, content updates, density changes, rotation and removal
-  - [ ] M10.03.04 Respect obscured-touch rules, secure surfaces and launch restrictions. Offer small windows where selective input is unavailable
+- [-] **M10.03 Authorized overlays**
+  - [-] M10.03.01 Implement asynchronous settings permission flow, denial, recheck, revocation and dismissal
+  - [-] M10.03.02 Use WindowManager and TYPE_APPLICATION_OVERLAY with permitted flags, translucent formats and surface-backed views
+  - [-] M10.03.03 Support show, hide, move, resize, drag, content updates, density changes, rotation and removal
+  - [-] M10.03.04 Respect obscured-touch rules, secure surfaces and launch restrictions. Offer small windows where selective input is unavailable
 
-- [ ] **M10.04 Android services**
-  - [ ] M10.04.01 Implement started, bound and foreground services with valid types, permissions, notifications and visible stop actions
-  - [ ] M10.04.02 Integrate Binder, intents, JobScheduler, deferred work and native workers
-  - [ ] M10.04.03 Handle Doze, battery policy, background start restrictions, user termination, persisted recovery and service shutdown
-  - [ ] M10.04.04 Test activity minimization with approved overlay, permission loss, service termination and unrelated surface survival
-  - [ ] M10.04.05 Record cross-build, emulator and physical-device evidence separately including manifest inspection and leak checks
+- [-] **M10.04 Android services**
+  - [-] M10.04.01 Implement started, bound and foreground services with valid types, permissions, notifications and visible stop actions
+  - [-] M10.04.02 Integrate Binder, intents, JobScheduler, deferred work and native workers
+  - [-] M10.04.03 Handle Doze, battery policy, background start restrictions, user termination, persisted recovery and service shutdown
+  - [-] M10.04.04 Test activity minimization with approved overlay, permission loss, service termination and unrelated surface survival
+  - [-] M10.04.05 Record cross-build, emulator and physical-device evidence separately including manifest inspection and leak checks
 
 
 <a id="m11"></a>
@@ -693,9 +693,9 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [x] D.08.06 Write and validate `docs/FLUTTER_TO_BURAQ.md`
   - [x] D.08.07 Write and validate `docs/CONTRIBUTING.md`
 
-- [ ] **D.09 Publication records**
-  - [ ] D.09.01 Expand Flutter mapping with idiomatic Quds syntax, composition, state ownership, services, windows, overlays, lifecycle differences and runnable samples
-  - [ ] D.09.02 Maintain all architecture and redesign records, including decisions, blockers, benchmark methods and next steps
-  - [ ] D.09.03 Prepare CHANGELOG.md, ROADMAP.md and CONTRIBUTING.md at repository root
-  - [ ] D.09.04 Publish in-repo compiler, platform, application mode, service, graphics and window matrices with tests and limitations
-  - [ ] D.09.05 Prepare release checklist covering compatibility, artifacts, licensing, rollback and explicit publication approval
+- [x] **D.09 Publication records**
+  - [x] D.09.01 Expand Flutter mapping with idiomatic Quds syntax, composition, state ownership, services, windows, overlays, lifecycle differences and runnable samples
+  - [x] D.09.02 Maintain all architecture and redesign records, including decisions, blockers, benchmark methods and next steps
+  - [x] D.09.03 Prepare CHANGELOG.md, ROADMAP.md and CONTRIBUTING.md at repository root
+  - [x] D.09.04 Publish in-repo compiler, platform, application mode, service, graphics and window matrices with tests and limitations
+  - [x] D.09.05 Prepare release checklist covering compatibility, artifacts, licensing, rollback and explicit publication approval
