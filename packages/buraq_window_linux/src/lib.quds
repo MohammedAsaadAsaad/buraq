@@ -25,6 +25,9 @@ extern "C":
   XSetWMProtocols(d: Ptr<void>, win: u64, atoms: Ptr<u64>, n: i32) -> i32
   cairo_xlib_surface_set_size(target: Ptr<void>, w: i32, h: i32) -> void
   XOpenDisplay(name: Ptr<u8>) -> Ptr<void>
+  XDisplayWidth(d: Ptr<void>, screen: i32) -> i32
+  XDisplayHeight(d: Ptr<void>, screen: i32) -> i32
+  XGetSelectionOwner(d: Ptr<void>, selection: u64) -> u64
   XDefaultScreen(d: Ptr<void>) -> i32
   XRootWindow(d: Ptr<void>, screen: i32) -> u64
   XMatchVisualInfo(d: Ptr<void>, screen: i32, depth: i32, kind: i32, info: Ptr<u64>) -> i32
@@ -138,6 +141,14 @@ public class Window:
     cmap = 0
 
   open(title: String, x: int, y: int, w: int, h: int, alpha: bool = false) -> bool:
+    return create(title, x, y, w, h, alpha, false)
+
+  open_fullscreen_overlay(title: String) -> bool:
+    return create(title, 0, 0, 1, 1, true, true)
+
+  create(title: String, x: int, y: int, requested_w: int, requested_h: int, alpha: bool, overlay: bool) -> bool:
+    var w = requested_w
+    var h = requested_h
     if display != null or w <= 0 or h <= 0 or w > 32767 or h > 32767:
       return false
     unsafe:
@@ -145,6 +156,14 @@ public class Window:
       if display == null:
         return false
       screen = XDefaultScreen(display)
+      if overlay:
+        w = XDisplayWidth(display, screen) to int
+        h = XDisplayHeight(display, screen) to int
+        selection = "_NET_WM_CM_S{screen}"
+        compositor = XInternAtom(display, selection.asCStr(), 0)
+        if w <= 0 or h <= 0 or w > 32767 or h > 32767 or XGetSelectionOwner(display, compositor) == 0:
+          close()
+          return false
       root = XRootWindow(display, screen)
       depth = if alpha: 32 else: 24
       var info: [u64; 8] = [0 to u64; 8]
@@ -158,7 +177,12 @@ public class Window:
       attrs[12] = cmap
       # StructureNotify, Exposure, PointerMotion, ButtonPress and ButtonRelease.
       attrs[9] = 0x2804C
-      handle = XCreateWindow(display, root, x to i32, y to i32, w to u32, h to u32, 0, depth to i32, 1, visual, 0x2808, attrs.asPtr())
+      var mask: u64 = 0x2808
+      if overlay:
+        # XSetWindowAttributes.override_redirect, CWOverrideRedirect.
+        attrs[11] = 1
+        mask = 0x2A08
+      handle = XCreateWindow(display, root, x to i32, y to i32, w to u32, h to u32, 0, depth to i32, 1, visual, mask, attrs.asPtr())
       if handle == 0 or not canvas.attach(cairo_xlib_surface_create(display, handle, visual, w to i32, h to i32)):
         close()
         return false
@@ -169,6 +193,14 @@ public class Window:
       if XSetWMProtocols(display, handle, atoms.asPtr(), 1) == 0:
         close()
         return false
+      if overlay:
+        width = w
+        height = h
+        if not input_region(0, 0, 0, 0):
+          close()
+          return false
+        canvas.clear()
+        cairo_surface_flush(canvas.surface)
       XMapWindow(display, handle)
       XSync(display, 0)
     view = ui.View()

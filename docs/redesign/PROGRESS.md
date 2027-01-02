@@ -20,3 +20,5 @@ See [test results](TEST_RESULTS.md) and [next session](NEXT_SESSION.md). No rele
 
 - [x] Quds 2ac774c releases temporary if-let values on early exits. See tests/conformance/optional_exit.quds in Quds.
 - [x] Widget placement, RGBA backgrounds and draggable transparent X11 example. See tests/view and tests/drag_x11.py.
+
+- [x] Animation deadlines and fullscreen X11 control. See docs/ANIMATIONS.md, examples/transparent_window and tests/drag_x11.py. Explicit reduced motion is tested. Automatic desktop preference detection and VSync remain pending.

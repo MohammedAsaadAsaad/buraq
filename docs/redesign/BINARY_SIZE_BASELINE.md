@@ -26,3 +26,5 @@ Widget taps on Linux x86-64 measured counter 51808, multi-window 51760 and hybri
 After drag support the counter measured 55904 bytes (+4096), multi-window 51760 and hybrid 64104. Headless sizes were unchanged. Gesture routing is currently included in every X11 event pump.
 
 Quds 2ac774c with Placement and Fill, Linux release bytes from tests/composited.sh. Transparent window 55936, counter 55920, multi-window 51776, hybrid 64120, service 26944 and worker 18712. The X11 figures exclude installed shared libraries.
+
+Animated transparent_window release binary on Linux x86-64 measured 55984 bytes (+48). Windowed and fullscreen use the same executable. Other measured binaries were unchanged from the placement checkpoint.

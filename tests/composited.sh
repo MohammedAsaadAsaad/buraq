@@ -48,4 +48,6 @@ kill -0 "$server" "$manager"
 timeout 5 "$tmp/overlay"
 (cd examples/transparent_window && "$QUDS_HOME/build/quds" build src/main.quds --no-cache --release -o "$tmp/transparent_window")
 stat -c '%n %s bytes' "$tmp/transparent_window"
-python3 tests/drag_x11.py "$tmp/transparent_window"
+BURAQ_FULLSCREEN=0 python3 tests/drag_x11.py "$tmp/transparent_window"
+BURAQ_FULLSCREEN=1 BURAQ_REDUCED_MOTION=0 python3 tests/drag_x11.py "$tmp/transparent_window"
+BURAQ_FULLSCREEN=1 BURAQ_REDUCED_MOTION=1 python3 tests/drag_x11.py "$tmp/transparent_window"

@@ -1,5 +1,6 @@
 """Run only under the private composited Xvfb server in composited.sh."""
 import ctypes as c
+import os
 import subprocess
 import sys
 import time
@@ -54,6 +55,10 @@ def until(condition):
 
 
 old, new = (220, 120), (410, 210)
+fullscreen = os.getenv("BURAQ_FULLSCREEN") == "1"
+reduced = os.getenv("BURAQ_REDUCED_MOTION") == "1"
+if fullscreen:
+    old, new = (132, 70), (860, 610)
 background = pixel(*old)
 process = subprocess.Popen([sys.argv[1]])
 try:
@@ -61,6 +66,21 @@ try:
     until(lambda: pointer() != 0 and pixel(*old) != background)
     window = pointer()
     color = pixel(*old)
+    if fullscreen:
+        # The right edge grows from x=144 to x=192. Probe a blank part
+        # of the handle away from the text, before and after the animation.
+        motion(185, 70)
+        if reduced:
+            if pointer() != window or pixel(185, 70) != color:
+                raise RuntimeError("reduced motion must start at full width")
+        else:
+            if pointer() != 0 or pixel(185, 70) != background:
+                raise RuntimeError("missing entrance animation")
+            until(lambda: pointer() == window and pixel(185, 70) == color)
+        info = subprocess.check_output(["xwininfo", "-id", str(window)], text=True)
+        if "Width: 1024" not in info or "Height: 768" not in info:
+            raise RuntimeError(info)
+        motion(*old)
     button(True)
     motion(*new)
     until(lambda: pixel(*new) == color and pixel(*old) == background)
@@ -73,7 +93,7 @@ try:
     button(False)
     if process.wait(timeout=3) != 0:
         raise RuntimeError("tap to dismiss failed")
-    print("transparent drag and native region relocation passed")
+    print(f"transparent drag and native region relocation passed ({fullscreen=}, {reduced=})")
 finally:
     if process.poll() is None:
         process.kill()

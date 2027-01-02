@@ -1,3 +1,5 @@
+use std/env as env
+use std/time as clock
 use windows as host
 use io_wait as io
 use buraq_view as ui
@@ -33,8 +35,19 @@ main():
   wait = io.WaitSet()
   defer window.close()
   defer wait.dispose()
-  if not wait.open() or not window.open("Drag or click to close", 50, 50, 480, 300, true):
-    panic "ARGB window unavailable"
+  fullscreen = env.get_var_or("BURAQ_FULLSCREEN", "0") == "1"
+  reduced = env.get_var_or("BURAQ_REDUCED_MOTION", "0") == "1"
+  if not wait.open():
+    panic "wait set unavailable"
+  if fullscreen:
+    if not window.open_fullscreen_overlay("Floating control"):
+      panic "fullscreen requires X11 ARGB, a compositor and X Shape"
+  else:
+    if not window.open("Drag or click to close", 50, 50, 480, 300, true):
+      panic "ARGB window unavailable"
+  entrance = ui.AnimationController()
+  defer entrance.dispose()
+  entrance.play(clock.monotonic_ms(), 600, reduced: reduced or not fullscreen)
   pos = Position()
   drag = ui.Drag(capture(pos) (x: double, y: double) -> void => pos.offset(x, y), capture(pos) (cancelled: bool) -> void => pos.finish(cancelled))
   tap = ui.Tap(capture(pos) () -> void => pos.dismiss())
@@ -45,8 +58,10 @@ main():
         break
     if not window.is_open() or pos.dismissed:
       break
-    if pos.changed or window.view.needs_layout:
-      w = if window.width < 160: window.width else: 160
+    frame = entrance.advance(clock.monotonic_ms())
+    if frame or pos.changed or window.view.needs_layout:
+      desired = 112 + ((48.0 * entrance.position) to int)
+      w = if window.width < desired: window.width else: desired
       h = if window.height < 48: window.height else: 48
       pos.max_x = window.width - w
       pos.max_y = window.height - h
@@ -61,5 +76,5 @@ main():
         panic "redraw failed"
     wait.reset()
     if not window.prepare(wait):
-      if wait.wait_ms(-1) == io.FAILED:
+      if wait.wait_ms(entrance.wait_ms(clock.monotonic_ms())) == io.FAILED:
         panic "X11 wait failed"
