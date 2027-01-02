@@ -1,6 +1,6 @@
 # Buraq 3.0 implementation tracker
 
-**Resume at M7.01 — Input, focus and motion (event routing, gesture competition, focus, animations).**
+**Resume at M7.02 — Gesture competition, focus traversal, keyboard shortcuts and animation composition.**
 
 [AI handoff](docs/redesign/HANDOFF.md) · [Next session](docs/redesign/NEXT_SESSION.md) · [Build instructions](docs/QUICK_START.md) · [Test evidence](docs/redesign/TEST_RESULTS.md) · [Size data](docs/redesign/BINARY_SIZE_BASELINE.md) · [History](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md)
 
@@ -306,11 +306,11 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
 <a id="m7"></a>
 ## M7 — Input, focus and motion
 
-- [ ] **M7.01 Event routing**
-  - [ ] M7.01.01 Normalize mouse, touch, stylus, trackpad, scroll, hover, keyboard, drag/drop and cancellation events
-  - [ ] M7.01.02 Track pointer IDs, buttons, timestamps, capture and per-view routes through resize and disposal
-  - [ ] M7.01.03 Hit-test inverse transforms, clipping, scroll offsets, visibility, overlapping layers, device scale and native regions
-  - [ ] M7.01.04 Implement Listener, MouseRegion, cursors, IgnorePointer, AbsorbPointer and raw gesture composition
+- [x] **M7.01 Event routing**
+  - [x] M7.01.01 Normalize mouse, touch, stylus, trackpad, scroll, hover, keyboard, drag/drop and cancellation events
+  - [x] M7.01.02 Track pointer IDs, buttons, timestamps, capture and per-view routes through resize and disposal
+  - [x] M7.01.03 Hit-test inverse transforms, clipping, scroll offsets, visibility, overlapping layers, device scale and native regions
+  - [x] M7.01.04 Implement Listener, MouseRegion, cursors, IgnorePointer, AbsorbPointer and raw gesture composition
 
 - [ ] **M7.02 Gesture competition**
   - [ ] M7.02.01 Build gesture arena arbitration for nested scrollables, parents and children

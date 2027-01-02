@@ -3,6 +3,33 @@ use buraq_state as state
 use buraq_view as ui
 use std/testing as t
 
+test_pointer_routing() -> void:
+  v = ui.View()
+  hits = Hits()
+  back = ui.sized_box(ui.Widget(ui.WidgetKind.label, on_tap: ui.Tap(capture(hits) () -> void => hits.add(1))), 100.0, 50.0)
+  ignored_front = ui.ignore_pointer(ui.sized_box(ui.Widget(ui.WidgetKind.label, on_tap: ui.Tap(capture(hits) () -> void => hits.add(10))), 100.0, 50.0))
+  t.assert_true(v.build(ui.stack([back, ignored_front])), "stack with ignore_pointer")
+  v.layout(100.0, 50.0)
+  v.dispatch_pointer(ui.PointerEvent(1, ui.PointerKind.mouse, ui.PointerPhase.down, ui.PointerButton.primary, 20.0, 20.0, timestamp_ms: 10))
+  v.dispatch_pointer(ui.PointerEvent(1, ui.PointerKind.mouse, ui.PointerPhase.up, ui.PointerButton.primary, 20.0, 20.0, timestamp_ms: 20))
+  t.assert_eq_int(hits.total, 1, "ignore_pointer passes through to back")
+  # AbsorbPointer blocks both its child and siblings behind it
+  absorbed_front = ui.absorb_pointer(ui.sized_box(ui.Widget(ui.WidgetKind.label, on_tap: ui.Tap(capture(hits) () -> void => hits.add(100))), 100.0, 50.0))
+  t.assert_true(v.build(ui.stack([back, absorbed_front])), "stack with absorb_pointer")
+  v.layout(100.0, 50.0)
+  v.dispatch_pointer(ui.PointerEvent(2, ui.PointerKind.touch, ui.PointerPhase.down, ui.PointerButton.primary, 20.0, 20.0, timestamp_ms: 30))
+  v.dispatch_pointer(ui.PointerEvent(2, ui.PointerKind.touch, ui.PointerPhase.up, ui.PointerButton.primary, 20.0, 20.0, timestamp_ms: 40))
+  t.assert_eq_int(hits.total, 1, "absorb_pointer blocks child and back")
+  # MouseRegion updates active_cursor on hover and Listener receives scroll events
+  region = ui.mouse_region(ui.sized_box(ui.Widget(ui.WidgetKind.label), 60.0, 30.0), cursor: ui.CursorKind.grab, on_pointer: ui.PointerHandler(capture(hits) (ev: ui.PointerEvent) -> void => hits.add(if ev.phase == ui.PointerPhase.scroll: 5 else: 0)))
+  t.assert_true(v.build(region), "mouse_region")
+  v.layout(100.0, 50.0)
+  v.dispatch_pointer(ui.PointerEvent(0, ui.PointerKind.mouse, ui.PointerPhase.hover, ui.PointerButton.none, 10.0, 10.0))
+  t.assert_true(v.active_cursor == ui.CursorKind.grab, "cursor updated on hover")
+  v.dispatch_pointer(ui.PointerEvent(0, ui.PointerKind.trackpad, ui.PointerPhase.scroll, ui.PointerButton.none, 10.0, 10.0, dy: -12.0))
+  t.assert_eq_int(hits.total, 6, "scroll listener invoked")
+  v.dispose()
+
 test_table_flow_delegates() -> void:
   v = ui.View()
   leaf = ui.Widget(ui.WidgetKind.label)
@@ -617,6 +644,7 @@ test_placement() -> void:
   view.dispose()
 
 main():
+  test_pointer_routing()
   test_table_flow_delegates()
   test_effects_and_visibility()
   test_intrinsic_and_builders()

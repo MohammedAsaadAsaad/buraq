@@ -63,3 +63,5 @@ M6.03.09 & M6.03.10 Linux Quds 2ac774c. Sanitized tests/view passed test_table_f
 M6.04 Linux Quds 2ac774c. tests/composited.sh (including tests/graphics) passed with Color, Paint, PaintStyle/StrokeCap/StrokeJoin/BlendMode enums, CustomPainter, draw_rrect, draw_circle, draw_line, draw_linear_gradient, save_layer/restore_layer, and 0-byte binary size delta on all examples.
 
 M6.05 Linux Quds 2ac774c. tests/composited.sh (including tests/graphics) passed with PictureRecorder, Picture display list replay, nested offset/clip/opacity/picture Layer tree, PictureCache hit/eviction/generation increment, and 0-byte binary size delta. M6 complete.
+
+M7.01 Linux Quds 2ac774c. Sanitized tests/view passed test_pointer_routing covering IgnorePointer pass-through, AbsorbPointer blocking, MouseRegion cursor updates and PointerListener scroll/hover/touch/mouse routing with zero leaks and 0-byte binary size delta. tests/check.sh --headless and tests/composited.sh passed.
