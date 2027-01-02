@@ -12,4 +12,18 @@ and falls back to the parent. The deepest matching handler wins.
 Release must hit the original mounted element. A new press, resize, unmap,
 target removal or disposal cancels the pending tap. Hosts can also call
 cancel_pointer. Native input regions still control delivery to the window.
-This first version recognizes a single primary pointer and checks endpoints.
+
+## Drag recognition
+
+A widget may also set `on_drag: ui.Drag(update, finish)`. The view tracks
+one primary pointer. Motion beyond six view units from the press cancels
+tap recognition until the next press. A release beyond that radius without
+an intervening motion event also suppresses the tap.
+
+After crossing the threshold, each motion calls update with the horizontal
+and vertical displacement from the original press, even outside the widget.
+Returning to the origin keeps the drag active. The finish callback receives
+false on release or true on cancellation. Keep the same Drag instance across
+rebuilds to preserve an active gesture. Removing the widget or replacing the
+handler cancels it. The deepest interactive target owns both recognizers.
+An ancestor cannot compete for a child's drag yet.

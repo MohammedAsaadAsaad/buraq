@@ -105,6 +105,7 @@ public class Window:
         pointer_x = event.fields[16] to int
         pointer_y = event.fields[17] to int
         if kind == 6:
+          view.pointer_move(pointer_x to double, pointer_y to double)
           return MOTION
         button = event.fields[21] to int
         if button == 1:

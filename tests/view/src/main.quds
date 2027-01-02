@@ -1,6 +1,51 @@
 use buraq_state as state
 use buraq_view as ui
 use std/testing as t
+
+class Trace:
+  var distance: double = 0.0
+  var ends: int = 0
+  var cancels: int = 0
+
+  record(dx: double, dy: double) -> void:
+    distance = dx + dy
+
+  finish(cancelled: bool) -> void:
+    if cancelled:
+      cancels += 1
+    else:
+      ends += 1
+
+test_drag() -> void:
+  trace = Trace()
+  hits = Hits()
+  action = ui.Drag(capture(trace) (x: double, y: double) -> void => trace.record(x, y), capture(trace) (c: bool) -> void => trace.finish(c))
+  tap = ui.Tap(capture(hits) () -> void => hits.add(1))
+  item = ui.Widget(ui.LABEL, "control", on_tap: tap, on_drag: action)
+  v = ui.View()
+  t.assert_true(v.build(item), "mount drag")
+  v.layout(100.0, 50.0)
+  v.pointer_down(10.0, 20.0)
+  t.assert_true(not v.pointer_move(16.0, 20.0), "within tolerance")
+  v.pointer_up(16.0, 20.0)
+  v.pointer_down(10.0, 20.0)
+  t.assert_true(v.pointer_move(15.0, 25.0), "diagonal threshold")
+  t.assert_true(v.pointer_move(120.0, 30.0), "outside bounds")
+  t.assert_true(trace.distance == 120.0, "offset from origin")
+  v.pointer_move(10.0, 20.0)
+  v.pointer_up(10.0, 20.0)
+  t.assert_eq_int(hits.total, 1, "drag suppresses tap")
+  t.assert_eq_int(trace.ends, 1, "one completion")
+  v.pointer_down(10.0, 20.0)
+  v.pointer_move(22.0, 20.0)
+  t.assert_true(v.build(item), "same handler")
+  t.assert_eq_int(trace.cancels, 0, "retain gesture")
+  t.assert_true(v.build(ui.Widget(ui.LABEL, "control", on_tap: tap)), "remove handler")
+  v.pointer_up(10.0, 20.0)
+  v.dispose()
+  t.assert_eq_int(trace.cancels, 1, "cancel once")
+  t.assert_eq_int(hits.total, 1, "no tap after cancellation")
+
 class Hits:
   var total: int = 0
 
@@ -42,6 +87,7 @@ test_taps() -> void:
 
 
 main():
+  test_drag()
   test_taps()
   view = ui.View()
   a = ui.Widget(ui.LABEL, "a", "first")

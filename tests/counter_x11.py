@@ -46,7 +46,7 @@ def event(window, close=False, kind=4, x=20, button=1):
         data[0] = kind
         fields = c.cast(data, c.POINTER(integer))
         fields[16], fields[17], fields[21] = x, 15, button
-    if not send(display, window, 0, 0 if close else (4 if kind == 4 else 8), data):
+    if not send(display, window, 0, 0 if close else {4: 4, 5: 8, 6: 64}[kind], data):
         raise RuntimeError("event delivery failed")
     sync(display, 0)
 
@@ -55,6 +55,9 @@ process = subprocess.Popen([sys.argv[1]], stdout=subprocess.PIPE, text=True)
 try:
     a, b = find("Counter A"), find("Counter B")
     event(a)
+    event(a, kind=5)
+    event(a)
+    event(a, kind=6, x=70)
     event(a, kind=5)
     event(a, button=3)
     event(a, kind=5, button=3)

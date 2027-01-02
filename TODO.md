@@ -3,7 +3,7 @@
 - [x] Quds generic reference classes with explicit type arguments (bc06234)
 - [x] Migrate observable state and reactive label bindings to generic values (Quds ee5b2fd, tests/state and tests/view)
 
-**Next — drag recognition and tap cancellation.** Follow [checkpoint history](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md) and [test evidence](docs/redesign/TEST_RESULTS.md). Checked items have passing tests. Each implementation checkpoint updates this file before push.
+**Next — optional ownership regression and interactive overlay.** Follow [checkpoint history](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md) and [test evidence](docs/redesign/TEST_RESULTS.md). Checked items have passing tests. Each implementation checkpoint updates this file before push.
 
 ## Verified baseline
 
@@ -25,6 +25,8 @@
 - [x] Subscribe views to state changes and dispose subscriptions on unmount
 - [x] Coalesce integer label updates and avoid relayout for fixed geometry
 - [x] Dispatch primary taps by widget bounds and cancel on unmount (tests/view and tests/counter_x11.py)
+
+- [x] Recognize primary drags and suppress taps after movement (tests/view and tests/counter_x11.py)
 
 ## Remaining milestones
 

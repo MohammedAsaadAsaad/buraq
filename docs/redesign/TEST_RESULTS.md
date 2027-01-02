@@ -25,3 +25,5 @@ with boolean and class identity cases alongside the nested dispatch tests.
 Both state and view passed sanitizer and leak checks.
 
 Linux tests/composited.sh passed with widget taps. Sanitized view tests cover nested targets, cross-view release, replays, removal and disposal. X11 counter tests send primary pairs, right clicks, an outside release and closure during a press. The final count was two.
+
+Linux tests/composited.sh passed after adding motion. Sanitized tests cover the six-unit boundary, diagonal motion, outside capture, return to origin, handler replacement and finish counts. Synthetic X11 motion suppresses a counter click.

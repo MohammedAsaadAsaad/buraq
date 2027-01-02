@@ -46,6 +46,18 @@ public class Tap:
     action = callback
     action()
 
+public class Drag:
+  update: (double, double) -> void
+  finish: (bool) -> void
+
+  dispatch(dx: double, dy: double) -> void:
+    action = update
+    action(dx, dy)
+
+  end(cancelled: bool) -> void:
+    action = finish
+    action(cancelled)
+
 public class Widget:
   kind: int
   key: String = ""
@@ -54,6 +66,7 @@ public class Widget:
 
   source: Binding? = missing
   on_tap: Tap? = missing
+  on_drag: Drag? = missing
 
   valid() -> bool:
     if let observable = source:
@@ -133,6 +146,8 @@ public class Element:
       hit = children[i].hit_test(x, y)
       if let target = hit:
         return target
+    if let drag = widget.on_drag:
+      return self
     if let handler = widget.on_tap:
       return self
     return missing
@@ -201,24 +216,57 @@ public class View:
 
   var pressed: Element? = missing
 
+  var origin_x: double = 0.0
+  var origin_y: double = 0.0
+  var dragging: bool = false
+
   cancel_pointer() -> void:
+    captured = pressed
+    active = dragging
     pressed = missing
+    dragging = false
+    if active:
+      if let original = captured:
+        if let drag = original.widget.on_drag:
+          drag.end(true)
 
   pointer_down(x: double, y: double) -> bool:
     cancel_pointer()
     if not needs_layout:
       hit = root.hit_test(x, y)
       if let target = hit:
+        origin_x = x
+        origin_y = y
         pressed = target
         return true
     return false
 
-  pointer_up(x: double, y: double) -> bool:
+  pointer_move(x: double, y: double) -> bool:
     captured = pressed
     if let original = captured:
-      # Clear before invoking user code, which can rebuild or dispose the view.
-      cancel_pointer()
-      if original.mounted and not needs_layout:
+      dx = x - origin_x
+      dy = y - origin_y
+      if dragging or dx * dx + dy * dy > 36.0:
+        if let drag = original.widget.on_drag:
+          dragging = true
+          drag.dispatch(dx, dy)
+          return true
+        cancel_pointer()
+    return false
+
+  pointer_up(x: double, y: double) -> bool:
+    captured = pressed
+    active = dragging
+    pressed = missing
+    dragging = false
+    if let original = captured:
+      if active:
+        if let drag = original.widget.on_drag:
+          drag.end(false)
+          return true
+      dx = x - origin_x
+      dy = y - origin_y
+      if original.mounted and not needs_layout and dx * dx + dy * dy <= 36.0:
         hit = root.hit_test(x, y)
         if let target = hit:
           if original == target:
@@ -234,24 +282,32 @@ public class View:
     return count
 
   dispose() -> void:
-    cancel_pointer()
     root.unmount()
+    cancel_pointer()
     changes.flush()
     dirty = false
 
   build(config: Widget) -> bool:
     if not root.mounted or not config.valid():
       return false
+    captured = pressed
+    var previous: Drag? = missing
+    if let old = captured:
+      previous = old.widget.on_drag
     if config.kind != root.widget.kind or config.key != root.widget.key:
       root.unmount()
       root = Element(config, RenderBox())
     root.update(config, changes)
-    if let target = pressed:
-      if not target.mounted or target.widget.on_tap == missing:
-        cancel_pointer()
     needs_layout = true
     changes.flush()
     dirty = true
+    if let target = captured:
+      if not target.mounted or previous != target.widget.on_drag or (target.widget.on_tap == missing and target.widget.on_drag == missing):
+        pressed = missing
+        if dragging:
+          dragging = false
+          if let drag = previous:
+            drag.end(true)
     return true
 
   layout(width: double, height: double) -> void:
