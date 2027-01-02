@@ -6,7 +6,7 @@
 - [x] Native PNG alpha and Xvfb window lifecycle examples pass.
 - [x] Hybrid counter survives closing and reopening its window.
 - [~] Historical audit, runtime, graphics, window and view milestones remain partial.
-- [ ] Interactive event pipeline and remaining [roadmap](../architecture/IMPLEMENTATION_ROADMAP.md).
+- [~] Linux primary input and drag dispatch verified. Remaining input and motion work is tracked in [M7](../../TODO.md#m7).
 
 See [test results](TEST_RESULTS.md) and [next session](NEXT_SESSION.md). No release or umbrella cutover.
 
@@ -24,3 +24,5 @@ See [test results](TEST_RESULTS.md) and [next session](NEXT_SESSION.md). No rele
 - [x] Animation deadlines and fullscreen X11 control. See docs/ANIMATIONS.md, examples/transparent_window and tests/drag_x11.py. Explicit reduced motion is tested. Automatic desktop preference detection and VSync remain pending.
 
 - [x] Pango text measurements and bounded Cairo label painting. See tests/graphics and tests/check.sh.
+
+The [master tracker](../../TODO.md) now breaks down M0–M14, official examples and documentation. Use the [continuation prompt](HANDOFF.md) for a fresh agent. This planning checkpoint changes no runtime behavior.
