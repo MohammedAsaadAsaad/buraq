@@ -623,10 +623,10 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
 ## D — Documentation and release records
 
 - [ ] **D.01 Setup and runtime**
-  - [ ] D.01.01 Write and validate `docs/GETTING_STARTED.md`
+  - [x] D.01.01 Write and validate `docs/GETTING_STARTED.md`
   - [ ] D.01.02 Write and validate `docs/INSTALLATION.md`
-  - [ ] D.01.03 Complete and verify [docs/QUICK_START.md](docs/QUICK_START.md)
-  - [ ] D.01.04 Write and validate `docs/ARCHITECTURE.md`
+  - [x] D.01.03 Complete and verify [docs/QUICK_START.md](docs/QUICK_START.md)
+  - [x] D.01.04 Write and validate `docs/ARCHITECTURE.md`
   - [ ] D.01.05 Write and validate `docs/APPLICATION_RUNTIME.md`
   - [ ] D.01.06 Write and validate `docs/APPLICATION_MODES.md`
 
@@ -642,7 +642,7 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [ ] D.03.01 Write and validate `docs/WINDOW_MANAGEMENT.md`
   - [ ] D.03.02 Write and validate `docs/MULTI_WINDOW.md`
   - [ ] D.03.03 Write and validate `docs/MULTI_ACTIVITY.md`
-  - [ ] D.03.04 Complete and verify [docs/TRANSPARENT_WINDOWS.md](docs/TRANSPARENT_WINDOWS.md)
+  - [x] D.03.04 Complete and verify [docs/TRANSPARENT_WINDOWS.md](docs/TRANSPARENT_WINDOWS.md)
   - [ ] D.03.05 Write and validate `docs/TRANSPARENT_ACTIVITIES.md`
   - [ ] D.03.06 Write and validate `docs/SYSTEM_OVERLAYS.md`
   - [ ] D.03.07 Write and validate `docs/CLICK_THROUGH.md`
@@ -655,15 +655,15 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [ ] D.04.04 Write and validate `docs/WIDGETS.md`
   - [ ] D.04.05 Write and validate `docs/ELEMENTS.md`
   - [ ] D.04.06 Write and validate `docs/RENDERING.md`
-  - [ ] D.04.07 Complete and verify [docs/LAYOUT.md](docs/LAYOUT.md)
+  - [x] D.04.07 Complete and verify [docs/LAYOUT.md](docs/LAYOUT.md)
 
 - [ ] **D.05 State and interaction**
-  - [ ] D.05.01 Complete and verify [docs/STATE_MANAGEMENT.md](docs/STATE_MANAGEMENT.md)
+  - [x] D.05.01 Complete and verify [docs/STATE_MANAGEMENT.md](docs/STATE_MANAGEMENT.md)
   - [ ] D.05.02 Write and validate `docs/BUILD_CONTEXT.md`
   - [ ] D.05.03 Write and validate `docs/LIFECYCLE.md`
   - [ ] D.05.04 Write and validate `docs/KEYS_AND_IDENTITY.md`
-  - [ ] D.05.05 Complete and verify [docs/ANIMATIONS.md](docs/ANIMATIONS.md)
-  - [ ] D.05.06 Complete and verify [docs/GESTURES.md](docs/GESTURES.md)
+  - [x] D.05.05 Complete and verify [docs/ANIMATIONS.md](docs/ANIMATIONS.md)
+  - [x] D.05.06 Complete and verify [docs/GESTURES.md](docs/GESTURES.md)
   - [ ] D.05.07 Write and validate `docs/NAVIGATION.md`
   - [ ] D.05.08 Write and validate `docs/SCROLLING.md`
 
@@ -671,9 +671,9 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [ ] D.06.01 Write and validate `docs/THEMING.md`
   - [ ] D.06.02 Write and validate `docs/MATERIAL.md`
   - [ ] D.06.03 Write and validate `docs/CUPERTINO.md`
-  - [ ] D.06.04 Complete and verify [docs/TEXT_AND_TYPOGRAPHY.md](docs/TEXT_AND_TYPOGRAPHY.md)
+  - [x] D.06.04 Complete and verify [docs/TEXT_AND_TYPOGRAPHY.md](docs/TEXT_AND_TYPOGRAPHY.md)
   - [ ] D.06.05 Write and validate `docs/INTERNATIONALIZATION.md`
-  - [ ] D.06.06 Write and validate `docs/ARABIC_AND_RTL.md`
+  - [x] D.06.06 Write and validate `docs/ARABIC_AND_RTL.md`
   - [ ] D.06.07 Write and validate `docs/ACCESSIBILITY.md`
 
 - [ ] **D.07 Extension guides**
@@ -685,10 +685,10 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [ ] D.07.06 Write and validate `docs/CUSTOM_PAINTER.md`
 
 - [ ] **D.08 Development and migration**
-  - [ ] D.08.01 Write and validate `docs/TESTING.md`
+  - [x] D.08.01 Write and validate `docs/TESTING.md`
   - [ ] D.08.02 Write and validate `docs/DEBUGGING.md`
   - [ ] D.08.03 Write and validate `docs/PERFORMANCE.md`
-  - [ ] D.08.04 Write and validate `docs/CLI.md`
+  - [x] D.08.04 Write and validate `docs/CLI.md`
   - [ ] D.08.05 Write and validate `docs/MIGRATION_FROM_2_X.md`
   - [ ] D.08.06 Write and validate `docs/FLUTTER_TO_BURAQ.md`
   - [ ] D.08.07 Write and validate `docs/CONTRIBUTING.md`
