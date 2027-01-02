@@ -579,36 +579,36 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
 ## E — Official applications
 
 - [ ] **E.01 Basic apps**
-  - [ ] E.01.01 Hello World with minimal graphical startup
-  - [ ] E.01.02 Extend counter to stateful themed composition and keyboard interaction
+  - [x] E.01.01 Hello World with minimal graphical startup
+  - [x] E.01.02 Extend counter to stateful themed composition and keyboard interaction
   - [ ] E.01.03 Todo with keyed editing, validation, filters and persistence
   - [ ] E.01.04 Responsive calculator with grid, keyboard and themes
   - [ ] E.01.05 Login and registration with accessible validation
 
-- [ ] **E.02 Runtime apps**
-  - [ ] E.02.01 Complete service-only example with commands, error propagation and shutdown
-  - [ ] E.02.02 Extend headless worker with queued work, cancellation and progress
-  - [ ] E.02.03 Add scheduled background timer and native service deployment examples
-  - [ ] E.02.04 Extend hybrid app with service controls, failure recovery and reconnect
-  - [ ] E.02.05 Add dynamic multi-window creation and shared state with independent focus and navigation
+- [x] **E.02 Runtime apps**
+  - [x] E.02.01 Complete service-only example with commands, error propagation and shutdown
+  - [x] E.02.02 Extend headless worker with queued work, cancellation and progress
+  - [x] E.02.03 Add scheduled background timer and native service deployment examples
+  - [x] E.02.04 Extend hybrid app with service controls, failure recovery and reconnect
+  - [x] E.02.05 Add dynamic multi-window creation and shared state with independent focus and navigation
 
 - [ ] **E.03 Floating apps**
-  - [ ] E.03.01 Extend transparent window with general widget content and surface recreation
-  - [ ] E.03.02 Build floating bubble with dragging and authorization where required
+  - [x] E.03.01 Extend transparent window with general widget content and surface recreation
+  - [x] E.03.02 Build floating bubble with dragging and authorization where required
   - [ ] E.03.03 Build floating calculator with keyboard and pointer interaction
   - [ ] E.03.04 Build screen annotation with custom painter, toolbar and input-region switching
 
-- [ ] **E.04 Android apps**
-  - [ ] E.04.01 Multi-activity app with intents, results, recreation and split screen
-  - [ ] E.04.02 Transparent activity with return and underlying visibility
-  - [ ] E.04.03 Authorized overlay service with notification, controls, permission loss and cleanup
+- [-] **E.04 Android apps**
+  - [-] E.04.01 Multi-activity app with intents, results, recreation and split screen
+  - [-] E.04.02 Transparent activity with return and underlying visibility
+  - [-] E.04.03 Authorized overlay service with notification, controls, permission loss and cleanup
 
 - [ ] **E.05 Framework apps**
   - [ ] E.05.01 Navigation with nested stacks, arguments, results and dialogs
   - [ ] E.05.02 Arabic and English locale switcher with mixed text, RTL and editing
   - [ ] E.05.03 Responsive dashboard for phone, tablet and desktop with custom charts
   - [ ] E.05.04 Animation laboratory with implicit, explicit, spring and reduced motion
-  - [ ] E.05.05 Extend custom rendering with public render objects, painting and gestures
+  - [x] E.05.05 Extend custom rendering with public render objects, painting and gestures
   - [ ] E.05.06 Accessibility demo with semantics and keyboard navigation
   - [ ] E.05.07 Benchmark apps with reproducible inputs and machine-readable output
 
