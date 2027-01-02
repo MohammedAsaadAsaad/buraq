@@ -24,3 +24,5 @@ custom rendering 18848 bytes. These are executable sizes only.
 Widget taps on Linux x86-64 measured counter 51808, multi-window 51760 and hybrid 64104 bytes. The latter two grew 4096 bytes each with hit testing reachable from next_event. Service and worker stayed at 26944 and 18712 bytes.
 
 After drag support the counter measured 55904 bytes (+4096), multi-window 51760 and hybrid 64104. Headless sizes were unchanged. Gesture routing is currently included in every X11 event pump.
+
+Quds 2ac774c with Placement and Fill, Linux release bytes from tests/composited.sh. Transparent window 55936, counter 55920, multi-window 51776, hybrid 64120, service 26944 and worker 18712. The X11 figures exclude installed shared libraries.

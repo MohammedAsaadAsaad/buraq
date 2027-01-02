@@ -86,7 +86,24 @@ test_taps() -> void:
   a.dispose()
 
 
+test_placement() -> void:
+  view = ui.View()
+  hits = Hits()
+  tap = ui.Tap(capture(hits) () -> void => hits.add(1))
+  control = ui.Widget(ui.LABEL, on_tap: tap, placement: ui.Placement(80, 30, 50, 50))
+  t.assert_true(view.build(control), "placed control")
+  view.layout(100.0, 50.0)
+  bounds = view.root.box.bounds
+  t.assert_true(bounds.width == 20.0 and bounds.height == 20.0, "clamp to parent")
+  t.assert_true(not view.pointer_down(79.0, 30.0), "outside placement")
+  t.assert_true(view.pointer_down(80.0, 30.0), "inside placement")
+  view.pointer_up(80.0, 30.0)
+  t.assert_eq_int(hits.total, 1, "placed tap")
+  t.assert_true(not view.build(ui.Widget(ui.LABEL, placement: ui.Placement(-1, 0, 2, 2))), "reject negative placement")
+  view.dispose()
+
 main():
+  test_placement()
   test_drag()
   test_taps()
   view = ui.View()

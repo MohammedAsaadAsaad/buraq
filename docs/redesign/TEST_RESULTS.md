@@ -27,3 +27,5 @@ Both state and view passed sanitizer and leak checks.
 Linux tests/composited.sh passed with widget taps. Sanitized view tests cover nested targets, cross-view release, replays, removal and disposal. X11 counter tests send primary pairs, right clicks, an outside release and closure during a press. The final count was two.
 
 Linux tests/composited.sh passed after adding motion. Sanitized tests cover the six-unit boundary, diagonal motion, outside capture, return to origin, handler replacement and finish counts. Synthetic X11 motion suppresses a counter click.
+
+Quds 2ac774c passed make -j3 test with 171 end-to-end checks. The optional_exit fixture previously leaked two allocations (64 bytes). The sanitized run passed after scope tracking. Buraq tests/composited.sh passed on Linux with Xvfb, XTest and xcompmgr including actual transparent_window relocation, root pixel checks and native pointer routing. A separate sanitized tests/view run passed the added placement bounds and negative offset cases.

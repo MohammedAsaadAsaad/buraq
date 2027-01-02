@@ -58,6 +58,18 @@ public class Drag:
     action = finish
     action(cancelled)
 
+public value class Placement:
+  left: int
+  top: int
+  width: int
+  height: int
+
+public value class Fill:
+  red: double
+  green: double
+  blue: double
+  alpha: double = 1.0
+
 public class Widget:
   kind: int
   key: String = ""
@@ -67,8 +79,13 @@ public class Widget:
   source: Binding? = missing
   on_tap: Tap? = missing
   on_drag: Drag? = missing
+  placement: Placement? = missing
+  background: Fill? = missing
 
   valid() -> bool:
+    if let area = placement:
+      if area.left < 0 or area.top < 0 or area.width < 0 or area.height < 0:
+        return false
     if let observable = source:
       if kind != LABEL or observable.disposed():
         return false
@@ -90,7 +107,25 @@ public class RenderBox:
   var text: String = ""
   var horizontal: bool = false
 
-  layout(x: double, y: double, w: double, h: double) -> void:
+  var placement: Placement? = missing
+  var background: Fill? = missing
+
+  layout(px: double, py: double, width: double, height: double) -> void:
+    var x = px
+    var y = py
+    var w = width
+    var h = height
+    if let area = placement:
+      left = area.left to double
+      top = area.top to double
+      x += left
+      y += top
+      available_w = if width > left: width - left else: 0.0
+      available_h = if height > top: height - top else: 0.0
+      limit = geo.BoxConstraints(0.0, available_w, 0.0, available_h)
+      size = limit.constrain(area.width to double, area.height to double)
+      w = size.width
+      h = size.height
     bounds = geo.Rect(x, y, w, h)
     if children.length == 0:
       return
@@ -203,6 +238,8 @@ public class Element:
       binding = change
       subscription = observable.subscribe(changes, change)
       box.text = "{next.text}{observable.current()}"
+    box.placement = next.placement
+    box.background = next.background
     box.horizontal = next.kind == ROW
     widget = next
 

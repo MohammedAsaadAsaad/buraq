@@ -1,0 +1,65 @@
+use windows as host
+use io_wait as io
+use buraq_view as ui
+
+class Position:
+  var left: int = 32
+  var top: int = 32
+  var dx: int = 0
+  var dy: int = 0
+  var max_x: int = 0
+  var max_y: int = 0
+  var changed: bool = true
+  var dismissed: bool = false
+
+  clamp(n: int, limit: int) -> int = if n < 0: 0 else: if n > limit: limit else: n
+
+  offset(x: double, y: double) -> void:
+    dx = x to int
+    dy = y to int
+    changed = true
+
+  finish(cancelled: bool) -> void:
+    if not cancelled:
+      left = clamp(left + dx, max_x)
+      top = clamp(top + dy, max_y)
+    offset(0.0, 0.0)
+
+  dismiss() -> void:
+    dismissed = true
+
+main():
+  window = host.Window()
+  wait = io.WaitSet()
+  defer window.close()
+  defer wait.dispose()
+  if not wait.open() or not window.open("Drag or click to close", 50, 50, 480, 300, true):
+    panic "ARGB window unavailable"
+  pos = Position()
+  drag = ui.Drag(capture(pos) (x: double, y: double) -> void => pos.offset(x, y), capture(pos) (cancelled: bool) -> void => pos.finish(cancelled))
+  tap = ui.Tap(capture(pos) () -> void => pos.dismiss())
+  while window.is_open() and not pos.dismissed:
+    for i in 0..<64:
+      event = window.next_event()
+      if event == host.NONE or event == host.CLOSED or pos.dismissed:
+        break
+    if not window.is_open() or pos.dismissed:
+      break
+    if pos.changed or window.view.needs_layout:
+      w = if window.width < 160: window.width else: 160
+      h = if window.height < 48: window.height else: 48
+      pos.max_x = window.width - w
+      pos.max_y = window.height - h
+      x = pos.clamp(pos.left + pos.dx, pos.max_x)
+      y = pos.clamp(pos.top + pos.dy, pos.max_y)
+      control = ui.Widget(ui.LABEL, "handle", "Drag • سحب", on_tap: tap, on_drag: drag, placement: ui.Placement(x, y, w, h), background: ui.Fill(0.93, 0.96, 1.0))
+      if not window.present(control) or not window.input_region(x, y, w, h):
+        panic "cannot present control or apply X Shape input region"
+      pos.changed = false
+    else:
+      if not window.redraw():
+        panic "redraw failed"
+    wait.reset()
+    if not window.prepare(wait):
+      if wait.wait_ms(-1) == io.FAILED:
+        panic "X11 wait failed"

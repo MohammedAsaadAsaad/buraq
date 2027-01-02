@@ -1,6 +1,6 @@
 # Buraq 3 development preview
 
-Use Quds commit `ee5b2fd` on branch `buraq-3` for generic reference classes and specialized closures. With both checkouts side by side, run from the Buraq root on Linux x86-64.
+Use Quds commit `2ac774c` on branch `buraq-3` for generic reference classes and specialized closures. With both checkouts side by side, run from the Buraq root on Linux x86-64.
 
 ```sh
 make -C ../quds build
@@ -20,3 +20,5 @@ Use the example manifests for imports. The old umbrella and CLI still target the
 Run the interactive two-window counter with `(cd examples/counter && quds run src/main.quds)`. Click either window to increment both counts. Close both to exit. The --windows test uses Python 3 and xwininfo on an isolated Xvfb display without a window manager. Keep other applications off this test display.
 
 For the complete Linux check use `tests/composited.sh`. Install Xvfb, xcompmgr, xwininfo and libXtst.so.6 in addition to the dependencies above. The script allocates an isolated display, runs the window suite and checks composited pixels and XTest pointer routing. Run the overlay fixture only through this script.
+
+Try the [transparent X11 control](TRANSPARENT_WINDOWS.md) to exercise drag handling and native click-through.

@@ -17,3 +17,6 @@ See [test results](TEST_RESULTS.md) and [next session](NEXT_SESSION.md). No rele
 - [x] Generic reference classes and per-specialization closures in Quds ee5b2fd. Buraq 3 buraq_state now exports ValueNotifier<T>. buraq_view binds a typed formatter with bind<T>. Counter and hybrid examples use the new API. See TEST_RESULTS.md for coverage.
 - [x] Per-view widget taps and Linux primary input routing. See tests/view and tests/counter_x11.py.
 - [x] Primary pointer movement threshold, drag updates and cancellation. See tests/view and tests/counter_x11.py.
+
+- [x] Quds 2ac774c releases temporary if-let values on early exits. See tests/conformance/optional_exit.quds in Quds.
+- [x] Widget placement, RGBA backgrounds and draggable transparent X11 example. See tests/view and tests/drag_x11.py.

@@ -1,5 +1,5 @@
 # Resume
 
-Run tests/composited.sh with Quds ee5b2fd or later. Both counter windows now share a `ValueNotifier<int>`. Window.redraw flushes pending label changes. Preserve the tests for coalescing, unsubscribed views and cleanup.
+Run tests/composited.sh with Quds 2ac774c or later. Both counter windows now share a `ValueNotifier<int>`. Window.redraw flushes pending label changes. Preserve the tests for coalescing, unsubscribed views and cleanup.
 
-Fix Quds temporary optional cleanup on early return. Then integrate ui.Drag into a transparent floating control and update its native input region on motion.
+Add deterministic frame timing and reduced motion for a fullscreen version of examples/transparent_window. Keep idle windows asleep and verify X Shape bounds during animation. The existing example is windowed. Run tests/composited.sh on a private display.
