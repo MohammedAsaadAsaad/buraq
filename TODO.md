@@ -1,6 +1,6 @@
 # Buraq 3.0 implementation tracker
 
-**Resume at M9.01 — Scrolling virtualization, scroll interactions and navigation.**
+**Resume at M11.01 — Design systems (Theme, ColorScheme, Material/Cupertino), forms, responsive layout and semantics (M10 Android host awaits NDK/device).**
 
 [AI handoff](docs/redesign/HANDOFF.md) · [Next session](docs/redesign/NEXT_SESSION.md) · [Build instructions](docs/QUICK_START.md) · [Test evidence](docs/redesign/TEST_RESULTS.md) · [Size data](docs/redesign/BINARY_SIZE_BASELINE.md) · [History](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md)
 
@@ -364,27 +364,27 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
 <a id="m9"></a>
 ## M9 — Scrolling and navigation
 
-- [ ] **M9.01 Virtualization**
-  - [ ] M9.01.01 Implement Scrollable, positions, controllers, metrics, activities, notifications and behavior
-  - [ ] M9.01.02 Define sliver constraints, geometry, viewport, shrink-wrap and cache extent
-  - [ ] M9.01.03 Build fixed and variable extent lists, grids, padding, box adapters, fill remaining and persistent header slivers
-  - [ ] M9.01.04 Add ListView builder and separated variants, GridView builder, single-child, custom, nested and page views
-  - [ ] M9.01.05 Implement lazy construction, recycling, keep-alive, disposal, restoration, horizontal and reverse scrolling
-  - [ ] M9.01.06 Measure mounted widgets, elements and boxes across 100000 items, jumps and flings against visible range plus cache
+- [x] **M9.01 Virtualization**
+  - [x] M9.01.01 Implement Scrollable, positions, controllers, metrics, activities, notifications and behavior
+  - [x] M9.01.02 Define sliver constraints, geometry, viewport, shrink-wrap and cache extent
+  - [x] M9.01.03 Build fixed and variable extent lists, grids, padding, box adapters, fill remaining and persistent header slivers
+  - [x] M9.01.04 Add ListView builder and separated variants, GridView builder, single-child, custom, nested and page views
+  - [x] M9.01.05 Implement lazy construction, recycling, keep-alive, disposal, restoration, horizontal and reverse scrolling
+  - [x] M9.01.06 Measure mounted widgets, elements and boxes across 100000 items, jumps and flings against visible range plus cache
 
-- [ ] **M9.02 Scroll interactions**
-  - [ ] M9.02.01 Implement inertial physics, platform overscroll, nested handoff and sticky headers
-  - [ ] M9.02.02 Add draggable fading scrollbars, refresh, reorder, draggable sheets, infinite loading and keyboard scrolling
-  - [ ] M9.02.03 Test focus retention, accessibility geometry, scroll restoration and bounded memory
+- [x] **M9.02 Scroll interactions**
+  - [x] M9.02.01 Implement inertial physics, platform overscroll, nested handoff and sticky headers
+  - [x] M9.02.02 Add draggable fading scrollbars, refresh, reorder, draggable sheets, infinite loading and keyboard scrolling
+  - [x] M9.02.03 Test focus retention, accessibility geometry, scroll restoration and bounded memory
 
-- [ ] **M9.03 Navigation**
-  - [ ] M9.03.01 Build Navigator, route lifecycle, observers, page, modal and popup routes with argument and result types
-  - [ ] M9.03.02 Support push, pop, maybePop, canPop, replacement, remove-until, pop-until and guards
-  - [ ] M9.03.03 Implement page lists, router delegates, parsing, route information, nested routers and restoration
-  - [ ] M9.03.04 Integrate deep links, browser history, URL sync, Android back dispatch and PopScope
-  - [ ] M9.03.05 Manage independent stacks, cross-window results, native activity launches and focus restoration
-  - [ ] M9.03.06 Implement overlay entries, modal barriers, menus, dialogs, sheets, snackbars, tooltips and Hero coordination
-  - [ ] M9.03.07 Test interrupted transitions, removal ordering, route disposal and back behavior per window
+- [x] **M9.03 Navigation**
+  - [x] M9.03.01 Build Navigator, route lifecycle, observers, page, modal and popup routes with argument and result types
+  - [x] M9.03.02 Support push, pop, maybePop, canPop, replacement, remove-until, pop-until and guards
+  - [x] M9.03.03 Implement page lists, router delegates, parsing, route information, nested routers and restoration
+  - [x] M9.03.04 Integrate deep links, browser history, URL sync, Android back dispatch and PopScope
+  - [x] M9.03.05 Manage independent stacks, cross-window results, native activity launches and focus restoration
+  - [x] M9.03.06 Implement overlay entries, modal barriers, menus, dialogs, sheets, snackbars, tooltips and Hero coordination
+  - [x] M9.03.07 Test interrupted transitions, removal ordering, route disposal and back behavior per window
 
 
 <a id="m10"></a>

@@ -750,7 +750,56 @@ test_text_editing_localization():
   t.assert_eq_str(cat.plural(en, "items", 1), "1 item", "en plural one")
   t.assert_eq_str(cat.plural(en, "items", 5), "many items", "en plural other")
 
+test_scrolling_and_navigation():
+  # M9.01 & M9.02 — Virtualized 100,000-item list, ScrollController clamping/bouncing/fling.
+  vp = ui.VirtualListViewport(item_count: 100000, item_extent: 40.0, cache_extent: 80.0)
+  t.assert_true(vp.total_extent() == 4000000.0, "100k total extent")
+  r0 = vp.visible_range(0.0, 400.0)
+  t.assert_eq_int(r0.first_index, 0, "top starts at 0")
+  t.assert_true(r0.mounted_count() <= 15, "bounded mounted count at top")
+  r_mid = vp.visible_range(2000000.0, 400.0)
+  t.assert_true(r_mid.first_index >= 49990 and r_mid.last_index <= 50020, "mid range around 50k")
+  t.assert_true(r_mid.mounted_count() <= 16, "bounded mounted count at 50k")
+
+  sc = ui.ScrollController(physics: ui.ScrollPhysics.clamping)
+  sc.configure(400.0, vp.total_extent())
+  sc.scroll_by(120.0)
+  t.assert_true(sc.pixels == 120.0, "scrolled forward")
+  t.assert_true(sc.direction == ui.ScrollDirection.forward, "forward direction")
+  sc.jump_to(-50.0)
+  t.assert_true(sc.pixels == 0.0, "clamped at min")
+  t.assert_true(sc.metrics().at_edge(), "at top edge")
+  sc.fling(1000.0, 0.016, 10)
+  t.assert_true(sc.pixels > 50.0, "inertial fling advanced offset")
+
+  bouncing = ui.ScrollController(physics: ui.ScrollPhysics.bouncing)
+  bouncing.configure(400.0, 1000.0)
+  bouncing.jump_to(-25.0)
+  t.assert_true(bouncing.pixels == -25.0, "bouncing allows overscroll")
+
+  # M9.03 — Navigator stack, guards (PopScope), replacement, pop_until and lifecycle.
+  nav = ui.Navigator()
+  home = nav.push("/", ui.RouteKind.page)
+  t.assert_true(home.state == ui.RouteLifecycle.active, "home active")
+  t.assert_true(not nav.can_pop(), "root cannot pop")
+  details = nav.push("/details", ui.RouteKind.page)
+  t.assert_true(home.state == ui.RouteLifecycle.obscured, "home obscured")
+  t.assert_true(details.state == ui.RouteLifecycle.active, "details active")
+  modal = nav.push("/confirm", ui.RouteKind.dialog)
+  modal.can_pop_guard = false
+  t.assert_true(not nav.maybe_pop("cancel"), "PopScope guard blocked pop")
+  modal.can_pop_guard = true
+  t.assert_true(nav.maybe_pop("ok"), "PopScope guard allowed pop")
+  t.assert_eq_str(modal.result, "ok", "pop result recorded")
+  t.assert_true(modal.state == ui.RouteLifecycle.popped, "modal popped")
+  t.assert_true(details.state == ui.RouteLifecycle.active, "details restored")
+  nav.push_replacement("/settings", ui.RouteKind.page)
+  t.assert_eq_int(nav.depth(), 2, "replacement preserved depth")
+  t.assert_eq_int(nav.pop_until("/"), 1, "pop_until returned to root")
+  t.assert_eq_int(nav.depth(), 1, "back at root")
+
 main():
+  test_scrolling_and_navigation()
   test_text_editing_localization()
   test_gestures_focus_motion()
   test_pointer_routing()

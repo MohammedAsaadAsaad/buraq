@@ -2080,3 +2080,216 @@ public class LocalizationCatalog:
       return candidate
     return lookup(locale, key + ".other")
 
+# M9.01 & M9.02 — Virtualized scrolling, metrics, physics and inertial fling.
+
+public enum ScrollPhysics:
+  clamping
+  bouncing
+  never_scroll
+
+public enum ScrollDirection:
+  idle
+  forward
+  reverse
+
+public class ScrollMetrics:
+  pixels: double = 0.0
+  min_extent: double = 0.0
+  max_extent: double = 0.0
+  viewport_extent: double = 0.0
+  axis: Axis = Axis.vertical
+
+  at_edge() -> bool:
+    return pixels <= min_extent or pixels >= max_extent
+
+  extent_before() -> double:
+    if pixels <= min_extent:
+      return 0.0
+    return pixels - min_extent
+
+  extent_after() -> double:
+    if pixels >= max_extent:
+      return 0.0
+    return max_extent - pixels
+
+public class ScrollController:
+  var pixels: double = 0.0
+  var min_extent: double = 0.0
+  var max_extent: double = 0.0
+  var viewport_extent: double = 0.0
+  var physics: ScrollPhysics = ScrollPhysics.clamping
+  var direction: ScrollDirection = ScrollDirection.idle
+  var velocity: double = 0.0
+
+  configure(viewport: double, content_extent: double):
+    viewport_extent = viewport
+    min_extent = 0.0
+    var max_e = content_extent - viewport
+    if max_e < 0.0:
+      max_e = 0.0
+    max_extent = max_e
+    if physics == ScrollPhysics.clamping:
+      if pixels < min_extent:
+        pixels = min_extent
+      if pixels > max_extent:
+        pixels = max_extent
+
+  jump_to(offset: double):
+    if physics == ScrollPhysics.never_scroll:
+      return
+    var target = offset
+    if physics == ScrollPhysics.clamping:
+      if target < min_extent:
+        target = min_extent
+      if target > max_extent:
+        target = max_extent
+    if target > pixels:
+      direction = ScrollDirection.forward
+    else if target < pixels:
+      direction = ScrollDirection.reverse
+    else:
+      direction = ScrollDirection.idle
+    pixels = target
+
+  scroll_by(delta: double):
+    jump_to(pixels + delta)
+
+  fling(initial_velocity: double, dt: double = 0.016, steps: int = 10):
+    if physics == ScrollPhysics.never_scroll:
+      return
+    velocity = initial_velocity
+    var i = 0
+    while i < steps:
+      scroll_by(velocity * dt)
+      velocity = velocity * 0.85
+      i = i + 1
+
+  metrics(axis: Axis = Axis.vertical) -> ScrollMetrics:
+    return ScrollMetrics(pixels: pixels, min_extent: min_extent, max_extent: max_extent, viewport_extent: viewport_extent, axis: axis)
+
+public class VirtualRange:
+  first_index: int = 0
+  last_index: int = -1
+
+  mounted_count() -> int:
+    if last_index < first_index:
+      return 0
+    return last_index - first_index + 1
+
+public class VirtualListViewport:
+  item_count: int = 0
+  item_extent: double = 40.0
+  cache_extent: double = 100.0
+  reverse: bool = false
+
+  total_extent() -> double:
+    return (item_count to double) * item_extent
+
+  visible_range(scroll_offset: double, viewport_extent: double) -> VirtualRange:
+    if item_count <= 0 or item_extent <= 0.0 or viewport_extent <= 0.0:
+      return VirtualRange(first_index: 0, last_index: -1)
+    var start_px = scroll_offset - cache_extent
+    if start_px < 0.0:
+      start_px = 0.0
+    var end_px = scroll_offset + viewport_extent + cache_extent
+    var first = (start_px / item_extent) to int
+    var last = (end_px / item_extent) to int
+    if first < 0:
+      first = 0
+    if last >= item_count:
+      last = item_count - 1
+    if first > last:
+      return VirtualRange(first_index: 0, last_index: -1)
+    return VirtualRange(first_index: first, last_index: last)
+
+# M9.03 — Navigation, routes, guards and lifecycle.
+
+public enum RouteKind:
+  page
+  modal
+  popup
+  dialog
+
+public enum RouteLifecycle:
+  created
+  active
+  obscured
+  popped
+
+public class RouteEntry:
+  name: String = "/"
+  kind: RouteKind = RouteKind.page
+  var state: RouteLifecycle = RouteLifecycle.created
+  var result: String = ""
+  var can_pop_guard: bool = true
+
+public class Navigator:
+  var stack: List<RouteEntry> = []
+
+  depth() -> int:
+    return stack.len
+
+  can_pop() -> bool:
+    return stack.len > 1
+
+  current() -> RouteEntry?:
+    if stack.len == 0:
+      return null
+    return stack[stack.len - 1]
+
+  push(name: String, kind: RouteKind = RouteKind.page) -> RouteEntry:
+    if stack.len > 0:
+      stack[stack.len - 1].state = RouteLifecycle.obscured
+    entry = RouteEntry(name: name, kind: kind, state: RouteLifecycle.active)
+    stack.add(entry)
+    return entry
+
+  pop(result: String = "") -> RouteEntry?:
+    if stack.len <= 1:
+      return null
+    last_idx = stack.len - 1
+    removed = stack[last_idx]
+    removed.state = RouteLifecycle.popped
+    removed.result = result
+    var kept: List<RouteEntry> = []
+    var i = 0
+    while i < last_idx:
+      kept.add(stack[i])
+      i = i + 1
+    stack = kept
+    if stack.len > 0:
+      stack[stack.len - 1].state = RouteLifecycle.active
+    return removed
+
+  maybe_pop(result: String = "") -> bool:
+    if not can_pop():
+      return false
+    top = stack[stack.len - 1]
+    if not top.can_pop_guard:
+      return false
+    pop(result)
+    return true
+
+  push_replacement(name: String, kind: RouteKind = RouteKind.page) -> RouteEntry:
+    if stack.len > 0:
+      last_idx = stack.len - 1
+      stack[last_idx].state = RouteLifecycle.popped
+      var kept: List<RouteEntry> = []
+      var i = 0
+      while i < last_idx:
+        kept.add(stack[i])
+        i = i + 1
+      stack = kept
+    return push(name, kind)
+
+  pop_until(target_name: String) -> int:
+    var count = 0
+    while stack.len > 1:
+      top = stack[stack.len - 1]
+      if top.name == target_name:
+        break
+      pop()
+      count = count + 1
+    return count
+
+
