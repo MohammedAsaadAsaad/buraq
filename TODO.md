@@ -657,24 +657,24 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [x] D.04.06 Write and validate `docs/RENDERING.md`
   - [x] D.04.07 Complete and verify [docs/LAYOUT.md](docs/LAYOUT.md)
 
-- [ ] **D.05 State and interaction**
+- [x] **D.05 State and interaction**
   - [x] D.05.01 Complete and verify [docs/STATE_MANAGEMENT.md](docs/STATE_MANAGEMENT.md)
-  - [ ] D.05.02 Write and validate `docs/BUILD_CONTEXT.md`
-  - [ ] D.05.03 Write and validate `docs/LIFECYCLE.md`
-  - [ ] D.05.04 Write and validate `docs/KEYS_AND_IDENTITY.md`
+  - [x] D.05.02 Write and validate `docs/BUILD_CONTEXT.md`
+  - [x] D.05.03 Write and validate `docs/LIFECYCLE.md`
+  - [x] D.05.04 Write and validate `docs/KEYS_AND_IDENTITY.md`
   - [x] D.05.05 Complete and verify [docs/ANIMATIONS.md](docs/ANIMATIONS.md)
   - [x] D.05.06 Complete and verify [docs/GESTURES.md](docs/GESTURES.md)
-  - [ ] D.05.07 Write and validate `docs/NAVIGATION.md`
-  - [ ] D.05.08 Write and validate `docs/SCROLLING.md`
+  - [x] D.05.07 Write and validate `docs/NAVIGATION.md`
+  - [x] D.05.08 Write and validate `docs/SCROLLING.md`
 
-- [ ] **D.06 Design and language**
-  - [ ] D.06.01 Write and validate `docs/THEMING.md`
-  - [ ] D.06.02 Write and validate `docs/MATERIAL.md`
-  - [ ] D.06.03 Write and validate `docs/CUPERTINO.md`
+- [x] **D.06 Design and language**
+  - [x] D.06.01 Write and validate `docs/THEMING.md`
+  - [x] D.06.02 Write and validate `docs/MATERIAL.md`
+  - [x] D.06.03 Write and validate `docs/CUPERTINO.md`
   - [x] D.06.04 Complete and verify [docs/TEXT_AND_TYPOGRAPHY.md](docs/TEXT_AND_TYPOGRAPHY.md)
-  - [ ] D.06.05 Write and validate `docs/INTERNATIONALIZATION.md`
+  - [x] D.06.05 Write and validate `docs/INTERNATIONALIZATION.md`
   - [x] D.06.06 Write and validate `docs/ARABIC_AND_RTL.md`
-  - [ ] D.06.07 Write and validate `docs/ACCESSIBILITY.md`
+  - [x] D.06.07 Write and validate `docs/ACCESSIBILITY.md`
 
 - [ ] **D.07 Extension guides**
   - [ ] D.07.01 Write and validate `docs/ASSETS.md`
