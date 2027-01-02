@@ -676,22 +676,22 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [x] D.06.06 Write and validate `docs/ARABIC_AND_RTL.md`
   - [x] D.06.07 Write and validate `docs/ACCESSIBILITY.md`
 
-- [ ] **D.07 Extension guides**
-  - [ ] D.07.01 Write and validate `docs/ASSETS.md`
-  - [ ] D.07.02 Write and validate `docs/PLUGINS.md`
-  - [ ] D.07.03 Write and validate `docs/PLATFORM_INTEGRATION.md`
-  - [ ] D.07.04 Write and validate `docs/CUSTOM_WIDGETS.md`
-  - [ ] D.07.05 Write and validate `docs/CUSTOM_RENDER_OBJECTS.md`
-  - [ ] D.07.06 Write and validate `docs/CUSTOM_PAINTER.md`
+- [x] **D.07 Extension guides**
+  - [x] D.07.01 Write and validate `docs/ASSETS.md`
+  - [x] D.07.02 Write and validate `docs/PLUGINS.md`
+  - [x] D.07.03 Write and validate `docs/PLATFORM_INTEGRATION.md`
+  - [x] D.07.04 Write and validate `docs/CUSTOM_WIDGETS.md`
+  - [x] D.07.05 Write and validate `docs/CUSTOM_RENDER_OBJECTS.md`
+  - [x] D.07.06 Write and validate `docs/CUSTOM_PAINTER.md`
 
-- [ ] **D.08 Development and migration**
+- [x] **D.08 Development and migration**
   - [x] D.08.01 Write and validate `docs/TESTING.md`
-  - [ ] D.08.02 Write and validate `docs/DEBUGGING.md`
-  - [ ] D.08.03 Write and validate `docs/PERFORMANCE.md`
+  - [x] D.08.02 Write and validate `docs/DEBUGGING.md`
+  - [x] D.08.03 Write and validate `docs/PERFORMANCE.md`
   - [x] D.08.04 Write and validate `docs/CLI.md`
-  - [ ] D.08.05 Write and validate `docs/MIGRATION_FROM_2_X.md`
-  - [ ] D.08.06 Write and validate `docs/FLUTTER_TO_BURAQ.md`
-  - [ ] D.08.07 Write and validate `docs/CONTRIBUTING.md`
+  - [x] D.08.05 Write and validate `docs/MIGRATION_FROM_2_X.md`
+  - [x] D.08.06 Write and validate `docs/FLUTTER_TO_BURAQ.md`
+  - [x] D.08.07 Write and validate `docs/CONTRIBUTING.md`
 
 - [ ] **D.09 Publication records**
   - [ ] D.09.01 Expand Flutter mapping with idiomatic Quds syntax, composition, state ownership, services, windows, overlays, lifecycle differences and runnable samples
