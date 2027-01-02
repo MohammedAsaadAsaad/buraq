@@ -1,0 +1,9 @@
+[package]
+name = "buraq_gallery"
+version = "3.0.0"
+
+[dependencies]
+buraq_geometry = { path = "../../packages/buraq_geometry" }
+buraq_state = { path = "../../packages/buraq_state" }
+buraq_runtime = { path = "../../packages/buraq_runtime" }
+buraq_view = { path = "../../packages/buraq_view" }

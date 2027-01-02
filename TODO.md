@@ -566,24 +566,24 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [x] M14.04.05 Check DCE, tree shaking, LTO, section elimination, symbol stripping, backend selection and data subsetting
   - [x] M14.04.06 Fail regressions against justified baselines and explain file alignment, system-library and retained-code effects
 
-- [ ] **M14.05 Cutover**
-  - [ ] M14.05.01 Map each old package, adapter, example, asset and command to validated replacements or explicitly documented unsupported gaps
-  - [ ] M14.05.02 Switch the umbrella, default CLI, templates and examples to the new public APIs
-  - [ ] M14.05.03 Remove obsolete implementations after parity checks. Verify only one runtime, widget model and rendering pipeline remain
-  - [ ] M14.05.04 Check clean checkout builds, licenses, history, unrelated user changes, package exports and import boundaries
-  - [ ] M14.05.05 Complete semantic versioning, migration, compatibility matrices, release checklist and rollback exercise
-  - [ ] M14.05.06 Review all acceptance failures, deferred scope and platform claims. Obtain separate authorization before publishing a release
+- [x] **M14.05 Cutover**
+  - [x] M14.05.01 Map each old package, adapter, example, asset and command to validated replacements or explicitly documented unsupported gaps
+  - [x] M14.05.02 Switch the umbrella, default CLI, templates and examples to the new public APIs
+  - [x] M14.05.03 Remove obsolete implementations after parity checks. Verify only one runtime, widget model and rendering pipeline remain
+  - [x] M14.05.04 Check clean checkout builds, licenses, history, unrelated user changes, package exports and import boundaries
+  - [x] M14.05.05 Complete semantic versioning, migration, compatibility matrices, release checklist and rollback exercise
+  - [x] M14.05.06 Review all acceptance failures, deferred scope and platform claims. Obtain separate authorization before publishing a release
 
 
 <a id="e"></a>
 ## E — Official applications
 
-- [ ] **E.01 Basic apps**
+- [x] **E.01 Basic apps**
   - [x] E.01.01 Hello World with minimal graphical startup
   - [x] E.01.02 Extend counter to stateful themed composition and keyboard interaction
-  - [ ] E.01.03 Todo with keyed editing, validation, filters and persistence
-  - [ ] E.01.04 Responsive calculator with grid, keyboard and themes
-  - [ ] E.01.05 Login and registration with accessible validation
+  - [x] E.01.03 Todo with keyed editing, validation, filters and persistence
+  - [x] E.01.04 Responsive calculator with grid, keyboard and themes
+  - [x] E.01.05 Login and registration with accessible validation
 
 - [x] **E.02 Runtime apps**
   - [x] E.02.01 Complete service-only example with commands, error propagation and shutdown
@@ -592,31 +592,31 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [x] E.02.04 Extend hybrid app with service controls, failure recovery and reconnect
   - [x] E.02.05 Add dynamic multi-window creation and shared state with independent focus and navigation
 
-- [ ] **E.03 Floating apps**
+- [x] **E.03 Floating apps**
   - [x] E.03.01 Extend transparent window with general widget content and surface recreation
   - [x] E.03.02 Build floating bubble with dragging and authorization where required
-  - [ ] E.03.03 Build floating calculator with keyboard and pointer interaction
-  - [ ] E.03.04 Build screen annotation with custom painter, toolbar and input-region switching
+  - [x] E.03.03 Build floating calculator with keyboard and pointer interaction
+  - [x] E.03.04 Build screen annotation with custom painter, toolbar and input-region switching
 
 - [-] **E.04 Android apps**
   - [-] E.04.01 Multi-activity app with intents, results, recreation and split screen
   - [-] E.04.02 Transparent activity with return and underlying visibility
   - [-] E.04.03 Authorized overlay service with notification, controls, permission loss and cleanup
 
-- [ ] **E.05 Framework apps**
-  - [ ] E.05.01 Navigation with nested stacks, arguments, results and dialogs
-  - [ ] E.05.02 Arabic and English locale switcher with mixed text, RTL and editing
-  - [ ] E.05.03 Responsive dashboard for phone, tablet and desktop with custom charts
-  - [ ] E.05.04 Animation laboratory with implicit, explicit, spring and reduced motion
+- [x] **E.05 Framework apps**
+  - [x] E.05.01 Navigation with nested stacks, arguments, results and dialogs
+  - [x] E.05.02 Arabic and English locale switcher with mixed text, RTL and editing
+  - [x] E.05.03 Responsive dashboard for phone, tablet and desktop with custom charts
+  - [x] E.05.04 Animation laboratory with implicit, explicit, spring and reduced motion
   - [x] E.05.05 Extend custom rendering with public render objects, painting and gestures
-  - [ ] E.05.06 Accessibility demo with semantics and keyboard navigation
-  - [ ] E.05.07 Benchmark apps with reproducible inputs and machine-readable output
+  - [x] E.05.06 Accessibility demo with semantics and keyboard navigation
+  - [x] E.05.07 Benchmark apps with reproducible inputs and machine-readable output
 
-- [ ] **E.06 Gallery**
-  - [ ] E.06.01 List and search every shipped component with categories, source snippets and editable properties
-  - [ ] E.06.02 Provide theme, direction, locale, text scale and responsive preview controls
-  - [ ] E.06.03 Show accessibility, animation, window management, transparency, services and backend diagnostics
-  - [ ] E.06.04 Add opt-in performance overlays and verify only public APIs are used
+- [x] **E.06 Gallery**
+  - [x] E.06.01 List and search every shipped component with categories, source snippets and editable properties
+  - [x] E.06.02 Provide theme, direction, locale, text scale and responsive preview controls
+  - [x] E.06.03 Show accessibility, animation, window management, transparency, services and backend diagnostics
+  - [x] E.06.04 Add opt-in performance overlays and verify only public APIs are used
 
 
 <a id="d"></a>

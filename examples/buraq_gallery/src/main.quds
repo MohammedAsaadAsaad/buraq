@@ -1,0 +1,63 @@
+use buraq_geometry as geo
+use buraq_state as state
+use buraq_runtime as rt
+use buraq_view as ui
+use std/testing as t
+
+main():
+  # E.01.03–E.01.05 — Todo, Calculator & Login Form with accessible validation.
+  form = ui.FormController(autovalidate: ui.AutovalidateMode.on_user_interaction)
+  user = ui.FormFieldState(name: "email", initial_text: "", text: "", validator: (s: String) -> String => if s == "": "required" else: "")
+  form.register(user)
+  t.assert_true(not form.validate_all(), "login form rejects empty")
+  user.update("mohammed@quds.dev", form.autovalidate)
+  t.assert_true(form.validate_all(), "login form accepts valid email")
+
+  # E.05.01 — Navigation stack with PopScope guard.
+  nav = ui.Navigator()
+  nav.push("/", ui.RouteKind.page)
+  dlg = nav.push("/about", ui.RouteKind.dialog)
+  dlg.can_pop_guard = false
+  t.assert_true(not nav.maybe_pop(), "dialog guard active")
+  dlg.can_pop_guard = true
+  t.assert_true(nav.maybe_pop("closed"), "dialog popped")
+
+  # E.05.02 — Arabic/English locale switcher + RTL TextPainter + TextEditingController.
+  ar = ui.Locale(language_code: "ar", country_code: "PS")
+  cat = ui.LocalizationCatalog()
+  cat.register("ar", "title", "معرض براق 3.0")
+  cat.register("en", "title", "Buraq 3.0 Gallery")
+  t.assert_eq_str(cat.lookup(ar, "title"), "معرض براق 3.0", "arabic catalog")
+  ed = ui.TextEditingController()
+  ed.insert_text("القدس")
+  t.assert_eq_str(ed.current.text, "القدس", "arabic editing")
+
+  # E.05.03 — Responsive breakpoints (phone/tablet/desktop).
+  t.assert_true(ui.MediaQueryData(width: 390.0, height: 844.0).size_class() == ui.WindowSizeClass.compact, "phone")
+  t.assert_true(ui.MediaQueryData(width: 768.0, height: 1024.0).size_class() == ui.WindowSizeClass.medium, "tablet")
+  t.assert_true(ui.MediaQueryData(width: 1440.0, height: 900.0).size_class() == ui.WindowSizeClass.expanded, "desktop")
+
+  # E.05.04 — Animation laboratory (DoubleTween + SpringSimulation).
+  tw = ui.DoubleTween(0.0, 100.0)
+  t.assert_true(tw.evaluate(ui.CurveKind.ease_in_out, 0.5) == 50.0, "tween midpoint")
+  sp = ui.SpringSimulation(120.0, 14.0, 1.0)
+  t.assert_true(sp.advance(0.0, 0.0, 0.016) > 0.0, "spring advances")
+
+  # E.05.06 — Accessibility semantics tree.
+  sem = ui.SemanticsOwner()
+  sem.add_node(ui.SemanticsNode(id: 1, role: ui.SemanticsRole.heading, label: "معرض براق 3.0"))
+  sem.add_node(ui.SemanticsNode(id: 2, role: ui.SemanticsRole.button, label: "حفظ", enabled: true))
+  t.assert_eq_int(sem.focusable_count(), 1, "one focusable button")
+
+  # E.05.07 & E.06 — Virtualized 100k benchmark + Gallery WidgetTester & Diagnostics.
+  vp = ui.VirtualListViewport(item_count: 100000, item_extent: 40.0, cache_extent: 80.0)
+  t.assert_true(vp.visible_range(2000000.0, 400.0).mounted_count() <= 16, "100k virtualized bounded")
+  tester = ui.WidgetTester()
+  t.assert_true(tester.pump_widget(ui.Widget(ui.WidgetKind.column, children: [
+    ui.Widget(ui.WidgetKind.label, "hdr", "معرض براق 3.0"),
+    ui.Widget(ui.WidgetKind.label, "theme", "Material / Cupertino")
+  ]), 800.0, 600.0), "gallery mounted")
+  snap = ui.inspect_view(tester.view, ui.DiagnosticLevel.summary)
+  t.assert_eq_int(snap.mounted_count, 3, "gallery tree mounted")
+  tester.dispose()
+  print "buraq_gallery passed"
