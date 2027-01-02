@@ -145,6 +145,8 @@ public class Scaffold extends w.StatelessWidget implements w.Widget:
   var app_bar: w.Widget? = missing
   var body: w.Widget
   var bottom_nav: w.Widget? = missing
+  var drawer: w.Widget? = missing
+  var drawer_open: bool = false
   var modal_overlay: w.Widget? = missing
 
   widget_type() -> String = "Scaffold"
@@ -206,6 +208,10 @@ public class Scaffold extends w.StatelessWidget implements w.Widget:
         )
       ))
 
+    if drawer_open:
+      if let dr = drawer:
+        layers.add(dr)
+
     if let modal = modal_overlay:
       layers.add(modal)
 
@@ -222,22 +228,22 @@ public class Card extends w.StatelessWidget implements w.Widget:
   var child: w.Widget
   var variant: int = CARD_FILLED
   var padding: pt.EdgeInsets = pt.insets_all(16.0)
-  var radius: double = 18.0
+  var radius: double = 12.0
   var custom_bg: u32 = 0 to u32
 
   widget_type() -> String = "Card"
   build(ctx: w.BuildContext) -> w.Widget?:
     c = ctx.colors()
     var bg = if custom_bg != (0 to u32): custom_bg else: c.surface
-    var brd = pt.BorderSide(color: c.outline, width: 0.8)
+    var brd = pt.BorderSide()
     var sh = pt.BoxShadow()
     if variant == CARD_ELEVATED:
       bg = if custom_bg != (0 to u32): custom_bg else: c.surface_high
       brd = pt.BorderSide()
-      sh = pt.BoxShadow(color: c.shadow_col, blur_radius: 12.0, offset_y: 3.0)
+      sh = pt.BoxShadow(color: c.shadow_col, blur_radius: 10.0, offset_y: 2.0)
     else if variant == CARD_OUTLINED:
       bg = if custom_bg != (0 to u32): custom_bg else: c.bg
-      brd = pt.BorderSide(color: c.outline, width: 1.2)
+      brd = pt.BorderSide(color: c.outline, width: 1.0)
     return w.Container(
       decoration: pt.BoxDecoration(
         color: bg,
@@ -381,13 +387,13 @@ public class Badge extends w.StatelessWidget implements w.Widget:
   widget_type() -> String = "Badge"
   build(ctx: w.BuildContext) -> w.Widget?:
     c = ctx.colors()
-    bg = if accent != (0 to u32): accent else: c.secondary_container
-    fg = if accent != (0 to u32): c.on_primary else: c.on_secondary_container
+    bg = if accent != (0 to u32): accent else: core.rgb(179, 38, 30)
+    fg = core.rgb(255, 255, 255)
     return w.Container(
-      decoration: pt.BoxDecoration(color: bg, border_radius: pt.radius_all(10.0)),
+      decoration: pt.BoxDecoration(color: bg, border_radius: pt.radius_all(9.0)),
       has_decoration: true,
-      padding: pt.insets_sym(9.0, 3.0),
-      child: w.Text(data: label, style: pt.TextSpec(font_size: 11.5, weight: pt.WEIGHT_SEMIBOLD, color: fg), max_lines: 1)
+      padding: pt.insets_sym(7.0, 2.0),
+      child: w.Text(data: label, style: pt.TextSpec(font_size: 11.0, weight: pt.WEIGHT_SEMIBOLD, color: fg), max_lines: 1)
     )
 
 public class CircleAvatar extends w.StatelessWidget implements w.Widget:
@@ -519,7 +525,10 @@ public class ListTile extends w.StatelessWidget implements w.Widget:
     return w.GestureDetector(
       on_tap: on_tap,
       ink_ripple: true,
-      child: w.Row(children: kids, cross_align: pt.CROSS_CENTER, spacing: 12.0)
+      child: w.Padding(
+        padding: pt.insets_sym(4.0, 8.0),
+        child: w.Row(children: kids, cross_align: pt.CROSS_CENTER, spacing: 12.0)
+      )
     )
 
 # =========================================================================
@@ -656,3 +665,97 @@ public class FloatingMiniHud extends w.StatelessWidget implements w.Widget:
       on_dismiss: on_dismiss,
       child: w.Padding(padding: pt.insets_sym(16.0, 12.0), child: child)
     )
+
+# =========================================================================
+# 12. NavigationDrawer (Authentic Material 3 Side Drawer, RTL-Aware!)
+# =========================================================================
+public value class NavigationDrawerDestination:
+  label: String = ""
+  icon_cp: int = 0
+
+public class NavigationDrawer extends w.StatelessWidget implements w.Widget:
+  var header_title: String = ""
+  var header_subtitle: String = ""
+  var selected_index: int = 0
+  var destinations: List<NavigationDrawerDestination> = []
+  var on_select: ((int) -> void)? = missing
+  var on_dismiss: (() -> void)? = missing
+
+  widget_type() -> String = "NavigationDrawer"
+  build(ctx: w.BuildContext) -> w.Widget?:
+    c = ctx.colors()
+    rtl = ctx.is_rtl()
+    drawer_w = fnd.min_f64(ctx.media().width * 0.80, 304.0)
+
+    var items: List<w.Widget> = []
+    if header_title.byteLength > 0:
+      var h_kids: List<w.Widget> = [
+        w.Text(data: header_title, style: pt.TextSpec(font_size: 18.0, weight: pt.WEIGHT_BOLD, color: c.on_surface), max_lines: 1)
+      ]
+      if header_subtitle.byteLength > 0:
+        h_kids.add(w.Text(data: header_subtitle, style: pt.TextSpec(font_size: 12.5, color: c.on_surface_variant), max_lines: 1))
+      items.add(w.Padding(
+        padding: pt.insets_ltrb(16.0, ctx.media().safe_top + 18.0, 16.0, 14.0),
+        child: w.Column(children: h_kids, spacing: 3.0)
+      ))
+      items.add(Divider())
+
+    var i = 0
+    while i < destinations.length:
+      dest = destinations[i]
+      sel = (i == selected_index)
+      idx_cap = i
+      cb_opt = on_select
+      bg = if sel: c.secondary_container else: core.rgba(0, 0, 0, 0)
+      fg = if sel: c.on_secondary_container else: c.on_surface_variant
+      fw = if sel: pt.WEIGHT_SEMIBOLD else: pt.WEIGHT_MEDIUM
+      items.add(w.Padding(
+        padding: pt.insets_sym(12.0, 2.0),
+        child: w.GestureDetector(
+          on_tap: capture(idx_cap, cb_opt) () -> void => do_nav_select(cb_opt, idx_cap),
+          ink_ripple: true,
+          child: w.Container(
+            decoration: pt.BoxDecoration(color: bg, border_radius: pt.radius_all(28.0)),
+            has_decoration: true,
+            padding: pt.insets_sym(16.0, 13.0),
+            child: w.Row(
+              children: [
+                w.Icon(icon_cp: dest.icon_cp, size: 22.0, color: fg),
+                w.Expanded(child: w.Text(data: dest.label, style: pt.TextSpec(font_size: 14.5, weight: fw, color: fg), max_lines: 1))
+              ],
+              cross_align: pt.CROSS_CENTER,
+              spacing: 12.0
+            )
+          )
+        )
+      ))
+      i = i + 1
+
+    panel = w.Container(
+      width: drawer_w,
+      decoration: pt.BoxDecoration(
+        color: c.surface_high,
+        border_radius: pt.radius_all(16.0),
+        box_shadow: pt.BoxShadow(color: core.rgba(0, 0, 0, 100), blur_radius: 20.0, offset_y: 4.0)
+      ),
+      has_decoration: true,
+      child: w.Column(children: items, main_size: pt.MAIN_SIZE_MAX, cross_align: pt.CROSS_STRETCH, spacing: 2.0)
+    )
+
+    var row_kids: List<w.Widget> = []
+    if rtl:
+      row_kids.add(w.Expanded(child: w.GestureDetector(on_tap: on_dismiss, modal_backdrop: true, child: w.Container(color: core.rgba(0, 0, 0, 0)))))
+      row_kids.add(w.GestureDetector(child: panel))
+    else:
+      row_kids.add(w.GestureDetector(child: panel))
+      row_kids.add(w.Expanded(child: w.GestureDetector(on_tap: on_dismiss, modal_backdrop: true, child: w.Container(color: core.rgba(0, 0, 0, 0)))))
+
+    return w.Positioned(
+      left: 0.0, top: 0.0, right: 0.0, bottom: 0.0,
+      modal: true,
+      child: w.Container(
+        color: core.rgba(0, 0, 0, 110),
+        child: w.Row(children: row_kids, main_size: pt.MAIN_SIZE_MAX, cross_align: pt.CROSS_STRETCH)
+      )
+    )
+
