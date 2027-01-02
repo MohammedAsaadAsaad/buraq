@@ -18,7 +18,16 @@ public value class BoxConstraints:
   max_height: double
 
   valid() -> bool:
-    return min_width >= 0.0 and min_height >= 0.0 and max_width >= min_width and max_height >= min_height
+    return min_width >= 0.0 and min_height >= 0.0 and min_width - min_width == 0.0 and min_height - min_height == 0.0 and max_width >= min_width and max_height >= min_height
+
+  enforce(other: BoxConstraints) -> BoxConstraints:
+    if not valid() or not other.valid():
+      panic "invalid box constraints"
+    min_w = if min_width < other.min_width: other.min_width else: if min_width > other.max_width: other.max_width else: min_width
+    max_w = if max_width < other.min_width: other.min_width else: if max_width > other.max_width: other.max_width else: max_width
+    min_h = if min_height < other.min_height: other.min_height else: if min_height > other.max_height: other.max_height else: min_height
+    max_h = if max_height < other.min_height: other.min_height else: if max_height > other.max_height: other.max_height else: max_height
+    return BoxConstraints(min_w, max_w, min_h, max_h)
 
   constrain(w: double, h: double) -> Size:
     if not valid() or w != w or h != h:

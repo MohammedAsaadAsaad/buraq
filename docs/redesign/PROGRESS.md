@@ -35,4 +35,5 @@ The [master tracker](../../TODO.md) now breaks down M0–M14, official examples 
 
 - [x] M6.03.02 per-row layout boundaries, first measured baseline, vertical overflow and per-box counters. See tests/view test_boundaries. Fixed geometry and whole-window painting remain independent.
 
-- [x] M6.03.03.01 sized_box, padding, align and center. See docs/LAYOUT.md and tests/view test_single_child. Additional constraint wrappers remain open.
+- [x] M6.03.03.01 sized_box, padding, align and center. See docs/LAYOUT.md and tests/view test_single_child.
+- [x] M6.03.03.02 BoxConstraints.enforce, constrained_box and container composition. See docs/LAYOUT.md and tests/view test_constrained_container. UnconstrainedBox, LimitedBox and OverflowBox remain open.

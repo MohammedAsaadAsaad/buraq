@@ -45,3 +45,5 @@ M6.03.01 Linux Quds 2ac774c. Initial tests failed E209 and E208 for missing sizi
 M6.03.02 Linux Quds 2ac774c. New tests first reported E209 and E208 for missing diagnostics. Sanitized tests/view passed with one row pass for two changed labels, unchanged sibling and root counters, resize fallback, stale queue removal and nested baseline and overflow queries. tests/composited.sh passed.
 
 M6.03.03.01 Linux Quds 2ac774c. Initial E209 for missing sizing factories. Sanitized tests/view passed exact padded center geometry, narrow constraints, invalid configuration rejection, RTL bottom-start, exclusion of padded hit regions and reactive recentering. tests/composited.sh passed.
+
+M6.03.03.02 Linux Quds 2ac774c. Sanitized tests/view passed test_constrained_container covering intersected and incompatible nested constraints, invalid constraint rejection, container margin/background/padding/RTL alignment composition, narrow deflation, tight measurer skip and loose reactive relayout. tests/check.sh --headless and tests/composited.sh passed.

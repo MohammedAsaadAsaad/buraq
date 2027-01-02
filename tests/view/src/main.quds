@@ -2,6 +2,70 @@ use buraq_geometry as geo
 use buraq_state as state
 use buraq_view as ui
 use std/testing as t
+
+test_constrained_container() -> void:
+  v = ui.View()
+  hits = Hits()
+  btn = ui.Widget(ui.LABEL, on_tap: ui.Tap(capture(hits) () -> void => hits.add(1)))
+  # Intersecting nested constraints: outer [20..100, 10..50], inner [60..150, 30..90] -> [60..100, 30..50]
+  inner = ui.constrained_box(ui.sized_box(btn, 30.0, 20.0), geo.BoxConstraints(60.0, 150.0, 30.0, 90.0))
+  outer = ui.constrained_box(inner, geo.BoxConstraints(20.0, 100.0, 10.0, 50.0))
+  t.assert_true(v.build(ui.center(outer)), "intersecting constraints")
+  dry = v.compute_dry_layout(geo.BoxConstraints(0.0, 200.0, 0.0, 100.0))
+  t.assert_true(dry.width == 60.0 and dry.height == 30.0, "intersected dry size")
+  v.layout(200.0, 100.0)
+  outer_box = v.root.box.children[0]
+  t.assert_true(outer_box.bounds.x == 70.0 and outer_box.bounds.y == 35.0 and outer_box.bounds.width == 60.0 and outer_box.bounds.height == 30.0, "centered intersected box")
+  # Incompatible constraints: inner min > outer max clamps cleanly to outer max
+  incompat = ui.constrained_box(ui.constrained_box(btn, geo.BoxConstraints(120.0, 180.0, 70.0, 90.0)), geo.BoxConstraints(20.0, 100.0, 10.0, 50.0))
+  t.assert_true(v.build(incompat), "incompatible constraints")
+  v.layout(200.0, 100.0)
+  t.assert_true(v.root.box.bounds.width == 100.0 and v.root.box.bounds.height == 50.0, "outer clamps")
+  t.assert_true(v.root.box.children[0].bounds.width == 100.0 and v.root.box.children[0].bounds.height == 50.0, "inner clamped to outer max")
+  # Reject invalid constraints
+  t.assert_true(not v.build(ui.constrained_box(btn, geo.BoxConstraints(50.0, 40.0, 0.0, 10.0))), "reject inverted constraints")
+  t.assert_true(not v.build(ui.constrained_box(btn, geo.BoxConstraints(-1.0, 10.0, 0.0, 10.0))), "reject negative min")
+  # Container composition: margin outside background, padding inside background, directional RTL alignment
+  fill = ui.Fill(0.2, 0.4, 0.6, 1.0)
+  card = ui.container(
+    child: ui.sized_box(btn, 20.0, 10.0),
+    width: 60.0,
+    height: 30.0,
+    padding_insets: ui.Insets(4.0, 2.0, 6.0, 2.0),
+    margin: ui.Insets(10.0, 5.0, 10.0, 5.0),
+    background: fill,
+    align_x: -1.0,
+    align_y: 0.0,
+    has_align: true,
+    directional: true,
+    key: "card"
+  )
+  t.assert_true(v.build(card), "build container")
+  v.set_direction(ui.RTL)
+  v.layout(200.0, 100.0)
+  # Root is margin padding(200x100) -> constrained(60x30 at 10,5 with background) -> align(60x30) -> padding(4,2,6,2 -> inner 50x26) -> sized(20x10)
+  bg_box = v.root.box.children[0]
+  t.assert_true(bg_box.bounds.x == 10.0 and bg_box.bounds.y == 5.0 and bg_box.bounds.width == 60.0 and bg_box.bounds.height == 30.0, "margin outside background")
+  t.assert_true(bg_box.background != missing, "background attached")
+  # Narrow layout: container clamps without negative sizes
+  v.layout(12.0, 8.0)
+  t.assert_true(bg_box.bounds.width == 0.0 and bg_box.bounds.height == 0.0, "narrow container")
+  # Tight container with label does not require measurer
+  t.assert_true(v.build(ui.container(child: ui.Widget(ui.LABEL, text: "fixed"), width: 80.0, height: 24.0)), "tight container skips measurer")
+  # Loose aligned container with label requires measurer
+  title = state.ValueNotifier<String>("Latin")
+  dyn_label = ui.Widget(ui.LABEL, source: ui.bind<String>(title, (s: String) -> String => s))
+  loose_card = ui.container(child: dyn_label, constraints: geo.BoxConstraints(10.0, 100.0, 10.0, 50.0), has_align: true)
+  t.assert_true(not v.build(loose_card), "loose aligned container requires measurer")
+  fonts = Fonts()
+  v.set_measurer(ui.TextMeasurer(capture(fonts) (s: String, w: double, d: int) -> ui.LineMetrics => fonts.measure(s, w, d)))
+  t.assert_true(v.build(loose_card), "loose aligned container with measurer")
+  v.layout(120.0, 60.0)
+  title.set("عربي")
+  v.flush_changes()
+  t.assert_true(v.needs_layout, "container reactive relayout")
+  v.dispose()
+
 test_single_child() -> void:
   v = ui.View()
   hits = Hits()
@@ -304,6 +368,7 @@ test_placement() -> void:
   view.dispose()
 
 main():
+  test_constrained_container()
   test_single_child()
   test_boundaries()
   test_dry()

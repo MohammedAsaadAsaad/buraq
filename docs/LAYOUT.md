@@ -68,3 +68,10 @@ A headless view needs a measurer when alignment depends on the natural
 size of a nonempty or reactive label. A fixed-size wrapper stops that
 dependency. Invalid dimensions, negative insets and factors outside
 the supported range are rejected during build.
+
+Use `ui.constrained_box(child, limits)` to enforce additional `BoxConstraints`
+against the parent's available space. Nested constraints intersect cleanly via
+`BoxConstraints.enforce`, clamping incompatible limits to the parent bounds.
+`ui.container(...)` composes optional padding, alignment, background fill,
+constraints/width/height, and outer margin without mutating its child widget.
+

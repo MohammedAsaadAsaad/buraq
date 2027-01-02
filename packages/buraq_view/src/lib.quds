@@ -80,6 +80,7 @@ public value class Fill:
 const SIZED: int = 3
 const PADDED: int = 4
 const ALIGNED: int = 5
+const CONSTRAINED: int = 6
 
 public value class Insets:
   left: double
@@ -102,12 +103,18 @@ class SingleLayout:
   y: double = 0.0
   directional: bool = false
   insets: Insets = Insets(0.0, 0.0, 0.0, 0.0)
+  limits: geo.BoxConstraints = geo.BoxConstraints(0.0, 0.0, 0.0, 0.0)
+
+  tight() -> bool:
+    return kind == SIZED or (kind == CONSTRAINED and limits.min_width == limits.max_width and limits.min_height == limits.max_height)
 
   valid() -> bool:
     if kind == SIZED:
       return x >= 0.0 and y >= 0.0 and x - x == 0.0 and y - y == 0.0
     if kind == PADDED:
       return insets.valid()
+    if kind == CONSTRAINED:
+      return limits.valid()
     return kind == ALIGNED and x >= -1.0 and x <= 1.0 and y >= -1.0 and y <= 1.0
 
 public sized_box(child: Widget, width: double, height: double, key: String = "") -> Widget:
@@ -121,6 +128,61 @@ public align(child: Widget, x: double, y: double, directional: bool = false, key
 
 public center(child: Widget, key: String = "") -> Widget:
   return align(child, 0.0, 0.0, key: key)
+
+public constrained_box(child: Widget, constraints: geo.BoxConstraints, key: String = "") -> Widget:
+  return Widget(CONSTRAINED, key, children: [child], single: SingleLayout(CONSTRAINED, limits: constraints))
+
+public container(
+  child: Widget? = missing,
+  width: double? = missing,
+  height: double? = missing,
+  padding_insets: Insets? = missing,
+  margin: Insets? = missing,
+  constraints: geo.BoxConstraints? = missing,
+  background: Fill? = missing,
+  align_x: double = 0.0,
+  align_y: double = 0.0,
+  has_align: bool = false,
+  directional: bool = false,
+  key: String = ""
+) -> Widget:
+  var current = Widget(LABEL)
+  if let inner = child:
+    current = inner
+  if let pad = padding_insets:
+    current = padding(current, pad)
+  if has_align:
+    current = align(current, align_x, align_y, directional: directional)
+  var effective: geo.BoxConstraints? = constraints
+  if width != missing or height != missing:
+    var min_w = 0.0
+    var max_w = 1.0e308
+    var min_h = 0.0
+    var max_h = 1.0e308
+    if let base = constraints:
+      min_w = base.min_width
+      max_w = base.max_width
+      min_h = base.min_height
+      max_h = base.max_height
+    if let w = width:
+      min_w = w
+      max_w = w
+    if let h = height:
+      min_h = h
+      max_h = h
+    effective = geo.BoxConstraints(min_w, max_w, min_h, max_h)
+  if let lim = effective:
+    if margin == missing:
+      current = Widget(CONSTRAINED, key, children: [current], background: background, single: SingleLayout(CONSTRAINED, limits: lim))
+    else:
+      current = Widget(CONSTRAINED, children: [current], background: background, single: SingleLayout(CONSTRAINED, limits: lim))
+  else:
+    if background != missing or (margin == missing and key != ""):
+      box_key = if margin == missing: key else: ""
+      current = Widget(PADDED, box_key, children: [current], background: background, single: SingleLayout(PADDED, insets: Insets(0.0, 0.0, 0.0, 0.0)))
+  if let outer = margin:
+    current = padding(current, outer, key: key)
+  return current
 
 public class Widget:
   kind: int
@@ -137,7 +199,12 @@ public class Widget:
   single: SingleLayout? = missing
 
   measures_children(intrinsic_parent: bool) -> bool:
-    return kind == ALIGNED or (intrinsic_parent and kind != SIZED and placement == missing)
+    if kind == ALIGNED:
+      return true
+    if let spec = single:
+      if spec.tight():
+        return false
+    return intrinsic_parent and placement == missing
 
   valid(can_measure: bool = false, intrinsic_parent: bool = false) -> bool:
     if kind == LABEL and intrinsic_parent and placement == missing and not can_measure and (text != "" or source != missing):
@@ -260,6 +327,14 @@ public class RenderBox:
     if let spec = single:
       if spec.kind == SIZED:
         return LineMetrics(spec.x, spec.y, 0.0)
+      if spec.kind == CONSTRAINED:
+        if spec.tight():
+          return LineMetrics(spec.limits.min_width, spec.limits.min_height, 0.0)
+        var avail_w = if width < spec.limits.max_width: width else: spec.limits.max_width
+        avail_w = if avail_w < spec.limits.min_width: spec.limits.min_width else: avail_w
+        demand = children[0].intrinsic(avail_w, direction, measurer)
+        sized = spec.limits.constrain(demand.width, demand.height)
+        return LineMetrics(sized.width, sized.height, demand.baseline)
       pad = spec.insets
       inner = pad.deflate(width, 0.0)
       demand = children[0].intrinsic(inner.width, direction, measurer)
@@ -305,6 +380,9 @@ public class RenderBox:
         limit = geo.BoxConstraints(0.0, width, 0.0, height)
         actual = limit.constrain(spec.x, spec.y)
         return geo.Rect(px, py, actual.width, actual.height)
+      if spec.kind == CONSTRAINED:
+        enforced = spec.limits.enforce(geo.BoxConstraints(0.0, width, 0.0, height))
+        return geo.Rect(px, py, enforced.max_width, enforced.max_height)
     var x = px
     var y = py
     var w = width

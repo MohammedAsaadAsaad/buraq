@@ -1,6 +1,6 @@
 # Buraq 3.0 implementation tracker
 
-**Resume at M6.03.03 — Container and constraint wrappers.**
+**Resume at M6.03.03.03 — UnconstrainedBox, LimitedBox and OverflowBox.**
 
 [AI handoff](docs/redesign/HANDOFF.md) · [Next session](docs/redesign/NEXT_SESSION.md) · [Build instructions](docs/QUICK_START.md) · [Test evidence](docs/redesign/TEST_RESULTS.md) · [Size data](docs/redesign/BINARY_SIZE_BASELINE.md) · [History](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md)
 
@@ -278,7 +278,7 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [x] M6.03.02 Implement relayout boundaries, cache invalidation, baseline propagation and overflow diagnostics
   - [~] M6.03.03 Single-child composition
     - [x] M6.03.03.01 SizedBox, Padding, Align and Center equivalents (tests/view)
-    - [ ] M6.03.03.02 Container and ConstrainedBox with intersected limits
+    - [x] M6.03.03.02 Container and ConstrainedBox with intersected limits
     - [ ] M6.03.03.03 UnconstrainedBox, LimitedBox and OverflowBox including unbounded-axis tests
   - [ ] M6.03.04 Replace equal splits with non-flex and flex passes, Expanded, Flexible, Spacer, tight and loose fits
   - [ ] M6.03.05 Implement main size, distribution, cross alignment, baseline, RTL, vertical direction and unbounded flex errors
