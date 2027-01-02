@@ -1,0 +1,12 @@
+[package]
+name = "buraq_m3_app"
+version = "3.0.0"
+edition = "2026"
+description = "Material Design 3 Arabic/English App built with Buraq 3.0"
+
+[dependencies]
+buraq_core = { path = "../../packages/buraq_core" }
+buraq_foundation = { path = "../../packages/buraq_foundation" }
+buraq_painting = { path = "../../packages/buraq_painting" }
+buraq_widgets = { path = "../../packages/buraq_widgets" }
+buraq_m3 = { path = "../../packages/buraq_m3" }
