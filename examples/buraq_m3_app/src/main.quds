@@ -1,152 +1,325 @@
+use buraq_core as core
 use buraq_painting as pt
 use buraq_rendering as rend
 use buraq_widgets as w
 use buraq_m3 as m3
 
-class AppStore:
-  var tab: int = 0
-  var dark: bool = true
+enum GalleryRoute:
+  Home
+  Buttons
+  Inputs
+  Progress
+  Cards
+  Overlays
+  Settings
+
+class GalleryStore:
   var rtl: bool = true
-  var notif: bool = true
-  var slider: double = 72.0
+  var dark: bool = false
+  var route: GalleryRoute = GalleryRoute.Home
+  var clicks: int = 0
+  var slider: double = 65.0
+  var sw_notif: bool = true
+  var sw_haptics: bool = false
+  var cb_shadows: bool = true
+  var cb_compact: bool = false
+  var radio_idx: int = 0
   var chip_m3: bool = true
   var chip_rtl: bool = true
-  var chip_fps: bool = true
-  var check_a: bool = true
-  var check_b: bool = false
-  var clicks: int = 3
+  var chip_gpu: bool = false
   var show_dialog: bool = false
-  var scroll: rend.ScrollController = w.scroll_controller()
+  var show_sheet: bool = false
+  var show_hud: bool = false
+  var scroll: rend.ScrollController = rend.ScrollController()
+  var text_ctrl: rend.TextEditingController = rend.TextEditingController()
 
-  set_tab(idx: int) -> void:
-    tab = idx
+  notify() -> void:
     w.binding_mark_all_dirty()
+
+  open_route(r: GalleryRoute) -> void:
+    route = r
+    scroll.offset = 0.0
+    notify()
+
+  go_back() -> void:
+    route = GalleryRoute.Home
+    scroll.offset = 0.0
+    notify()
+
+  on_nav_tab(idx: int) -> void:
+    if idx == 0:
+      open_route(GalleryRoute.Home)
+    else if idx == 1:
+      open_route(GalleryRoute.Buttons)
+    else:
+      open_route(GalleryRoute.Settings)
 
   toggle_dark() -> void:
-    dark = not dark
-    w.binding_mark_all_dirty()
+    dark = !dark
+    w.binding_show_snackbar(if dark: "الوضع الداكن" else: "الوضع الفاتح", "", missing, 2.0)
+    notify()
 
   toggle_rtl() -> void:
-    rtl = not rtl
-    w.binding_mark_all_dirty()
-
-  toggle_notif() -> void:
-    notif = not notif
-    w.binding_mark_all_dirty()
-
-  toggle_chip_m3() -> void:
-    chip_m3 = not chip_m3
-    w.binding_mark_all_dirty()
-
-  toggle_chip_rtl() -> void:
-    chip_rtl = not chip_rtl
-    w.binding_mark_all_dirty()
-
-  toggle_chip_fps() -> void:
-    chip_fps = not chip_fps
-    w.binding_mark_all_dirty()
-
-  toggle_check_a() -> void:
-    check_a = not check_a
-    w.binding_mark_all_dirty()
-
-  toggle_check_b() -> void:
-    check_b = not check_b
-    w.binding_mark_all_dirty()
+    rtl = !rtl
+    w.binding_show_snackbar(if rtl: "العربية (RTL)" else: "English (LTR)", "", missing, 2.0)
+    notify()
 
   inc_clicks() -> void:
-    clicks += 1
-    w.binding_show_snackbar(if rtl: "تم التحديث ({clicks})" else: "Updated ({clicks})", if rtl: "تراجع" else: "Undo", missing, 2.0)
-    w.binding_mark_all_dirty()
+    clicks = clicks + 1
+    w.binding_show_snackbar(if rtl: "تم النقر: {clicks}" else: "Clicked: {clicks}", "", missing, 1.8)
+    notify()
 
   reset_clicks() -> void:
     clicks = 0
-    w.binding_mark_all_dirty()
+    notify()
 
   set_slider(v: double) -> void:
     slider = v
-    w.binding_mark_all_dirty()
+    notify()
+
+  toggle_sw_notif() -> void:
+    sw_notif = !sw_notif
+    notify()
+
+  toggle_sw_haptics() -> void:
+    sw_haptics = !sw_haptics
+    notify()
+
+  toggle_cb_shadows() -> void:
+    cb_shadows = !cb_shadows
+    notify()
+
+  toggle_cb_compact() -> void:
+    cb_compact = !cb_compact
+    notify()
+
+  set_radio(i: int) -> void:
+    radio_idx = i
+    notify()
+
+  toggle_chip_m3() -> void:
+    chip_m3 = !chip_m3
+    notify()
+
+  toggle_chip_rtl() -> void:
+    chip_rtl = !chip_rtl
+    notify()
+
+  toggle_chip_gpu() -> void:
+    chip_gpu = !chip_gpu
+    notify()
 
   open_dialog() -> void:
     show_dialog = true
-    w.binding_mark_all_dirty()
+    show_sheet = false
+    show_hud = false
+    notify()
 
-  close_dialog() -> void:
+  open_sheet() -> void:
+    show_sheet = true
     show_dialog = false
-    w.binding_mark_all_dirty()
+    show_hud = false
+    notify()
 
-class M3RootApp extends w.StatelessWidget implements w.Widget:
-  var store: AppStore
+  open_hud() -> void:
+    show_hud = true
+    show_dialog = false
+    show_sheet = false
+    notify()
 
-  widget_type() -> String = "M3RootApp"
+  close_modals() -> void:
+    show_dialog = false
+    show_sheet = false
+    show_hud = false
+    notify()
+
+  show_toast() -> void:
+    w.binding_show_snackbar(if rtl: "هذا إشعار Material 3 SnackBar!" else: "This is a Material 3 SnackBar!", "", missing, 2.5)
+
+class BuraqGalleryApp extends w.StatelessWidget implements w.Widget:
+  var store: GalleryStore
+
+  widget_type() -> String = "BuraqGalleryApp"
 
   build(ctx: w.BuildContext) -> w.Widget?:
     st = store
     ar = st.rtl
-    title_txt = if ar: "براق • Material 3" else: "Buraq • Material 3"
-    sub_txt = if ar: "تجربة Material Design 3 الأصلية" else: "Native Material Design 3"
+    is_sub = (st.route != GalleryRoute.Home and st.route != GalleryRoute.Settings)
+
+    var title_txt = if ar: "معرض براق • Material 3" else: "Buraq • M3 Gallery"
+    var sub_txt = if ar: "اختر قسماً للتنقل وتجربة المكونات" else: "Tap a category to navigate"
+    var nav_idx = 0
+
+    if st.route == GalleryRoute.Buttons:
+      title_txt = if ar: "الأزرار والشارات" else: "Buttons & Chips"
+      sub_txt = if ar: "Filled • Tonal • Outlined • Chips" else: "Filled • Tonal • Outlined • Chips"
+      nav_idx = 1
+    else if st.route == GalleryRoute.Inputs:
+      title_txt = if ar: "المدخلات والاختيارات" else: "Inputs & Selection"
+      sub_txt = if ar: "TextField • Switch • Checkbox • Radio" else: "TextField • Switch • Checkbox • Radio"
+      nav_idx = 1
+    else if st.route == GalleryRoute.Progress:
+      title_txt = if ar: "التقدم والتنبيهات" else: "Progress & Feedback"
+      sub_txt = if ar: "Linear • Circular • Slider • SnackBar" else: "Linear • Circular • Slider • SnackBar"
+      nav_idx = 1
+    else if st.route == GalleryRoute.Cards:
+      title_txt = if ar: "البطاقات والقوائم" else: "Cards & Lists"
+      sub_txt = if ar: "Elevated • Filled • Outlined • ListTile" else: "Elevated • Filled • Outlined • ListTile"
+      nav_idx = 1
+    else if st.route == GalleryRoute.Overlays:
+      title_txt = if ar: "النوافذ المنبثقة" else: "Dialogs & Sheets"
+      sub_txt = if ar: "AlertDialog • BottomSheet • MiniHUD" else: "AlertDialog • BottomSheet • MiniHUD"
+      nav_idx = 1
+    else if st.route == GalleryRoute.Settings:
+      title_txt = if ar: "الإعدادات والثيم" else: "Settings & Theme"
+      sub_txt = if ar: "تبديل اللغة والوضع الداكن" else: "Theme & Direction Controls"
+      nav_idx = 2
 
     var content: w.Widget = w.Column(spacing: 12.0, children: [])
-    if st.tab == 0:
+
+    if st.route == GalleryRoute.Home:
       content = w.Column(spacing: 12.0, children: [
-        m3.Card(variant: m3.CARD_FILLED, padding: pt.insets_all(16.0), child: w.Column(spacing: 10.0, children: [
-          w.Row(spacing: 10.0, children: [
-            m3.CircleAvatar(initials: "B3", radius: 22.0),
-            w.Column(spacing: 2.0, children: [
-              w.Text(data: if ar: "أهلاً بك في براق 3.0" else: "Welcome to Buraq 3.0", style: pt.TextSpec(font_size: 18.0, weight: pt.WEIGHT_BOLD)),
-              w.Text(data: if ar: "833 KB • لغة قدس 100% • 0 ملفات C" else: "833 KB • 100% Pure Quds • 0 C Files", style: pt.TextSpec(font_size: 12.0))
-            ])
-          ]),
-          w.Row(spacing: 8.0, children: [
-            m3.FilterChip(label: "Material 3", selected: st.chip_m3, icon_cp: w.IC_SPARKLE, on_tap: capture(st) () -> void => st.toggle_chip_m3()),
-            m3.FilterChip(label: if ar: "عربي RTL" else: "RTL", selected: st.chip_rtl, icon_cp: w.IC_GLOBE, on_tap: capture(st) () -> void => st.toggle_chip_rtl()),
-            m3.FilterChip(label: "120 FPS", selected: st.chip_fps, icon_cp: w.IC_BOLT, on_tap: capture(st) () -> void => st.toggle_chip_fps())
-          ])
-        ])),
-        m3.Card(variant: m3.CARD_ELEVATED, padding: pt.insets_all(16.0), child: w.Column(spacing: 12.0, children: [
-          w.Row(spacing: 12.0, children: [
-            m3.CircularProgressIndicator(ratio: st.slider / 100.0, dim: 52.0, label: "{st.slider to int}%"),
-            w.Column(spacing: 4.0, children: [
-              w.Text(data: if ar: "العداد التفاعلي: {st.clicks}" else: "Interactive Counter: {st.clicks}", style: pt.TextSpec(font_size: 16.0, weight: pt.WEIGHT_BOLD)),
-              w.Text(data: if ar: "اضغط على الأزرار لتجربة الـ Ripple والـ SnackBar" else: "Tap buttons to test Ripple & SnackBar", style: pt.TextSpec(font_size: 12.0))
-            ])
-          ]),
-          m3.LinearProgressIndicator(ratio: st.slider / 100.0),
-          w.Row(spacing: 8.0, children: [
-            m3.FilledButton(if ar: "زيادة" else: "Add", icon_cp: w.IC_PLUS, compact: true, on_pressed: capture(st) () -> void => st.inc_clicks()),
-            m3.TonalButton(if ar: "تصفير" else: "Reset", icon_cp: w.IC_REFRESH, compact: true, on_pressed: capture(st) () -> void => st.reset_clicks()),
-            m3.OutlinedButton(if ar: "حول" else: "About", icon_cp: w.IC_INFO, compact: true, on_pressed: capture(st) () -> void => st.open_dialog())
-          ])
+        m3.Card(variant: m3.CARD_FILLED, padding: pt.insets_all(16.0), child: w.Row(spacing: 12.0, children: [
+          m3.CircleAvatar(initials: "B3", radius: 24.0),
+          w.Expanded(child: w.Column(spacing: 4.0, children: [
+            w.Text(data: if ar: "معرض مكونات براق 3.0" else: "Buraq 3.0 Widget Gallery", style: pt.TextSpec(font_size: 18.0, weight: pt.WEIGHT_BOLD)),
+            w.Text(data: if ar: "6 نوافذ تفاعلية • لغة قدس 100% • < 1 MB" else: "6 Interactive Screens • Pure Quds • < 1 MB", style: pt.TextSpec(font_size: 12.0))
+          ]))
         ])),
         m3.Card(variant: m3.CARD_OUTLINED, padding: pt.insets_all(12.0), child: w.Column(spacing: 4.0, children: [
-          m3.ListTile(title: if ar: "محرك الرسوميات GPU" else: "GPU Graphics Engine", subtitle: "OpenGL ES 3.0 • SDF Batching", leading: w.Icon(icon_cp: w.IC_BOLT, size: 22.0)),
+          m3.ListTile(
+            title: if ar: "1. الأزرار والشارات" else: "1. Buttons & Chips",
+            subtitle: if ar: "Filled, Tonal, Outlined, Elevated, Text, Chips" else: "Filled, Tonal, Outlined, Elevated, Text, Chips",
+            leading: w.Icon(icon_cp: w.IC_STAR, size: 22.0),
+            trailing: m3.Badge(label: "9"),
+            on_tap: capture(st) () -> void => st.open_route(GalleryRoute.Buttons)
+          ),
           m3.Divider(),
-          m3.ListTile(title: if ar: "تخطيط ثنائي الاتجاه" else: "BiDi Layout Engine", subtitle: if ar: "عربي RTL وإنجليزي LTR فوري" else: "Instant Arabic RTL & English LTR", leading: w.Icon(icon_cp: w.IC_GLOBE, size: 22.0))
+          m3.ListTile(
+            title: if ar: "2. المدخلات والاختيارات" else: "2. Inputs & Selection",
+            subtitle: if ar: "TextField, Switch, Checkbox, Radio" else: "TextField, Switch, Checkbox, Radio",
+            leading: w.Icon(icon_cp: w.IC_LAYERS, size: 22.0),
+            trailing: m3.Badge(label: "4"),
+            on_tap: capture(st) () -> void => st.open_route(GalleryRoute.Inputs)
+          ),
+          m3.Divider(),
+          m3.ListTile(
+            title: if ar: "3. التقدم والتنبيهات" else: "3. Progress & Feedback",
+            subtitle: if ar: "Slider, Linear, Circular, SnackBar" else: "Slider, Linear, Circular, SnackBar",
+            leading: w.Icon(icon_cp: w.IC_BOLT, size: 22.0),
+            trailing: m3.Badge(label: "4"),
+            on_tap: capture(st) () -> void => st.open_route(GalleryRoute.Progress)
+          ),
+          m3.Divider(),
+          m3.ListTile(
+            title: if ar: "4. البطاقات والقوائم" else: "4. Cards & Lists",
+            subtitle: if ar: "Elevated, Filled, Outlined, Avatar, ListTile" else: "Elevated, Filled, Outlined, Avatar, ListTile",
+            leading: w.Icon(icon_cp: w.IC_HOME, size: 22.0),
+            trailing: m3.Badge(label: "5"),
+            on_tap: capture(st) () -> void => st.open_route(GalleryRoute.Cards)
+          ),
+          m3.Divider(),
+          m3.ListTile(
+            title: if ar: "5. النوافذ المنبثقة" else: "5. Dialogs & Sheets",
+            subtitle: if ar: "AlertDialog, BottomSheet, FloatingMiniHud" else: "AlertDialog, BottomSheet, FloatingMiniHud",
+            leading: w.Icon(icon_cp: w.IC_INFO, size: 22.0),
+            trailing: m3.Badge(label: "3"),
+            on_tap: capture(st) () -> void => st.open_route(GalleryRoute.Overlays)
+          )
         ]))
       ])
-    else if st.tab == 1:
+    else if st.route == GalleryRoute.Buttons:
       content = w.Column(spacing: 12.0, children: [
-        m3.Card(variant: m3.CARD_OUTLINED, padding: pt.insets_all(16.0), child: w.Column(spacing: 10.0, children: [
-          w.Text(data: if ar: "أزرار Material 3" else: "Material 3 Buttons", style: pt.TextSpec(font_size: 16.0, weight: pt.WEIGHT_BOLD)),
+        m3.Card(variant: m3.CARD_ELEVATED, padding: pt.insets_all(16.0), child: w.Column(spacing: 10.0, children: [
+          w.Text(data: if ar: "الأزرار (النقرات: {st.clicks})" else: "Buttons (Clicks: {st.clicks})", style: pt.TextSpec(font_size: 16.0, weight: pt.WEIGHT_BOLD)),
           w.Row(spacing: 8.0, children: [
-            m3.FilledButton(if ar: "رئيسي" else: "Filled", icon_cp: w.IC_STAR, compact: true, on_pressed: capture(st) () -> void => st.inc_clicks()),
+            m3.FilledButton(if ar: "رئيسي" else: "Filled", icon_cp: w.IC_PLUS, compact: true, on_pressed: capture(st) () -> void => st.inc_clicks()),
             m3.TonalButton(if ar: "ثانوي" else: "Tonal", icon_cp: w.IC_HEART, compact: true, on_pressed: capture(st) () -> void => st.inc_clicks()),
             m3.OutlinedButton(if ar: "محدد" else: "Outlined", compact: true, on_pressed: capture(st) () -> void => st.inc_clicks())
           ]),
           w.Row(spacing: 8.0, children: [
             m3.ElevatedButton(if ar: "بارز" else: "Elevated", icon_cp: w.IC_SPARKLE, compact: true, on_pressed: capture(st) () -> void => st.inc_clicks()),
-            m3.TextButton(if ar: "نصي" else: "Text", compact: true, on_pressed: capture(st) () -> void => st.open_dialog())
+            m3.TextButton(if ar: "تصفير" else: "Reset", compact: true, on_pressed: capture(st) () -> void => st.reset_clicks()),
+            m3.IconButton(icon_cp: w.IC_REFRESH, on_pressed: capture(st) () -> void => st.reset_clicks())
           ])
         ])),
         m3.Card(variant: m3.CARD_FILLED, padding: pt.insets_all(16.0), child: w.Column(spacing: 10.0, children: [
-          w.Text(data: if ar: "شريط التمرير ({st.slider to int}%)" else: "Slider ({st.slider to int}%)", style: pt.TextSpec(font_size: 15.0, weight: pt.WEIGHT_BOLD)),
-          m3.Slider(cur_val: st.slider, min_v: 0.0, max_v: 100.0, on_changed: capture(st) (v: double) -> void => st.set_slider(v)),
-          m3.LinearProgressIndicator(ratio: st.slider / 100.0)
+          w.Text(data: if ar: "شرائح الفلترة (FilterChip)" else: "Filter Chips", style: pt.TextSpec(font_size: 15.0, weight: pt.WEIGHT_BOLD)),
+          w.Row(spacing: 8.0, children: [
+            m3.FilterChip(label: "Material 3", selected: st.chip_m3, icon_cp: w.IC_SPARKLE, on_tap: capture(st) () -> void => st.toggle_chip_m3()),
+            m3.FilterChip(label: if ar: "عربي" else: "RTL", selected: st.chip_rtl, icon_cp: w.IC_GLOBE, on_tap: capture(st) () -> void => st.toggle_chip_rtl()),
+            m3.FilterChip(label: "GPU", selected: st.chip_gpu, icon_cp: w.IC_BOLT, on_tap: capture(st) () -> void => st.toggle_chip_gpu())
+          ])
+        ])),
+        m3.Card(variant: m3.CARD_OUTLINED, padding: pt.insets_all(16.0), child: w.Row(spacing: 12.0, children: [
+          m3.CircleAvatar(initials: "MQ", radius: 20.0),
+          m3.Badge(label: if ar: "جديد" else: "NEW"),
+          m3.Badge(label: "v3.0"),
+          m3.Badge(label: "99+")
+        ]))
+      ])
+    else if st.route == GalleryRoute.Inputs:
+      content = w.Column(spacing: 12.0, children: [
+        m3.Card(variant: m3.CARD_OUTLINED, padding: pt.insets_all(16.0), child: w.Column(spacing: 10.0, children: [
+          m3.TextField(
+            controller: st.text_ctrl,
+            label: if ar: "حقل نصي (TextField)" else: "Outlined TextField",
+            placeholder: if ar: "اكتب هنا..." else: "Type something...",
+            multiline: false,
+            min_height: 48.0
+          )
         ])),
         m3.Card(variant: m3.CARD_FILLED, padding: pt.insets_all(12.0), child: w.Column(spacing: 4.0, children: [
-          m3.CheckboxTile(title: if ar: "تفعيل الظلال والتأثيرات" else: "Enable Elevation & Effects", checked: st.check_a, on_toggle: capture(st) () -> void => st.toggle_check_a()),
+          m3.SwitchTile(title: if ar: "تفعيل الإشعارات" else: "Enable Notifications", subtitle: if ar: "تنبيهات فورية" else: "Push alerts", checked: st.sw_notif, on_toggle: capture(st) () -> void => st.toggle_sw_notif()),
           m3.Divider(),
-          m3.CheckboxTile(title: if ar: "وضع التباين العالي" else: "High Contrast Mode", checked: st.check_b, on_toggle: capture(st) () -> void => st.toggle_check_b())
+          m3.SwitchTile(title: if ar: "الاهتزاز اللمسي" else: "Haptic Feedback", subtitle: if ar: "عند الضغط على الأزرار" else: "Vibrate on tap", checked: st.sw_haptics, on_toggle: capture(st) () -> void => st.toggle_sw_haptics())
+        ])),
+        m3.Card(variant: m3.CARD_FILLED, padding: pt.insets_all(12.0), child: w.Column(spacing: 4.0, children: [
+          m3.CheckboxTile(title: if ar: "تفعيل الظلال" else: "Enable Shadows", checked: st.cb_shadows, on_toggle: capture(st) () -> void => st.toggle_cb_shadows()),
+          m3.Divider(),
+          m3.CheckboxTile(title: if ar: "الوضع المضغوط" else: "Compact Density", checked: st.cb_compact, on_toggle: capture(st) () -> void => st.toggle_cb_compact())
+        ])),
+        m3.Card(variant: m3.CARD_OUTLINED, padding: pt.insets_all(12.0), child: w.Column(spacing: 4.0, children: [
+          w.Text(data: if ar: "خيارات الراديو (RadioTile)" else: "Radio Selection", style: pt.TextSpec(font_size: 14.0, weight: pt.WEIGHT_BOLD)),
+          m3.RadioTile(title: if ar: "الأداء العالي (120 FPS)" else: "High Performance (120 FPS)", selected: st.radio_idx == 0, on_select: capture(st) () -> void => st.set_radio(0)),
+          m3.RadioTile(title: if ar: "متوازن (60 FPS)" else: "Balanced (60 FPS)", selected: st.radio_idx == 1, on_select: capture(st) () -> void => st.set_radio(1)),
+          m3.RadioTile(title: if ar: "توفير البطارية" else: "Battery Saver", selected: st.radio_idx == 2, on_select: capture(st) () -> void => st.set_radio(2))
+        ]))
+      ])
+    else if st.route == GalleryRoute.Progress:
+      content = w.Column(spacing: 12.0, children: [
+        m3.Card(variant: m3.CARD_ELEVATED, padding: pt.insets_all(16.0), child: w.Column(spacing: 12.0, children: [
+          w.Text(data: if ar: "شريط التمرير ({st.slider to int}%)" else: "Slider ({st.slider to int}%)", style: pt.TextSpec(font_size: 16.0, weight: pt.WEIGHT_BOLD)),
+          m3.Slider(cur_val: st.slider, min_v: 0.0, max_v: 100.0, on_changed: capture(st) (v: double) -> void => st.set_slider(v)),
+          m3.LinearProgressIndicator(ratio: st.slider / 100.0),
+          w.Row(spacing: 16.0, children: [
+            m3.CircularProgressIndicator(ratio: st.slider / 100.0, dim: 58.0, label: "{st.slider to int}%"),
+            w.Expanded(child: m3.FilledButton(if ar: "عرض SnackBar" else: "Show SnackBar", icon_cp: w.IC_INFO, on_pressed: capture(st) () -> void => st.show_toast()))
+          ])
+        ]))
+      ])
+    else if st.route == GalleryRoute.Cards:
+      content = w.Column(spacing: 12.0, children: [
+        m3.Card(variant: m3.CARD_ELEVATED, padding: pt.insets_all(16.0), child: w.Column(spacing: 4.0, children: [
+          w.Text(data: if ar: "بطاقة بارزة (Elevated Card)" else: "Elevated Card", style: pt.TextSpec(font_size: 16.0, weight: pt.WEIGHT_BOLD)),
+          w.Text(data: if ar: "مع ظل Material 3 ناعم" else: "With soft Material 3 elevation shadow", style: pt.TextSpec(font_size: 13.0))
+        ])),
+        m3.Card(variant: m3.CARD_FILLED, padding: pt.insets_all(16.0), child: w.Column(spacing: 4.0, children: [
+          w.Text(data: if ar: "بطاقة ممتلئة (Filled Card)" else: "Filled Card", style: pt.TextSpec(font_size: 16.0, weight: pt.WEIGHT_BOLD)),
+          w.Text(data: if ar: "لون سطح متباين بدون حدود" else: "Surface container fill without border", style: pt.TextSpec(font_size: 13.0))
+        ])),
+        m3.Card(variant: m3.CARD_OUTLINED, padding: pt.insets_all(16.0), child: w.Column(spacing: 4.0, children: [
+          w.Text(data: if ar: "بطاقة محددة (Outlined Card)" else: "Outlined Card", style: pt.TextSpec(font_size: 16.0, weight: pt.WEIGHT_BOLD)),
+          w.Text(data: if ar: "حدود خارجية دقيقة حسب الثيم" else: "Crisp outline border matching theme", style: pt.TextSpec(font_size: 13.0))
+        ]))
+      ])
+    else if st.route == GalleryRoute.Overlays:
+      content = w.Column(spacing: 12.0, children: [
+        m3.Card(variant: m3.CARD_FILLED, padding: pt.insets_all(16.0), child: w.Column(spacing: 10.0, children: [
+          w.Text(data: if ar: "تجربة النوافذ المنبثقة" else: "Interactive Overlays", style: pt.TextSpec(font_size: 16.0, weight: pt.WEIGHT_BOLD)),
+          m3.FilledButton(if ar: "فتح AlertDialog" else: "Open AlertDialog", icon_cp: w.IC_INFO, on_pressed: capture(st) () -> void => st.open_dialog()),
+          m3.TonalButton(if ar: "فتح BottomSheet" else: "Open BottomSheet", icon_cp: w.IC_LAYERS, on_pressed: capture(st) () -> void => st.open_sheet()),
+          m3.OutlinedButton(if ar: "فتح FloatingMiniHud" else: "Open FloatingMiniHud", icon_cp: w.IC_SPARKLE, on_pressed: capture(st) () -> void => st.open_hud())
         ]))
       ])
     else:
@@ -154,24 +327,44 @@ class M3RootApp extends w.StatelessWidget implements w.Widget:
         m3.Card(variant: m3.CARD_FILLED, padding: pt.insets_all(14.0), child: w.Column(spacing: 6.0, children: [
           m3.SwitchTile(title: if ar: "الوضع الداكن" else: "Dark Mode", subtitle: if ar: "ثيم Material 3 الداكن" else: "Material 3 Dark Theme", checked: st.dark, on_toggle: capture(st) () -> void => st.toggle_dark()),
           m3.Divider(),
-          m3.SwitchTile(title: if ar: "اللغة العربية (RTL)" else: "Arabic (RTL)", subtitle: if ar: "تبديل فوري لاتجاه الواجهة" else: "Instant layout mirroring", checked: st.rtl, on_toggle: capture(st) () -> void => st.toggle_rtl()),
-          m3.Divider(),
-          m3.SwitchTile(title: if ar: "الإشعارات" else: "Notifications", subtitle: if ar: "تنبيهات الخدمة الخلفية" else: "Background service alerts", checked: st.notif, on_toggle: capture(st) () -> void => st.toggle_notif())
+          m3.SwitchTile(title: if ar: "اللغة العربية (RTL)" else: "Arabic (RTL)", subtitle: if ar: "تبديل فوري لاتجاه الواجهة" else: "Instant RTL/LTR mirroring", checked: st.rtl, on_toggle: capture(st) () -> void => st.toggle_rtl())
         ])),
-        m3.FilledButton(if ar: "عرض نافذة Material 3 Dialog" else: "Show Material 3 Dialog", icon_cp: w.IC_INFO, on_pressed: capture(st) () -> void => st.open_dialog())
+        m3.FilledButton(if ar: "حول التطبيق" else: "About App", icon_cp: w.IC_INFO, on_pressed: capture(st) () -> void => st.open_dialog())
       ])
 
     var modal: w.Widget? = missing
     if st.show_dialog:
       modal = m3.AlertDialog(
-        title: if ar: "براق 3.0 — Material 3" else: "Buraq 3.0 — Material 3",
-        body: w.Text(data: if ar: "تطبيق أصلي بالكامل بلغة قدس بدون Gradle وبحجم أقل من 1 ميجابايت." else: "100% Pure Quds native Android app, zero Gradle, under 1 MB.", style: pt.TextSpec(font_size: 14.0)),
+        title: if ar: "معرض براق 3.0" else: "Buraq 3.0 Gallery",
+        body: w.Text(data: if ar: "تطبيق Material 3 متعدد النوافذ بلغة قدس الأصلية." else: "Multi-screen Material 3 app built in 100% Pure Quds.", style: pt.TextSpec(font_size: 14.0)),
         actions: [
-          m3.TextButton(if ar: "إغلاق" else: "Close", compact: true, on_pressed: capture(st) () -> void => st.close_dialog()),
-          m3.FilledButton(if ar: "حسناً" else: "OK", compact: true, on_pressed: capture(st) () -> void => st.close_dialog())
+          m3.TextButton(if ar: "إغلاق" else: "Close", compact: true, on_pressed: capture(st) () -> void => st.close_modals()),
+          m3.FilledButton(if ar: "حسناً" else: "OK", compact: true, on_pressed: capture(st) () -> void => st.close_modals())
         ],
-        on_dismiss: capture(st) () -> void => st.close_dialog()
+        on_dismiss: capture(st) () -> void => st.close_modals()
       )
+    else if st.show_sheet:
+      modal = m3.FloatingOverlaySheet(
+        on_dismiss: capture(st) () -> void => st.close_modals(),
+        child: w.Column(spacing: 12.0, children: [
+          w.Text(data: if ar: "قائمة سفلية (BottomSheet)" else: "Material 3 BottomSheet", style: pt.TextSpec(font_size: 18.0, weight: pt.WEIGHT_BOLD)),
+          w.Text(data: if ar: "يمكنك إغلاقها بالضغط بالخارج أو على الزر أدناه." else: "Tap outside or press the button below to dismiss.", style: pt.TextSpec(font_size: 14.0)),
+          m3.FilledButton(if ar: "إغلاق" else: "Dismiss", on_pressed: capture(st) () -> void => st.close_modals())
+        ])
+      )
+    else if st.show_hud:
+      modal = m3.FloatingMiniHud(
+        on_dismiss: capture(st) () -> void => st.close_modals(),
+        child: w.Row(spacing: 10.0, children: [
+          w.Icon(icon_cp: w.IC_SPARKLE, size: 22.0),
+          w.Expanded(child: w.Text(data: if ar: "نافذة عائمة سريعة (Mini HUD)" else: "Floating Mini HUD Active", style: pt.TextSpec(font_size: 14.0, weight: pt.WEIGHT_BOLD))),
+          m3.TextButton(if ar: "إغلاق" else: "Close", compact: true, on_pressed: capture(st) () -> void => st.close_modals())
+        ])
+      )
+
+    var back_btn: w.Widget? = missing
+    if is_sub:
+      back_btn = m3.IconButton(icon_cp: w.IC_HOME, on_pressed: capture(st) () -> void => st.go_back())
 
     return m3.MaterialApp(
       rtl: st.rtl,
@@ -180,6 +373,7 @@ class M3RootApp extends w.StatelessWidget implements w.Widget:
         app_bar: m3.AppBar(
           title: title_txt,
           subtitle: sub_txt,
+          leading: back_btn,
           actions: [
             m3.IconButton(icon_cp: if st.dark: w.IC_SUN else: w.IC_MOON, on_pressed: capture(st) () -> void => st.toggle_dark()),
             m3.IconButton(icon_cp: w.IC_GLOBE, on_pressed: capture(st) () -> void => st.toggle_rtl())
@@ -190,10 +384,10 @@ class M3RootApp extends w.StatelessWidget implements w.Widget:
           child: w.Padding(padding: pt.insets_all(14.0), child: content)
         ),
         bottom_nav: m3.NavigationBar(
-          selected_index: st.tab,
-          on_select: capture(st) (idx: int) -> void => st.set_tab(idx),
+          selected_index: nav_idx,
+          on_select: capture(st) (idx: int) -> void => st.on_nav_tab(idx),
           destinations: [
-            m3.NavigationDestination(label: if ar: "الرئيسية" else: "Home", icon_cp: w.IC_HOME),
+            m3.NavigationDestination(label: if ar: "المعرض" else: "Gallery", icon_cp: w.IC_HOME),
             m3.NavigationDestination(label: if ar: "المكونات" else: "Widgets", icon_cp: w.IC_LAYERS),
             m3.NavigationDestination(label: if ar: "الإعدادات" else: "Settings", icon_cp: w.IC_SETTINGS)
           ]
@@ -204,7 +398,7 @@ class M3RootApp extends w.StatelessWidget implements w.Widget:
 
 @export("buraq_entry")
 public buraq_entry() -> void:
-  w.run_app(root: M3RootApp(store: AppStore()), title: "Buraq Material 3", width: 420, height: 820)
+  w.run_app(root: BuraqGalleryApp(store: GalleryStore()), title: "Buraq M3 Gallery", width: 420, height: 820)
 
 main():
   buraq_entry()

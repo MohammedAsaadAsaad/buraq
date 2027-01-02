@@ -38,6 +38,7 @@ public class MaterialApp extends w.StatelessWidget implements w.Widget:
 public class AppBar extends w.StatelessWidget implements w.Widget:
   var title: String
   var subtitle: String = ""
+  var leading: w.Widget? = missing
   var actions: List<w.Widget> = []
 
   widget_type() -> String = "AppBar"
@@ -56,9 +57,10 @@ public class AppBar extends w.StatelessWidget implements w.Widget:
         style: pt.TextSpec(font_size: 12.0, weight: pt.WEIGHT_REGULAR, color: c.on_surface_variant),
         max_lines: 1
       ))
-    var row_items: List<w.Widget> = [
-      w.Expanded(child: w.Column(children: title_col, spacing: 2.0))
-    ]
+    var row_items: List<w.Widget> = []
+    if let l = leading:
+      row_items.add(l)
+    row_items.add(w.Expanded(child: w.Column(children: title_col, spacing: 2.0)))
     var i = 0
     while i < actions.length:
       row_items.add(actions[i])
