@@ -468,12 +468,15 @@ render_thread_main(arg: Ptr<void>) -> Ptr<void>:
           layout.tree_run_frame(root_id, w to int, h to int, empty_inp, 0.0)
       ime_req = core.ime_take_request()
       clip_out = core.clipboard_take_sync_out()
+      bar_req = core.status_bar_take_dark_req()
       unlock_render()
 
       if ime_req != 0:
         jni_set_soft_keyboard(act_ptr, ime_req > 0)
       if clip_out:
         jni_set_android_clipboard(act_ptr)
+      if bar_req >= 0:
+        jni_set_status_bar_dark(act_ptr, bar_req > 0)
 
       eglSwapBuffers(dpy, surf)
 
@@ -760,6 +763,11 @@ jni_native_sync_clipboard_in(env: Ptr<void>, thiz: Ptr<void>, jbytes: Ptr<void>)
         unlock_render()
         rel_els(env, jbytes, els, 2 to i32)
 
+jni_native_back_pressed(env: Ptr<void>, thiz: Ptr<void>) -> void:
+  lock_render()
+  core.back_request()
+  unlock_render()
+
 jni_register_ime_natives(act_ptr: Ptr<ANativeActivity>) -> void:
   if act_ptr == null:
     return
@@ -776,12 +784,13 @@ jni_register_ime_natives(act_ptr: Ptr<ANativeActivity>) -> void:
     exc_chk = ((env_tbl.offset(1824)) to Ptr<CFn<(Ptr<void>) -> u8>>).read()
     act_cls = get_obj_cls(env, act.clazz)
     if act_cls != null:
-      var methods: [JNINativeMethod; 3] = [
+      var methods: [JNINativeMethod; 4] = [
         JNINativeMethod(name: "nativeCommitUtf8".asCStr(), signature: "([B)V".asCStr(), fn_ptr: fn_ptr(jni_native_commit_utf8) to Ptr<void>),
         JNINativeMethod(name: "nativeKeyAction".asCStr(), signature: "(I)V".asCStr(), fn_ptr: fn_ptr(jni_native_key_action) to Ptr<void>),
-        JNINativeMethod(name: "nativeSyncClipboardIn".asCStr(), signature: "([B)V".asCStr(), fn_ptr: fn_ptr(jni_native_sync_clipboard_in) to Ptr<void>)
+        JNINativeMethod(name: "nativeSyncClipboardIn".asCStr(), signature: "([B)V".asCStr(), fn_ptr: fn_ptr(jni_native_sync_clipboard_in) to Ptr<void>),
+        JNINativeMethod(name: "nativeBackPressed".asCStr(), signature: "()V".asCStr(), fn_ptr: fn_ptr(jni_native_back_pressed) to Ptr<void>)
       ]
-      reg_natives(env, act_cls, methods.asPtr(), 3 to i32)
+      reg_natives(env, act_cls, methods.asPtr(), 4 to i32)
       if exc_chk(env) != (0 to u8):
         exc_clear(env)
       del_ref(env, act_cls)
@@ -813,6 +822,39 @@ jni_set_soft_keyboard(act_ptr: Ptr<ANativeActivity>, show: bool) -> void:
       if mid != null:
         var args: [u64; 1] = [0 to u64; 1]
         args[0] = if show: (1 to u64) else: (0 to u64)
+        call_void_a(env, act.clazz, mid, args.asPtr())
+      del_ref(env, act_cls)
+    if exc_chk(env) != (0 to u8):
+      exc_clear(env)
+    detach_fn(vm)
+
+jni_set_status_bar_dark(act_ptr: Ptr<ANativeActivity>, dark: bool) -> void:
+  if act_ptr == null:
+    return
+  unsafe:
+    act = act_ptr.read()
+    vm = act.vm
+    if vm == null or act.clazz == null:
+      return
+    vm_tbl = (vm to Ptr<Ptr<u8>>).read()
+    attach_fn = ((vm_tbl.offset(32)) to Ptr<CFn<(Ptr<void>, Ptr<Ptr<void>>, Ptr<void>) -> i32>>).read()
+    detach_fn = ((vm_tbl.offset(40)) to Ptr<CFn<(Ptr<void>) -> i32>>).read()
+    var env: Ptr<void> = null
+    if attach_fn(vm, addr_of(env), null) != (0 to i32) or env == null:
+      return
+    env_tbl = (env to Ptr<Ptr<u8>>).read()
+    exc_clear = ((env_tbl.offset(136)) to Ptr<CFn<(Ptr<void>) -> void>>).read()
+    del_ref = ((env_tbl.offset(184)) to Ptr<CFn<(Ptr<void>, Ptr<void>) -> void>>).read()
+    get_obj_cls = ((env_tbl.offset(248)) to Ptr<CFn<(Ptr<void>, Ptr<void>) -> Ptr<void>>>).read()
+    get_mid = ((env_tbl.offset(264)) to Ptr<CFn<(Ptr<void>, Ptr<void>, Ptr<u8>, Ptr<u8>) -> Ptr<void>>>).read()
+    call_void_a = ((env_tbl.offset(504)) to Ptr<CFn<(Ptr<void>, Ptr<void>, Ptr<void>, Ptr<u64>) -> void>>).read()
+    exc_chk = ((env_tbl.offset(1824)) to Ptr<CFn<(Ptr<void>) -> u8>>).read()
+    act_cls = get_obj_cls(env, act.clazz)
+    if act_cls != null:
+      mid = get_mid(env, act_cls, "buraqSetDarkBars".asCStr(), "(Z)V".asCStr())
+      if mid != null:
+        var args: [u64; 1] = [0 to u64; 1]
+        args[0] = if dark: (1 to u64) else: (0 to u64)
         call_void_a(env, act.clazz, mid, args.asPtr())
       del_ref(env, act_cls)
     if exc_chk(env) != (0 to u8):

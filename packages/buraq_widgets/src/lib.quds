@@ -58,6 +58,8 @@ public const IC_SPARKLE: int       = paint.IC_SPARKLE
 public const IC_SWAP: int          = paint.IC_SWAP
 public const IC_FILTER: int        = paint.IC_FILTER
 public const IC_SEND: int          = paint.IC_SEND
+public const IC_ARROW_LEFT: int    = paint.IC_ARROW_LEFT
+public const IC_ARROW_RIGHT: int   = paint.IC_ARROW_RIGHT
 
 # =========================================================================
 # ThemeData, MediaQueryData & Inherited Environment (O(1) Context Propagation)
@@ -65,9 +67,12 @@ public const IC_SEND: int          = paint.IC_SEND
 public value class ColorScheme:
   dark: bool = false
   bg: u32 = 0 to u32
+  surface_low: u32 = 0 to u32
   surface: u32 = 0 to u32
   surface_high: u32 = 0 to u32
+  surface_highest: u32 = 0 to u32
   outline: u32 = 0 to u32
+  outline_variant: u32 = 0 to u32
   on_surface: u32 = 0 to u32
   on_surface_variant: u32 = 0 to u32
   primary: u32 = 0 to u32
@@ -83,17 +88,20 @@ public color_scheme_light() -> ColorScheme:
   return ColorScheme(
     dark: false,
     bg: core.rgb(254, 247, 255),
+    surface_low: core.rgb(247, 242, 250),
     surface: core.rgb(243, 237, 247),
-    surface_high: core.rgb(247, 242, 250),
-    outline: core.rgba(121, 116, 126, 68),
+    surface_high: core.rgb(236, 230, 240),
+    surface_highest: core.rgb(230, 224, 233),
+    outline: core.rgb(121, 116, 126),
+    outline_variant: core.rgb(202, 196, 208),
     on_surface: core.rgb(29, 27, 32),
     on_surface_variant: core.rgb(73, 69, 79),
     primary: core.rgb(103, 80, 164),
     on_primary: core.rgb(255, 255, 255),
     secondary_container: core.rgb(232, 222, 248),
     on_secondary_container: core.rgb(29, 25, 43),
-    divider: core.rgba(121, 116, 126, 46),
-    shadow_col: core.rgba(29, 27, 32, 22),
+    divider: core.rgb(202, 196, 208),
+    shadow_col: core.rgba(29, 27, 32, 26),
     success: core.rgb(24, 134, 78),
     error: core.rgb(179, 38, 30)
   )
@@ -102,17 +110,20 @@ public color_scheme_dark() -> ColorScheme:
   return ColorScheme(
     dark: true,
     bg: core.rgb(20, 18, 24),
+    surface_low: core.rgb(29, 27, 32),
     surface: core.rgb(33, 31, 38),
     surface_high: core.rgb(43, 41, 48),
-    outline: core.rgba(147, 143, 153, 62),
+    surface_highest: core.rgb(54, 52, 59),
+    outline: core.rgb(147, 143, 153),
+    outline_variant: core.rgb(73, 69, 79),
     on_surface: core.rgb(230, 224, 233),
     on_surface_variant: core.rgb(202, 196, 208),
     primary: core.rgb(208, 188, 255),
     on_primary: core.rgb(56, 30, 114),
     secondary_container: core.rgb(74, 68, 88),
     on_secondary_container: core.rgb(232, 222, 248),
-    divider: core.rgba(147, 143, 153, 42),
-    shadow_col: core.rgba(0, 0, 0, 96),
+    divider: core.rgb(73, 69, 79),
+    shadow_col: core.rgba(0, 0, 0, 110),
     success: core.rgb(112, 219, 156),
     error: core.rgb(242, 184, 181)
   )
@@ -122,9 +133,12 @@ public color_scheme_lerp(a: ColorScheme, b: ColorScheme, t: double) -> ColorSche
   return ColorScheme(
     dark: k >= 0.5,
     bg: core.color_lerp(a.bg, b.bg, k),
+    surface_low: core.color_lerp(a.surface_low, b.surface_low, k),
     surface: core.color_lerp(a.surface, b.surface, k),
     surface_high: core.color_lerp(a.surface_high, b.surface_high, k),
+    surface_highest: core.color_lerp(a.surface_highest, b.surface_highest, k),
     outline: core.color_lerp(a.outline, b.outline, k),
+    outline_variant: core.color_lerp(a.outline_variant, b.outline_variant, k),
     on_surface: core.color_lerp(a.on_surface, b.on_surface, k),
     on_surface_variant: core.color_lerp(a.on_surface_variant, b.on_surface_variant, k),
     primary: core.color_lerp(a.primary, b.primary, k),
@@ -839,9 +853,10 @@ public class Image extends LeafRenderWidget implements Widget:
 
 public class EditableText extends LeafRenderWidget implements Widget:
   var controller: rend.TextEditingController
+  var label: String = ""
   var placeholder: String = ""
   var multiline: bool = true
-  var font_size: double = 15.0
+  var font_size: double = 16.0
   var line_height: double = 1.48
   var min_height: double = 132.0
   var text_color: u32 = 0 to u32
@@ -854,7 +869,7 @@ public class EditableText extends LeafRenderWidget implements Widget:
   widget_type() -> String = "EditableText"
   create_render_object() -> rend.RenderBox?:
     r = rend.RenderEditableText(
-      controller: controller, placeholder: placeholder, multiline: multiline,
+      controller: controller, label: label, placeholder: placeholder, multiline: multiline,
       font_size: font_size, line_height: line_height, min_height: min_height,
       text_color: text_color, hint_color: hint_color, cursor_color: cursor_color,
       on_submitted: on_submitted, on_menu_toast: on_menu_toast
@@ -864,6 +879,7 @@ public class EditableText extends LeafRenderWidget implements Widget:
   update_render_object(ro: rend.RenderBox) -> void:
     if let r = typed_ro:
       r.controller = controller
+      r.label = label
       r.placeholder = placeholder
       r.multiline = multiline
       r.font_size = font_size
@@ -899,8 +915,8 @@ public class SliderWidget extends LeafRenderWidget implements Widget:
 public class ProgressWidget extends LeafRenderWidget implements Widget:
   var circular: bool = false
   var ratio: double = 0.5
-  var dim: double = 58.0
-  var stroke: double = 5.0
+  var dim: double = 36.0
+  var stroke: double = 4.0
   var color: u32 = 0 to u32
   var track_color: u32 = 0 to u32
   var label: String = ""
@@ -953,6 +969,23 @@ public class AnimatedTabSwitcher extends SingleChildRenderWidget implements Widg
   var tab_id: int = 0
   widget_type() -> String = "AnimatedTabSwitcher"
   create_render_object() -> rend.RenderBox? = rend.RenderAnimatedTabTransition(tab_id: tab_id)
+
+public class AnimatedDrawer extends SingleChildRenderWidget implements Widget:
+  var open: bool = false
+  var drawer_w: double = 304.0
+  var bg_color: u32 = 0 to u32
+  var on_dismiss: (() -> void)? = missing
+  widget_type() -> String = "AnimatedDrawer"
+  create_render_object() -> rend.RenderBox?:
+    return rend.RenderAnimatedDrawer(open: open, drawer_w: drawer_w, bg_color: bg_color, on_dismiss: on_dismiss)
+
+public class ModalSheetHost extends SingleChildRenderWidget implements Widget:
+  var open: bool = false
+  var bg_color: u32 = 0 to u32
+  var on_dismiss: (() -> void)? = missing
+  widget_type() -> String = "ModalSheetHost"
+  create_render_object() -> rend.RenderBox?:
+    return rend.RenderModalBottomSheet(open: open, bg_color: bg_color, on_dismiss: on_dismiss)
 
 # =========================================================================
 # Composed Structural Widgets (Built Purely From RenderObjectWidgets!)
@@ -1142,11 +1175,19 @@ resolve_surface_env(root: Element) -> InheritedEnv:
     depth = depth + 1
   return env
 
+static var g_back_handler: (() -> void)? = missing
+
+public binding_set_back_handler(cb: (() -> void)?) -> void:
+  g_back_handler = cb
+
 binding_frame_runner(fb_w: i32, fb_h: i32, inp: core.InputState, dt: double, is_ov: bool) -> void:
   if let b = g_binding:
     surf = core.active_surface_id() % 3
     log_w = core.viewport_w()
     log_h = core.viewport_h()
+    if core.back_take_request():
+      if let bh = g_back_handler:
+        bh()
     rend.rendering_tick(dt)
     if dt > 0.0:
       b.spin_phase = b.spin_phase + dt * 4.5
@@ -1233,6 +1274,7 @@ binding_frame_runner(fb_w: i32, fb_h: i32, inp: core.InputState, dt: double, is_
           else:
             paint.begin_frame(fb_w to int, fb_h to int, core.rgba(0, 0, 0, 0))
         else:
+          core.status_bar_sync_dark(live_cols.dark)
           paint.begin_frame(fb_w to int, fb_h to int, live_cols.bg)
 
         pctx = rend.PaintingContext(

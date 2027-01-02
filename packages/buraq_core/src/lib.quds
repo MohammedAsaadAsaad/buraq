@@ -455,6 +455,30 @@ public ime_take_request() -> int:
   g_ime_req = 0
   return v
 
+static var g_back_req: bool = false
+static var g_bar_dark_last: int = -1
+static var g_bar_dark_req: int = -1
+
+public back_request() -> void:
+  g_back_req = true
+  mark_all_dirty()
+
+public back_take_request() -> bool:
+  v = g_back_req
+  g_back_req = false
+  return v
+
+public status_bar_sync_dark(dark: bool) -> void:
+  d = if dark: 1 else: 0
+  if d != g_bar_dark_last:
+    g_bar_dark_last = d
+    g_bar_dark_req = d
+
+public status_bar_take_dark_req() -> int:
+  v = g_bar_dark_req
+  g_bar_dark_req = -1
+  return v
+
 # =========================================================================
 # Pluggable 3-Tree Frame Pipeline Hook (Connects WidgetsBinding to All 4 Platforms)
 # =========================================================================

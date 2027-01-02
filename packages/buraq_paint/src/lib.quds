@@ -53,6 +53,8 @@ public const IC_SPARKLE: int       = txt.IC_SPARKLE
 public const IC_SWAP: int          = txt.IC_SWAP
 public const IC_FILTER: int        = txt.IC_FILTER
 public const IC_SEND: int          = txt.IC_SEND
+public const IC_ARROW_LEFT: int    = txt.IC_ARROW_LEFT
+public const IC_ARROW_RIGHT: int   = txt.IC_ARROW_RIGHT
 
 const MAX_INSTANCES: int = 8192
 const FLOATS_PER_INST: int = 20
@@ -233,7 +235,18 @@ public draw_icon(x: double, y: double, size: double, icon_cp: int, color: u32, w
   u1 = ((gm.x + gm.w) to double) * inv_w
   v1 = ((gm.y + gm.h) to double) * inv_h
   bias = txt.weight_to_sdf_bias(weight)
-  push_instance(x, y, size, size, color, color, bias, 0.0, 3.0, 0.0, u0, v0, u1, v1)
+  var dw = size
+  var dh = size
+  if gm.w != gm.h:
+    fw = gm.w to double
+    fh = gm.h to double
+    if fw > fh:
+      dh = size * (fh / fw)
+    else:
+      dw = size * (fw / fh)
+  dx = x + (size - dw) * 0.5
+  dy = y + (size - dh) * 0.5
+  push_instance(dx, dy, dw, dh, color, color, bias, 0.0, 3.0, 0.0, u0, v0, u1, v1)
 
 public upload_image_rgba(slot: int, rgba: Ptr<u8>, w: int, h: int) -> void:
   rhi.upload_image_rgba(slot, rgba, w to i32, h to i32)
@@ -287,6 +300,9 @@ public draw_paragraph_ptr(x: double, y: double, w: double, p: Ptr<u8>, byte_len:
   txt.set_spacing(letter_sp, word_sp)
   pm = txt.layout_paragraph_ptr(p, byte_len, font_size, w, max_lines, line_height, dir)
   lh = font_size * (if line_height > 0.5: line_height else: 1.42)
+  # Authentic vertical half-leading: font visual cap center is at +0.35*font_size
+  var lead_y = lh * 0.5 - font_size * 0.35
+  if lead_y < 0.0: lead_y = 0.0
   cnt = txt.para_line_count()
   for li in 0..<cnt:
     lw = txt.para_line_width(li)
@@ -298,13 +314,13 @@ public draw_paragraph_ptr(x: double, y: double, w: double, p: Ptr<u8>, byte_len:
       lx = if pm.base_rtl: x else: (x + w - lw)
     else:
       lx = if pm.base_rtl: (x + w - lw) else: x
-    ly = y + (li to double) * lh
+    ly = y + (li to double) * lh + lead_y
     draw_visual_run(lx, ly, vis_n, font_size, color, weight)
     if decoration != DECOR_NONE and lw > 1.0:
       thick = if font_size >= 20.0: 1.8 else: 1.2
-      var dy = ly + font_size * 1.12
-      if decoration == DECOR_LINE_THROUGH: dy = ly + font_size * 0.56
-      else if decoration == DECOR_OVERLINE: dy = ly + font_size * 0.08
+      var dy = ly + font_size * 0.80
+      if decoration == DECOR_LINE_THROUGH: dy = ly + font_size * 0.38
+      else if decoration == DECOR_OVERLINE: dy = ly - font_size * 0.04
       draw_rect(lx, dy, lw, thick, thick * 0.5, color)
   txt.set_spacing(0.0, 0.0)
 
@@ -319,13 +335,13 @@ public draw_text(x: double, y: double, s: String, font_size: double, color: u32,
 public draw_text_centered_ptr(x: double, y: double, w: double, h: double, p: Ptr<u8>, byte_len: int, font_size: double, color: u32, dir: int, weight: int = 500) -> void:
   tw = measure_text_ptr(p, byte_len, font_size, dir)
   tx = x + (w - tw) * 0.5
-  ty = y + (h - font_size * 1.15) * 0.5
+  ty = y + h * 0.5 - font_size * 0.35
   draw_text_ptr(tx, ty, p, byte_len, font_size, color, dir, weight)
 
 public draw_text_centered(x: double, y: double, w: double, h: double, s: String, font_size: double, color: u32, dir: int, weight: int = 500) -> void:
   tw = measure_text(s, font_size, dir)
   tx = x + (w - tw) * 0.5
-  ty = y + (h - font_size * 1.15) * 0.5
+  ty = y + h * 0.5 - font_size * 0.35
   draw_text(tx, ty, s, font_size, color, dir, weight)
 
 public caret_pos_ptr(p: Ptr<u8>, byte_len: int, font_size: double, max_w: double, line_height: double, dir: int, byte_off: int) -> txt.CaretPos:

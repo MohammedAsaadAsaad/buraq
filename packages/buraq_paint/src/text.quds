@@ -101,6 +101,8 @@ public const IC_SPARKLE: int       = 0xE01C
 public const IC_SWAP: int          = 0xE01D
 public const IC_FILTER: int        = 0xE01E
 public const IC_SEND: int          = 0xE01F
+public const IC_ARROW_LEFT: int    = 0x2190
+public const IC_ARROW_RIGHT: int   = 0x2192
 
 static var g_atlas_pixels: [u8; 524288] = [0 to u8; 524288]
 static var g_atlas_decoded: bool = false

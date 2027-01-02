@@ -1,8 +1,6 @@
 # buraq_m3 — Complete Material Design 3 Widget Library (100% Composed from buraq_widgets!)
-# Every single component (Scaffold, AppBar, NavigationBar, Card, Buttons, SwitchTile,
-# TextField, AlertDialog, ModalBottomSheet, SnackBar, FloatingOverlaySheet, FloatingMiniHud)
-# is a true StatelessWidget composing Container, Row, Column, Expanded, Stack, Positioned,
-# GestureDetector, Text, Icon, EditableText, SliderWidget, ProgressWidget, and FloatingWindow.
+# Pixel-matched to Flutter Material 3 (Surface Containers, Typography, Drawer, ModalBottomSheet,
+# Outlined TextField with Notched Label, Switch, Checkbox, Radio, Slider, Progress, SnackBar).
 
 use buraq_core as core
 use buraq_foundation as fnd
@@ -33,7 +31,7 @@ public class MaterialApp extends w.StatelessWidget implements w.Widget:
     )
 
 # =========================================================================
-# 2. AppBar (Material 3 Top App Bar with Safe Top Inset + Actions!)
+# 2. AppBar (Authentic Material 3 Top App Bar — 56dp + Safe Top Inset)
 # =========================================================================
 public class AppBar extends w.StatelessWidget implements w.Widget:
   var title: String
@@ -47,7 +45,7 @@ public class AppBar extends w.StatelessWidget implements w.Widget:
     var title_col: List<w.Widget> = [
       w.Text(
         data: title,
-        style: pt.TextSpec(font_size: 20.0, weight: pt.WEIGHT_BOLD, color: c.on_surface),
+        style: pt.TextSpec(font_size: 21.0, weight: pt.WEIGHT_REGULAR, color: c.on_surface),
         max_lines: 1
       )
     ]
@@ -60,19 +58,22 @@ public class AppBar extends w.StatelessWidget implements w.Widget:
     var row_items: List<w.Widget> = []
     if let l = leading:
       row_items.add(l)
-    row_items.add(w.Expanded(child: w.Column(children: title_col, spacing: 2.0)))
+    row_items.add(w.Expanded(child: w.Padding(
+      padding: pt.insets_sym(8.0, 0.0),
+      child: w.Column(children: title_col, spacing: 1.0)
+    )))
     var i = 0
     while i < actions.length:
       row_items.add(actions[i])
       i = i + 1
     return w.Container(
       color: c.bg,
-      padding: pt.insets_ltrb(16.0, ctx.media().safe_top + 10.0, 16.0, 10.0),
-      child: w.Row(children: row_items, cross_align: pt.CROSS_CENTER, spacing: 6.0)
+      padding: pt.insets_ltrb(8.0, ctx.media().safe_top + 6.0, 8.0, 6.0),
+      child: w.Row(children: row_items, cross_align: pt.CROSS_CENTER, spacing: 4.0)
     )
 
 # =========================================================================
-# 3. NavigationBar (Authentic Material 3 — 64x32dp Icon-Only Pill Indicator!)
+# 3. NavigationBar (Authentic Material 3 — 64x32dp Icon Pill, No Top Border!)
 # =========================================================================
 public value class NavigationDestination:
   label: String = ""
@@ -94,7 +95,7 @@ public class NavigationBar extends w.StatelessWidget implements w.Widget:
       idx_cap = i
       cb_opt = on_select
       lbl_col = if sel: c.on_surface else: c.on_surface_variant
-      lbl_w = if sel: pt.WEIGHT_SEMIBOLD else: pt.WEIGHT_MEDIUM
+      lbl_w = if sel: pt.WEIGHT_MEDIUM else: pt.WEIGHT_REGULAR
       item_w = w.Expanded(
         child: w.GestureDetector(
           on_tap: capture(idx_cap, cb_opt) () -> void => do_nav_select(cb_opt, idx_cap),
@@ -110,7 +111,7 @@ public class NavigationBar extends w.StatelessWidget implements w.Widget:
               ),
               w.Text(
                 data: dest.label,
-                style: pt.TextSpec(font_size: 11.5, weight: lbl_w, color: lbl_col),
+                style: pt.TextSpec(font_size: 12.0, weight: lbl_w, color: lbl_col),
                 text_align: pt.ALIGN_CENTER,
                 max_lines: 1
               )
@@ -125,12 +126,8 @@ public class NavigationBar extends w.StatelessWidget implements w.Widget:
       i = i + 1
 
     return w.Container(
-      decoration: pt.BoxDecoration(
-        color: c.surface,
-        border: pt.BorderSide(color: c.divider, width: 1.0)
-      ),
-      has_decoration: true,
-      padding: pt.insets_ltrb(8.0, 8.0, 8.0, ctx.media().safe_bottom + 8.0),
+      color: c.surface,
+      padding: pt.insets_ltrb(8.0, 12.0, 8.0, ctx.media().safe_bottom + 10.0),
       child: w.Row(children: items, main_align: pt.MAIN_SPACE_AROUND, cross_align: pt.CROSS_CENTER)
     )
 
@@ -139,7 +136,7 @@ do_nav_select(cb: ((int) -> void)?, idx: int) -> void:
     f(idx)
 
 # =========================================================================
-# 4. Scaffold (AppBar + Body + NavigationBar + Floating SnackBar + Modals!)
+# 4. Scaffold (AppBar + Body + NavigationBar + SnackBar + Drawer + Sheet + Modal)
 # =========================================================================
 public class Scaffold extends w.StatelessWidget implements w.Widget:
   var app_bar: w.Widget? = missing
@@ -147,6 +144,7 @@ public class Scaffold extends w.StatelessWidget implements w.Widget:
   var bottom_nav: w.Widget? = missing
   var drawer: w.Widget? = missing
   var drawer_open: bool = false
+  var bottom_sheet: w.Widget? = missing
   var modal_overlay: w.Widget? = missing
 
   widget_type() -> String = "Scaffold"
@@ -166,7 +164,7 @@ public class Scaffold extends w.StatelessWidget implements w.Widget:
       )
     ]
 
-    # Floating Material 3 Inverse-Surface SnackBar
+    # Authentic Flutter Material 3 Inverse-Surface SnackBar (full-width flush bar)
     sb_msg = w.binding_snackbar_msg()
     if sb_msg.byteLength > 0:
       sb_act = w.binding_snackbar_action()
@@ -176,7 +174,7 @@ public class Scaffold extends w.StatelessWidget implements w.Widget:
       var sb_row: List<w.Widget> = [
         w.Expanded(child: w.Text(
           data: sb_msg,
-          style: pt.TextSpec(font_size: 13.5, weight: pt.WEIGHT_MEDIUM, color: sb_fg),
+          style: pt.TextSpec(font_size: 14.0, weight: pt.WEIGHT_REGULAR, color: sb_fg, height: 1.25),
           max_lines: 2
         ))
       ]
@@ -184,33 +182,31 @@ public class Scaffold extends w.StatelessWidget implements w.Widget:
         sb_row.add(w.GestureDetector(
           on_tap: () -> void => w.binding_trigger_snackbar_action(),
           child: w.Padding(
-            padding: pt.insets_sym(8.0, 4.0),
-            child: w.Text(data: sb_act, style: pt.TextSpec(font_size: 13.5, weight: pt.WEIGHT_BOLD, color: sb_btn), max_lines: 1)
+            padding: pt.insets_sym(8.0, 2.0),
+            child: w.Text(data: sb_act, style: pt.TextSpec(font_size: 14.0, weight: pt.WEIGHT_MEDIUM, color: sb_btn, height: 1.25), max_lines: 1)
           )
         ))
-      var sb_pad = 16.0
+      var has_nav = false
       if let _ = bottom_nav:
-        sb_pad = 82.0
-      sb_bottom = ctx.media().safe_bottom + sb_pad
+        has_nav = true
+      sb_bottom = if has_nav: (ctx.media().safe_bottom + 76.0) else: 0.0
+      sb_pad_bot = if has_nav: 14.0 else: (ctx.media().safe_bottom + 14.0)
       layers.add(w.Positioned(
-        left: 16.0,
-        right: 16.0,
+        left: 0.0,
+        right: 0.0,
         bottom: sb_bottom,
         child: w.Container(
-          decoration: pt.BoxDecoration(
-            color: sb_bg,
-            border_radius: pt.radius_all(12.0),
-            box_shadow: pt.BoxShadow(color: core.rgba(0, 0, 0, 72), blur_radius: 14.0, offset_y: 4.0)
-          ),
-          has_decoration: true,
-          padding: pt.insets_sym(16.0, 12.0),
+          color: sb_bg,
+          padding: pt.insets_ltrb(16.0, 14.0, 16.0, sb_pad_bot),
           child: w.Row(children: sb_row, cross_align: pt.CROSS_CENTER, spacing: 10.0)
         )
       ))
 
-    if drawer_open:
-      if let dr = drawer:
-        layers.add(dr)
+    if let dr = drawer:
+      layers.add(dr)
+
+    if let bs = bottom_sheet:
+      layers.add(bs)
 
     if let modal = modal_overlay:
       layers.add(modal)
@@ -218,7 +214,7 @@ public class Scaffold extends w.StatelessWidget implements w.Widget:
     return w.Stack(children: layers)
 
 # =========================================================================
-# 5. Material 3 Cards (Filled / Elevated / Outlined)
+# 5. Material 3 Cards (Filled / Elevated / Outlined — Exact M3 Surface Levels!)
 # =========================================================================
 public const CARD_FILLED: int   = 0
 public const CARD_ELEVATED: int = 1
@@ -234,16 +230,16 @@ public class Card extends w.StatelessWidget implements w.Widget:
   widget_type() -> String = "Card"
   build(ctx: w.BuildContext) -> w.Widget?:
     c = ctx.colors()
-    var bg = if custom_bg != (0 to u32): custom_bg else: c.surface
+    var bg = if custom_bg != (0 to u32): custom_bg else: c.surface_highest
     var brd = pt.BorderSide()
     var sh = pt.BoxShadow()
     if variant == CARD_ELEVATED:
-      bg = if custom_bg != (0 to u32): custom_bg else: c.surface_high
+      bg = if custom_bg != (0 to u32): custom_bg else: c.surface_low
       brd = pt.BorderSide()
-      sh = pt.BoxShadow(color: c.shadow_col, blur_radius: 10.0, offset_y: 2.0)
+      sh = pt.BoxShadow(color: c.shadow_col, blur_radius: 6.0, offset_y: 1.5)
     else if variant == CARD_OUTLINED:
       bg = if custom_bg != (0 to u32): custom_bg else: c.bg
-      brd = pt.BorderSide(color: c.outline, width: 1.0)
+      brd = pt.BorderSide(color: c.outline_variant, width: 1.0)
     return w.Container(
       decoration: pt.BoxDecoration(
         color: bg,
@@ -285,38 +281,45 @@ public class Button extends w.StatelessWidget implements w.Widget:
     else if variant == BTN_OUTLINED:
       bg = 0 to u32
       fg = c.primary
-      brd = pt.BorderSide(color: c.outline, width: 1.15)
+      brd = pt.BorderSide(color: c.outline, width: 1.0)
     else if variant == BTN_TEXT:
       bg = 0 to u32
       fg = c.primary
     else if variant == BTN_ELEVATED:
-      bg = c.surface_high
+      bg = c.surface_low
       fg = c.primary
-      sh = pt.BoxShadow(color: c.shadow_col, blur_radius: 8.0, offset_y: 2.0)
+      sh = pt.BoxShadow(color: c.shadow_col, blur_radius: 6.0, offset_y: 1.5)
 
     var kids: List<w.Widget> = []
     if icon_cp != 0:
-      kids.add(w.Icon(icon_cp: icon_cp, size: if compact: 16.0 else: 18.0, color: fg, weight: pt.WEIGHT_MEDIUM))
+      kids.add(w.Icon(icon_cp: icon_cp, size: 18.0, color: fg, weight: pt.WEIGHT_MEDIUM))
     if label.byteLength > 0:
       kids.add(w.Text(
         data: label,
-        style: pt.TextSpec(font_size: if compact: 13.0 else: 14.0, weight: pt.WEIGHT_SEMIBOLD, color: fg),
+        style: pt.TextSpec(font_size: 14.0, weight: pt.WEIGHT_MEDIUM, color: fg, height: 1.25),
         max_lines: 1
       ))
-    pad = if compact: pt.insets_sym(12.0, 8.0) else: pt.insets_sym(18.0, 11.0)
-    return w.ClipRRect(
+    pad = if compact: pt.insets_sym(18.0, 10.0) else: pt.insets_sym(22.0, 11.0)
+    inner = w.ClipRRect(
       radius: 20.0,
       child: w.GestureDetector(
         on_tap: on_pressed,
         ink_ripple: true,
         child: w.Container(
-          decoration: pt.BoxDecoration(color: bg, border: brd, border_radius: pt.radius_all(20.0), box_shadow: sh),
+          decoration: pt.BoxDecoration(color: bg, border: brd, border_radius: pt.radius_all(20.0)),
           has_decoration: true,
           padding: pad,
-          child: w.Row(children: kids, main_align: pt.MAIN_CENTER, cross_align: pt.CROSS_CENTER, main_size: pt.MAIN_SIZE_MIN, spacing: 6.0)
+          child: w.Row(children: kids, main_align: pt.MAIN_CENTER, cross_align: pt.CROSS_CENTER, main_size: pt.MAIN_SIZE_MIN, spacing: 8.0)
         )
       )
     )
+    if variant == BTN_ELEVATED:
+      return w.Container(
+        decoration: pt.BoxDecoration(border_radius: pt.radius_all(20.0), box_shadow: sh),
+        has_decoration: true,
+        child: inner
+      )
+    return inner
 
 public FilledButton(label: String, icon_cp: int = 0, compact: bool = false, on_pressed: (() -> void)? = missing) -> w.Widget = Button(label: label, icon_cp: icon_cp, variant: BTN_FILLED, compact: compact, on_pressed: on_pressed)
 public TonalButton(label: String, icon_cp: int = 0, compact: bool = false, on_pressed: (() -> void)? = missing) -> w.Widget = Button(label: label, icon_cp: icon_cp, variant: BTN_TONAL, compact: compact, on_pressed: on_pressed)
@@ -338,13 +341,13 @@ public class IconButton extends w.StatelessWidget implements w.Widget:
       on_tap: on_pressed,
       ink_ripple: true,
       child: w.Container(
-        width: 40.0,
-        height: 40.0,
-        decoration: pt.BoxDecoration(color: bg, border_radius: pt.radius_all(20.0)),
+        width: 44.0,
+        height: 44.0,
+        decoration: pt.BoxDecoration(color: bg, border_radius: pt.radius_all(22.0)),
         has_decoration: true,
         alignment: pt.align_center(),
         has_alignment: true,
-        child: w.Icon(icon_cp: icon_cp, size: 20.0, color: fg)
+        child: w.Icon(icon_cp: icon_cp, size: 22.0, color: fg)
       )
     )
 
@@ -360,23 +363,21 @@ public class FilterChip extends w.StatelessWidget implements w.Widget:
   widget_type() -> String = "FilterChip"
   build(ctx: w.BuildContext) -> w.Widget?:
     c = ctx.colors()
-    bg = if selected: c.secondary_container else: (0 to u32)
-    fg = if selected: c.on_secondary_container else: c.on_surface_variant
+    bg = if selected: c.secondary_container else: c.bg
+    fg = if selected: c.on_secondary_container else: c.on_surface
     brd = if selected: pt.BorderSide() else: pt.BorderSide(color: c.outline, width: 1.0)
     var kids: List<w.Widget> = []
     if selected:
-      kids.add(w.Icon(icon_cp: w.IC_CHECK, size: 15.0, color: fg, weight: pt.WEIGHT_BOLD))
-    else if icon_cp != 0:
-      kids.add(w.Icon(icon_cp: icon_cp, size: 15.0, color: fg))
-    kids.add(w.Text(data: label, style: pt.TextSpec(font_size: 12.5, weight: pt.WEIGHT_MEDIUM, color: fg), max_lines: 1))
+      kids.add(w.Icon(icon_cp: w.IC_CHECK, size: 16.0, color: fg, weight: pt.WEIGHT_MEDIUM))
+    kids.add(w.Text(data: label, style: pt.TextSpec(font_size: 13.5, weight: pt.WEIGHT_MEDIUM, color: fg, height: 1.2), max_lines: 1))
     return w.GestureDetector(
       on_tap: on_tap,
       ink_ripple: true,
       child: w.Container(
-        decoration: pt.BoxDecoration(color: bg, border: brd, border_radius: pt.radius_all(10.0)),
+        decoration: pt.BoxDecoration(color: bg, border: brd, border_radius: pt.radius_all(8.0)),
         has_decoration: true,
-        padding: pt.insets_sym(12.0, 6.0),
-        child: w.Row(children: kids, main_align: pt.MAIN_CENTER, cross_align: pt.CROSS_CENTER, main_size: pt.MAIN_SIZE_MIN, spacing: 5.0)
+        padding: pt.insets_sym(14.0, 8.0),
+        child: w.Row(children: kids, main_align: pt.MAIN_CENTER, cross_align: pt.CROSS_CENTER, main_size: pt.MAIN_SIZE_MIN, spacing: 6.0)
       )
     )
 
@@ -386,14 +387,13 @@ public class Badge extends w.StatelessWidget implements w.Widget:
 
   widget_type() -> String = "Badge"
   build(ctx: w.BuildContext) -> w.Widget?:
-    c = ctx.colors()
     bg = if accent != (0 to u32): accent else: core.rgb(179, 38, 30)
     fg = core.rgb(255, 255, 255)
     return w.Container(
-      decoration: pt.BoxDecoration(color: bg, border_radius: pt.radius_all(9.0)),
+      decoration: pt.BoxDecoration(color: bg, border_radius: pt.radius_all(10.0)),
       has_decoration: true,
       padding: pt.insets_sym(7.0, 2.0),
-      child: w.Text(data: label, style: pt.TextSpec(font_size: 11.0, weight: pt.WEIGHT_SEMIBOLD, color: fg), max_lines: 1)
+      child: w.Text(data: label, style: pt.TextSpec(font_size: 11.0, weight: pt.WEIGHT_MEDIUM, color: fg, height: 1.25), max_lines: 1)
     )
 
 public class CircleAvatar extends w.StatelessWidget implements w.Widget:
@@ -415,7 +415,7 @@ public class CircleAvatar extends w.StatelessWidget implements w.Widget:
       has_decoration: true,
       alignment: pt.align_center(),
       has_alignment: true,
-      child: w.Text(data: initials, style: pt.TextSpec(font_size: radius * 0.72, weight: pt.WEIGHT_BOLD, color: fg), text_align: pt.ALIGN_CENTER, max_lines: 1)
+      child: w.Text(data: initials, style: pt.TextSpec(font_size: radius * 0.72, weight: pt.WEIGHT_REGULAR, color: fg, height: 1.2), text_align: pt.ALIGN_CENTER, max_lines: 1)
     )
 
 public class Divider extends w.StatelessWidget implements w.Widget:
@@ -435,16 +435,16 @@ public class SwitchTile extends w.StatelessWidget implements w.Widget:
   build(ctx: w.BuildContext) -> w.Widget?:
     c = ctx.colors()
     var txt_col: List<w.Widget> = [
-      w.Text(data: title, style: pt.TextSpec(font_size: 14.5, weight: pt.WEIGHT_MEDIUM, color: c.on_surface), max_lines: 1)
+      w.Text(data: title, style: pt.TextSpec(font_size: 16.0, weight: pt.WEIGHT_REGULAR, color: c.on_surface), max_lines: 1)
     ]
     if subtitle.byteLength > 0:
-      txt_col.add(w.Text(data: subtitle, style: pt.TextSpec(font_size: 12.0, color: c.on_surface_variant), max_lines: 1))
+      txt_col.add(w.Text(data: subtitle, style: pt.TextSpec(font_size: 13.5, weight: pt.WEIGHT_REGULAR, color: c.on_surface_variant), max_lines: 1))
 
     return w.GestureDetector(
       on_tap: on_toggle,
       ink_ripple: true,
       child: w.Padding(
-        padding: pt.insets_sym(2.0, 6.0),
+        padding: pt.insets_sym(16.0, 12.0),
         child: w.Row(
           children: [w.Expanded(child: w.Column(children: txt_col, spacing: 2.0)), w.AnimatedSwitch(checked: checked)],
           cross_align: pt.CROSS_CENTER,
@@ -465,11 +465,11 @@ public class CheckboxTile extends w.StatelessWidget implements w.Widget:
       on_tap: on_toggle,
       ink_ripple: true,
       child: w.Padding(
-        padding: pt.insets_sym(2.0, 6.0),
+        padding: pt.insets_sym(16.0, 14.0),
         child: w.Row(
           children: [
-            w.AnimatedCheckbox(checked: checked),
-            w.Expanded(child: w.Text(data: title, style: pt.TextSpec(font_size: 14.0, weight: pt.WEIGHT_MEDIUM, color: c.on_surface), max_lines: 1))
+            w.Expanded(child: w.Text(data: title, style: pt.TextSpec(font_size: 16.0, weight: pt.WEIGHT_REGULAR, color: c.on_surface), max_lines: 1)),
+            w.AnimatedCheckbox(checked: checked)
           ],
           cross_align: pt.CROSS_CENTER,
           spacing: 12.0
@@ -489,14 +489,14 @@ public class RadioTile extends w.StatelessWidget implements w.Widget:
       on_tap: on_select,
       ink_ripple: true,
       child: w.Padding(
-        padding: pt.insets_sym(2.0, 6.0),
+        padding: pt.insets_sym(16.0, 14.0),
         child: w.Row(
           children: [
             w.AnimatedRadio(selected: selected),
-            w.Expanded(child: w.Text(data: title, style: pt.TextSpec(font_size: 14.0, weight: pt.WEIGHT_MEDIUM, color: c.on_surface), max_lines: 1))
+            w.Expanded(child: w.Text(data: title, style: pt.TextSpec(font_size: 16.0, weight: pt.WEIGHT_REGULAR, color: c.on_surface), max_lines: 1))
           ],
           cross_align: pt.CROSS_CENTER,
-          spacing: 12.0
+          spacing: 16.0
         )
       )
     )
@@ -515,10 +515,10 @@ public class ListTile extends w.StatelessWidget implements w.Widget:
     if let l = leading:
       kids.add(l)
     var txt_col: List<w.Widget> = [
-      w.Text(data: title, style: pt.TextSpec(font_size: 14.5, weight: pt.WEIGHT_SEMIBOLD, color: c.on_surface), max_lines: 1)
+      w.Text(data: title, style: pt.TextSpec(font_size: 16.0, weight: pt.WEIGHT_REGULAR, color: c.on_surface), max_lines: 1)
     ]
     if subtitle.byteLength > 0:
-      txt_col.add(w.Text(data: subtitle, style: pt.TextSpec(font_size: 12.0, color: c.on_surface_variant), max_lines: 1))
+      txt_col.add(w.Text(data: subtitle, style: pt.TextSpec(font_size: 13.5, weight: pt.WEIGHT_REGULAR, color: c.on_surface_variant, height: 1.32), max_lines: 2))
     kids.add(w.Expanded(child: w.Column(children: txt_col, spacing: 2.0)))
     if let t = trailing:
       kids.add(t)
@@ -526,34 +526,28 @@ public class ListTile extends w.StatelessWidget implements w.Widget:
       on_tap: on_tap,
       ink_ripple: true,
       child: w.Padding(
-        padding: pt.insets_sym(4.0, 8.0),
-        child: w.Row(children: kids, cross_align: pt.CROSS_CENTER, spacing: 12.0)
+        padding: pt.insets_sym(16.0, 12.0),
+        child: w.Row(children: kids, cross_align: pt.CROSS_CENTER, spacing: 16.0)
       )
     )
 
 # =========================================================================
-# 8. TextField (Material 3 Outlined Field with Animated Focus Ring!)
+# 8. TextField (Authentic Material 3 Outlined Field with Notched Floating Label!)
 # =========================================================================
 public class TextField extends w.StatelessWidget implements w.Widget:
   var controller: rend.TextEditingController
   var label: String = ""
   var placeholder: String = ""
-  var multiline: bool = true
-  var min_height: double = 140.0
+  var multiline: bool = false
+  var min_height: double = 56.0
   var on_submitted: (() -> void)? = missing
 
   widget_type() -> String = "TextField"
   build(ctx: w.BuildContext) -> w.Widget?:
     c = ctx.colors()
-    var kids: List<w.Widget> = []
-    if label.byteLength > 0:
-      kids.add(w.Text(
-        data: label,
-        style: pt.TextSpec(font_size: 12.5, weight: pt.WEIGHT_SEMIBOLD, color: c.primary),
-        max_lines: 1
-      ))
-    kids.add(w.EditableText(
+    return w.EditableText(
       controller: controller,
+      label: label,
       placeholder: placeholder,
       multiline: multiline,
       min_height: min_height,
@@ -561,9 +555,8 @@ public class TextField extends w.StatelessWidget implements w.Widget:
       hint_color: c.on_surface_variant,
       cursor_color: c.primary,
       on_submitted: on_submitted,
-      on_menu_toast: (msg: String) -> void => w.binding_show_snackbar(msg, "", missing, 2.8)
-    ))
-    return w.Column(children: kids, spacing: 6.0)
+      on_menu_toast: (msg: String) -> void => w.binding_show_snackbar(msg, "", missing, 2.5)
+    )
 
 # =========================================================================
 # 9. Slider & Progress Indicators
@@ -574,11 +567,11 @@ public Slider(cur_val: double, min_v: double = 0.0, max_v: double = 100.0, on_ch
 public LinearProgressIndicator(ratio: double) -> w.Widget:
   return w.ProgressWidget(circular: false, ratio: ratio)
 
-public CircularProgressIndicator(ratio: double = -1.0, dim: double = 54.0, label: String = "") -> w.Widget:
-  return w.ProgressWidget(circular: true, ratio: ratio, dim: dim, stroke: 5.0, label: label)
+public CircularProgressIndicator(ratio: double = -1.0, dim: double = 36.0, label: String = "") -> w.Widget:
+  return w.ProgressWidget(circular: true, ratio: ratio, dim: dim, stroke: 4.0, track_color: 0 to u32, label: label)
 
 # =========================================================================
-# 10. Modal AlertDialog & ModalBottomSheet (100% Modal Touch Monopoly!)
+# 10. Modal AlertDialog & Full-Width ModalBottomSheet
 # =========================================================================
 public class AlertDialog extends w.StatelessWidget implements w.Widget:
   var title: String
@@ -590,19 +583,22 @@ public class AlertDialog extends w.StatelessWidget implements w.Widget:
   build(ctx: w.BuildContext) -> w.Widget?:
     c = ctx.colors()
     card = w.Container(
-      width: fnd.min_f64(ctx.media().width - 48.0, 380.0),
+      width: fnd.min_f64(ctx.media().width - 64.0, 320.0),
       decoration: pt.BoxDecoration(
         color: c.surface_high,
         border_radius: pt.radius_all(28.0),
-        box_shadow: pt.BoxShadow(color: core.rgba(0, 0, 0, 95), blur_radius: 22.0, offset_y: 8.0)
+        box_shadow: pt.BoxShadow(color: core.rgba(0, 0, 0, 90), blur_radius: 20.0, offset_y: 6.0)
       ),
       has_decoration: true,
       padding: pt.insets_all(24.0),
       child: w.Column(
         children: [
-          w.Text(data: title, style: pt.TextSpec(font_size: 19.0, weight: pt.WEIGHT_BOLD, color: c.on_surface)),
+          w.Text(data: title, style: pt.TextSpec(font_size: 22.0, weight: pt.WEIGHT_REGULAR, color: c.on_surface)),
           body,
-          w.Row(children: actions, main_align: pt.MAIN_END, spacing: 8.0)
+          w.Padding(
+            padding: pt.insets_only(top: 8.0),
+            child: w.Row(children: actions, main_align: pt.MAIN_END, spacing: 8.0)
+          )
         ],
         spacing: 14.0
       )
@@ -614,12 +610,27 @@ public class AlertDialog extends w.StatelessWidget implements w.Widget:
         on_tap: on_dismiss,
         modal_backdrop: true,
         child: w.Container(
-          color: core.rgba(0, 0, 0, 128),
+          color: core.rgba(0, 0, 0, 130),
           alignment: pt.align_center(),
           has_alignment: true,
           child: w.GestureDetector(child: card)
         )
       )
+    )
+
+public class ModalBottomSheet extends w.StatelessWidget implements w.Widget:
+  var open: bool = false
+  var child: w.Widget
+  var on_dismiss: (() -> void)? = missing
+
+  widget_type() -> String = "ModalBottomSheet"
+  build(ctx: w.BuildContext) -> w.Widget?:
+    c = ctx.colors()
+    return w.ModalSheetHost(
+      open: open,
+      bg_color: c.surface_low,
+      on_dismiss: on_dismiss,
+      child: w.Padding(padding: pt.insets_ltrb(20.0, 34.0, 20.0, 20.0), child: child)
     )
 
 # =========================================================================
@@ -666,13 +677,14 @@ public class FloatingMiniHud extends w.StatelessWidget implements w.Widget:
     )
 
 # =========================================================================
-# 12. NavigationDrawer (Authentic Material 3 Side Drawer, RTL-Aware!)
+# 12. Animated NavigationDrawer (Authentic Material 3, Slides from RIGHT in RTL / LEFT in LTR!)
 # =========================================================================
 public value class NavigationDrawerDestination:
   label: String = ""
   icon_cp: int = 0
 
 public class NavigationDrawer extends w.StatelessWidget implements w.Widget:
+  var open: bool = false
   var header_title: String = ""
   var header_subtitle: String = ""
   var selected_index: int = 0
@@ -683,21 +695,19 @@ public class NavigationDrawer extends w.StatelessWidget implements w.Widget:
   widget_type() -> String = "NavigationDrawer"
   build(ctx: w.BuildContext) -> w.Widget?:
     c = ctx.colors()
-    rtl = ctx.is_rtl()
-    drawer_w = fnd.min_f64(ctx.media().width * 0.80, 304.0)
-
     var items: List<w.Widget> = []
     if header_title.byteLength > 0:
       var h_kids: List<w.Widget> = [
-        w.Text(data: header_title, style: pt.TextSpec(font_size: 18.0, weight: pt.WEIGHT_BOLD, color: c.on_surface), max_lines: 1)
+        w.Text(data: header_title, style: pt.TextSpec(font_size: 21.0, weight: pt.WEIGHT_BOLD, color: c.on_surface), max_lines: 1)
       ]
       if header_subtitle.byteLength > 0:
-        h_kids.add(w.Text(data: header_subtitle, style: pt.TextSpec(font_size: 12.5, color: c.on_surface_variant), max_lines: 1))
+        h_kids.add(w.Text(data: header_subtitle, style: pt.TextSpec(font_size: 13.0, weight: pt.WEIGHT_REGULAR, color: c.on_surface_variant), max_lines: 1))
       items.add(w.Padding(
-        padding: pt.insets_ltrb(16.0, ctx.media().safe_top + 18.0, 16.0, 14.0),
-        child: w.Column(children: h_kids, spacing: 3.0)
+        padding: pt.insets_ltrb(20.0, ctx.media().safe_top + 20.0, 20.0, 14.0),
+        child: w.Column(children: h_kids, spacing: 2.0)
       ))
       items.add(Divider())
+      items.add(w.SizedBox(height: 8.0))
 
     var i = 0
     while i < destinations.length:
@@ -707,7 +717,7 @@ public class NavigationDrawer extends w.StatelessWidget implements w.Widget:
       cb_opt = on_select
       bg = if sel: c.secondary_container else: core.rgba(0, 0, 0, 0)
       fg = if sel: c.on_secondary_container else: c.on_surface_variant
-      fw = if sel: pt.WEIGHT_SEMIBOLD else: pt.WEIGHT_MEDIUM
+      fw = if sel: pt.WEIGHT_MEDIUM else: pt.WEIGHT_REGULAR
       items.add(w.Padding(
         padding: pt.insets_sym(12.0, 2.0),
         child: w.GestureDetector(
@@ -716,45 +726,24 @@ public class NavigationDrawer extends w.StatelessWidget implements w.Widget:
           child: w.Container(
             decoration: pt.BoxDecoration(color: bg, border_radius: pt.radius_all(28.0)),
             has_decoration: true,
-            padding: pt.insets_sym(16.0, 13.0),
+            padding: pt.insets_sym(16.0, 14.0),
             child: w.Row(
               children: [
                 w.Icon(icon_cp: dest.icon_cp, size: 22.0, color: fg),
-                w.Expanded(child: w.Text(data: dest.label, style: pt.TextSpec(font_size: 14.5, weight: fw, color: fg), max_lines: 1))
+                w.Expanded(child: w.Text(data: dest.label, style: pt.TextSpec(font_size: 15.0, weight: fw, color: fg), max_lines: 1))
               ],
               cross_align: pt.CROSS_CENTER,
-              spacing: 12.0
+              spacing: 14.0
             )
           )
         )
       ))
       i = i + 1
 
-    panel = w.Container(
-      width: drawer_w,
-      decoration: pt.BoxDecoration(
-        color: c.surface_high,
-        border_radius: pt.radius_all(16.0),
-        box_shadow: pt.BoxShadow(color: core.rgba(0, 0, 0, 100), blur_radius: 20.0, offset_y: 4.0)
-      ),
-      has_decoration: true,
+    return w.AnimatedDrawer(
+      open: open,
+      drawer_w: 304.0,
+      bg_color: c.surface_low,
+      on_dismiss: on_dismiss,
       child: w.Column(children: items, main_size: pt.MAIN_SIZE_MAX, cross_align: pt.CROSS_STRETCH, spacing: 2.0)
     )
-
-    var row_kids: List<w.Widget> = []
-    if rtl:
-      row_kids.add(w.Expanded(child: w.GestureDetector(on_tap: on_dismiss, modal_backdrop: true, child: w.Container(color: core.rgba(0, 0, 0, 0)))))
-      row_kids.add(w.GestureDetector(child: panel))
-    else:
-      row_kids.add(w.GestureDetector(child: panel))
-      row_kids.add(w.Expanded(child: w.GestureDetector(on_tap: on_dismiss, modal_backdrop: true, child: w.Container(color: core.rgba(0, 0, 0, 0)))))
-
-    return w.Positioned(
-      left: 0.0, top: 0.0, right: 0.0, bottom: 0.0,
-      modal: true,
-      child: w.Container(
-        color: core.rgba(0, 0, 0, 110),
-        child: w.Row(children: row_kids, main_size: pt.MAIN_SIZE_MAX, cross_align: pt.CROSS_STRETCH)
-      )
-    )
-
