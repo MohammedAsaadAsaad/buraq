@@ -4,13 +4,7 @@ use buraq_view as ui
 
 use io_wait as io
 
-public const NONE: int = 0
-public const REDRAW: int = 1
-public const PRESS: int = 2
-public const CLOSED: int = 3
-public const OTHER: int = 4
-public const RELEASE: int = 5
-public const MOTION: int = 6
+public enum WindowEvent: none, redraw, press, closed, other, release, motion
 
 # Xlib LP64. The long view enforces native alignment.
 union NativeEvent:
@@ -58,7 +52,7 @@ paint(canvas: gfx.Canvas, box: ui.RenderBox) -> void:
 
 # Current labels are unwrapped. Width and direction participate in the cache
 # while Pango chooses paragraph direction from content.
-natural_line(canvas: gfx.Canvas, s: String, width: double, direction: int) -> ui.LineMetrics:
+natural_line(canvas: gfx.Canvas, s: String, width: double, direction: ui.TextDirection) -> ui.LineMetrics:
   line = canvas.measure_text(s)
   return ui.LineMetrics(line.width to double, line.height to double, line.baseline)
 
@@ -88,22 +82,22 @@ public class Window:
         panic "X11 wait set capacity exceeded"
       return XPending(display) > 0
 
-  next_event() -> int:
+  next_event() -> WindowEvent:
     if display == null:
-      return NONE
+      return WindowEvent.none
     var event = NativeEvent()
     unsafe:
       if XPending(display) == 0:
-        return NONE
+        return WindowEvent.none
       XNextEvent(display, addr_of(event))
       kind = event.fields[0] to int
       if kind == 33 and event.words[5] == protocols and event.fields[12] == 32 and event.words[7] == delete_atom:
         close()
-        return CLOSED
+        return WindowEvent.closed
       if kind == 17:
         handle = 0
         close()
-        return CLOSED
+        return WindowEvent.closed
       if kind == 18 or kind == 22:
         view.cancel_pointer()
       if kind == 22:
@@ -112,24 +106,24 @@ public class Window:
         cairo_xlib_surface_set_size(canvas.surface, width to i32, height to i32)
         view.needs_layout = true
         view.dirty = true
-        return REDRAW
+        return WindowEvent.redraw
       if kind == 12:
         view.dirty = true
-        return REDRAW
+        return WindowEvent.redraw
       if kind == 4 or kind == 5 or kind == 6:
         pointer_x = event.fields[16] to int
         pointer_y = event.fields[17] to int
         if kind == 6:
           view.pointer_move(pointer_x to double, pointer_y to double)
-          return MOTION
+          return WindowEvent.motion
         button = event.fields[21] to int
         if button == 1:
           if kind == 4:
             view.pointer_down(pointer_x to double, pointer_y to double)
           else:
             view.pointer_up(pointer_x to double, pointer_y to double)
-        return if kind == 4: PRESS else: RELEASE
-    return OTHER
+        return if kind == 4: WindowEvent.press else: WindowEvent.release
+    return WindowEvent.other
 
   close() -> void:
     if display == null:
@@ -211,7 +205,7 @@ public class Window:
       XSync(display, 0)
     view = ui.View()
     target = canvas
-    view.set_measurer(ui.TextMeasurer(capture(target) (s: String, w: double, d: int) -> ui.LineMetrics => natural_line(target, s, w, d)))
+    view.set_measurer(ui.TextMeasurer(capture(target) (s: String, w: double, d: ui.TextDirection) -> ui.LineMetrics => natural_line(target, s, w, d)))
     width = w
     height = h
     return true

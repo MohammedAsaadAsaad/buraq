@@ -7,11 +7,7 @@ extern "C":
   poll(items: Ptr<i32>, count: usize, timeout: i32) -> i32
   __errno_location() -> Ptr<i32>
 
-public const TIMEOUT: int = 0
-public const WAKE: int = 1
-public const INPUT: int = 2
-public const FAILED: int = -1
-public const INTERRUPTED: int = 3
+public enum WaitResult: timeout, wake, input, interrupted, failed
 
 # Send from a worker using a borrowed descriptor. Join before disposing.
 public signal_wake(fd: i32) -> bool:
@@ -44,26 +40,26 @@ public class WaitSet:
     count += 1
     return true
 
-  wait_ms(delay: int) -> int:
+  wait_ms(delay: int) -> WaitResult:
     if wake < 0 or delay < -1 or delay > 2147483647:
-      return FAILED
+      return WaitResult.failed
     unsafe:
       n = poll(items.asPtr(), count to usize, delay to i32)
       if n < 0:
         if __errno_location().read() == 4:
-          return INTERRUPTED
-        return FAILED
+          return WaitResult.interrupted
+        return WaitResult.failed
       if n == 0:
-        return TIMEOUT
+        return WaitResult.timeout
       for i in 0..<count:
         if ((items[i * 2 + 1] >> 16) & 56) != 0:
-          return FAILED
+          return WaitResult.failed
       if (items[1] >> 16) != 0:
         var total: u64 = 0
         if eventfd_read(wake, addr_of(total)) != 0:
-          return FAILED
-        return WAKE
-    return INPUT
+          return WaitResult.failed
+        return WaitResult.wake
+    return WaitResult.input
 
   dispose() -> void:
     if wake >= 0:

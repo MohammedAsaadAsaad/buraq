@@ -9,7 +9,7 @@ increment(count: reactive.ValueNotifier<int>) -> void:
 drain(window: host.Window) -> void:
   for i in 0..<64:
     event = window.next_event()
-    if event == host.NONE or event == host.CLOSED:
+    if event == host.WindowEvent.none or event == host.WindowEvent.closed:
       break
 
 main():
@@ -38,7 +38,7 @@ main():
     waiter.reset()
     if not first.prepare(waiter) and not second.prepare(waiter):
       if first.is_open() or second.is_open():
-        if waiter.wait_ms(-1) == io.FAILED:
+        if waiter.wait_ms(-1) == io.WaitResult.failed:
           panic "X11 wait failed"
   if count.listener_count() != 0:
     panic "closed window retained a subscription"

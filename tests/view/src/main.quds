@@ -19,7 +19,7 @@ test_multi_and_ratio() -> void:
   fb = v.root.box.children[0].bounds
   t.assert_true(fb.width == 100.0 and fb.height == 25.0 and fb.x == 50.0 and fb.y == 37.5, "fractional bounds")
   # FittedBox CONTAIN scales 400x200 into 100x100 -> 100x50 centered at (0, 25)
-  t.assert_true(v.build(ui.fitted_box(ui.sized_box(leaf, 400.0, 200.0), fit: ui.BOX_FIT_CONTAIN)), "fitted contain")
+  t.assert_true(v.build(ui.fitted_box(ui.sized_box(leaf, 400.0, 200.0), fit: ui.BoxFit.contain)), "fitted contain")
   v.layout(100.0, 100.0)
   fitb = v.root.box.children[0].bounds
   t.assert_true(fitb.width == 100.0 and fitb.height == 50.0 and fitb.y == 25.0, "fitted contain bounds")
@@ -29,7 +29,7 @@ test_multi_and_ratio() -> void:
   front_pos = ui.positioned(ui.Widget(ui.LABEL, on_tap: ui.Tap(capture(hits) () -> void => hits.add(10))), left: 10.0, top: 20.0, right: 30.0, bottom: 10.0)
   dir_pos = ui.positioned(leaf, left: 10.0, top: 5.0, width: 20.0, height: 15.0, directional: true)
   t.assert_true(v.build(ui.stack([back, front_pos, dir_pos])), "stack")
-  v.set_direction(ui.RTL)
+  v.set_direction(ui.TextDirection.rtl)
   v.layout(200.0, 100.0)
   pb = v.root.box.children[1].bounds
   db = v.root.box.children[2].bounds
@@ -44,7 +44,7 @@ test_multi_and_ratio() -> void:
   t.assert_true(v.root.children[0].mounted and v.root.box.children[0].bounds.width == 0.0, "inactive child mounted but hidden")
   t.assert_true(v.root.box.children[1].bounds.width == 50.0 and v.root.box.children[1].bounds.height == 30.0, "active child visible")
   # Wrap 3x (60x20) in 150x100 with spacing=10, run_spacing=5 -> 2 runs
-  v.set_direction(ui.LTR)
+  v.set_direction(ui.TextDirection.ltr)
   item = ui.sized_box(leaf, 60.0, 20.0)
   t.assert_true(v.build(ui.wrap([item, item, item], spacing: 10.0, run_spacing: 5.0)), "wrap")
   v.layout(150.0, 100.0)
@@ -52,7 +52,7 @@ test_multi_and_ratio() -> void:
   w1 = v.root.box.children[1].bounds
   w2 = v.root.box.children[2].bounds
   t.assert_true(w0.x == 0.0 and w0.y == 0.0 and w1.x == 70.0 and w1.y == 0.0 and w2.x == 0.0 and w2.y == 25.0, "wrap runs LTR")
-  v.set_direction(ui.RTL)
+  v.set_direction(ui.TextDirection.rtl)
   v.layout(150.0, 100.0)
   t.assert_true(v.root.box.children[0].bounds.x == 90.0 and v.root.box.children[1].bounds.x == 20.0 and v.root.box.children[2].bounds.x == 90.0, "wrap runs RTL")
   v.dispose()
@@ -64,7 +64,7 @@ test_flex_layout() -> void:
   fixed = ui.sized_box(leaf, 50.0, 20.0)
   e1 = ui.expanded(ui.sized_box(leaf, 10.0, 20.0), flex: 1)
   e2 = ui.expanded(ui.sized_box(leaf, 10.0, 30.0), flex: 2)
-  t.assert_true(v.build(ui.flex_row([fixed, e1, e2], cross_align: ui.CROSS_CENTER)), "flex row")
+  t.assert_true(v.build(ui.flex_row([fixed, e1, e2], cross_align: ui.CrossAxisAlignment.center)), "flex row")
   v.layout(200.0, 50.0)
   b0 = v.root.box.children[0].bounds
   b1 = v.root.box.children[1].bounds
@@ -73,12 +73,12 @@ test_flex_layout() -> void:
   t.assert_true(b1.x == 50.0 and b1.width == 50.0 and b1.y == 15.0, "expanded 1x")
   t.assert_true(b2.x == 100.0 and b2.width == 100.0 and b2.y == 10.0, "expanded 2x")
   # RTL flips horizontal positions: child 0 at right edge (x=150)
-  v.set_direction(ui.RTL)
+  v.set_direction(ui.TextDirection.rtl)
   v.layout(200.0, 50.0)
   t.assert_true(v.root.box.children[0].bounds.x == 150.0 and v.root.box.children[2].bounds.x == 0.0, "RTL flex row")
-  v.set_direction(ui.LTR)
+  v.set_direction(ui.TextDirection.ltr)
   # Loose Flexible shrinks to child's natural size (30 <= 100) while Spacer absorbs remaining space
-  loose = ui.flexible(ui.sized_box(leaf, 30.0, 20.0), flex: 1, fit: ui.FIT_LOOSE)
+  loose = ui.flexible(ui.sized_box(leaf, 30.0, 20.0), flex: 1, fit: ui.FlexFit.loose)
   sp = ui.spacer(flex: 1)
   t.assert_true(v.build(ui.flex_row([loose, sp])), "loose + spacer")
   v.layout(200.0, 40.0)
@@ -88,12 +88,12 @@ test_flex_layout() -> void:
   b = ui.sized_box(leaf, 40.0, 20.0)
   sa = ui.constrained_box(leaf, geo.BoxConstraints(40.0, 40.0, 0.0, geo.UNBOUNDED))
   sb = ui.constrained_box(leaf, geo.BoxConstraints(40.0, 40.0, 0.0, geo.UNBOUNDED))
-  t.assert_true(v.build(ui.flex_row([sa, sb], main_align: ui.MAIN_SPACE_BETWEEN, cross_align: ui.CROSS_STRETCH)), "space_between + stretch")
+  t.assert_true(v.build(ui.flex_row([sa, sb], main_align: ui.MainAxisAlignment.space_between, cross_align: ui.CrossAxisAlignment.stretch)), "space_between + stretch")
   v.layout(200.0, 60.0)
   t.assert_true(v.root.box.children[0].bounds.x == 0.0 and v.root.box.children[1].bounds.x == 160.0, "space_between positions")
   t.assert_true(v.root.box.children[0].bounds.height == 60.0, "cross stretch")
   # MainAxisAlignment.space_evenly on 170px with two 40px boxes -> gap=30 -> x=30 and x=100
-  t.assert_true(v.build(ui.flex_row([a, b], main_align: ui.MAIN_SPACE_EVENLY)), "space_evenly")
+  t.assert_true(v.build(ui.flex_row([a, b], main_align: ui.MainAxisAlignment.space_evenly)), "space_evenly")
   v.layout(170.0, 40.0)
   t.assert_true(v.root.box.children[0].bounds.x == 30.0 and v.root.box.children[1].bounds.x == 100.0, "space_evenly positions")
   # Vertical reverse column: child 0 at bottom (y=80), child 1 above it (y=60)
@@ -120,7 +120,7 @@ test_unbounded_wrappers() -> void:
   t.assert_true(child_box.bounds.x == -30.0 and child_box.bounds.y == -15.0, "unconstrained centered")
   t.assert_true(v.root.box.max_overflow() == 60.0, "unconstrained overflow")
   # Constrain horizontal axis only: width clamped to 100, height stays 80, overflow 30
-  t.assert_true(v.build(ui.unconstrained_box(big, constrain_axis: ui.AXIS_HORIZONTAL)), "constrain horizontal")
+  t.assert_true(v.build(ui.unconstrained_box(big, constrain_axis: ui.Axis.horizontal)), "constrain horizontal")
   v.layout(100.0, 50.0)
   t.assert_true(v.root.box.children[0].bounds.width == 100.0 and v.root.box.children[0].bounds.height == 80.0, "horizontal constrained")
   t.assert_true(v.root.box.max_overflow() == 30.0, "vertical overflow only")
@@ -135,7 +135,7 @@ test_unbounded_wrappers() -> void:
   t.assert_true(v.root.box.children[0].bounds.width == 50.0 and v.root.box.children[0].bounds.height == 40.0, "limited caps unbounded axes")
   t.assert_true(v.root.box.max_overflow() == 0.0, "limited prevents overflow")
   # LimitedBox with only vertical axis unbounded: width ignored, height capped
-  t.assert_true(v.build(ui.unconstrained_box(lim, constrain_axis: ui.AXIS_HORIZONTAL)), "limited mixed axes")
+  t.assert_true(v.build(ui.unconstrained_box(lim, constrain_axis: ui.Axis.horizontal)), "limited mixed axes")
   v.layout(200.0, 100.0)
   t.assert_true(v.root.box.children[0].bounds.width == 180.0 and v.root.box.children[0].bounds.height == 40.0, "limited caps only unbounded axis")
   # OverflowBox applies its own limits without clamping to parent
@@ -190,7 +190,7 @@ test_constrained_container() -> void:
     key: "card"
   )
   t.assert_true(v.build(card), "build container")
-  v.set_direction(ui.RTL)
+  v.set_direction(ui.TextDirection.rtl)
   v.layout(200.0, 100.0)
   # Root is margin padding(200x100) -> constrained(60x30 at 10,5 with background) -> align(60x30) -> padding(4,2,6,2 -> inner 50x26) -> sized(20x10)
   bg_box = v.root.box.children[0]
@@ -207,7 +207,7 @@ test_constrained_container() -> void:
   loose_card = ui.container(child: dyn_label, constraints: geo.BoxConstraints(10.0, 100.0, 10.0, 50.0), has_align: true)
   t.assert_true(not v.build(loose_card), "loose aligned container requires measurer")
   fonts = Fonts()
-  v.set_measurer(ui.TextMeasurer(capture(fonts) (s: String, w: double, d: int) -> ui.LineMetrics => fonts.measure(s, w, d)))
+  v.set_measurer(ui.TextMeasurer(capture(fonts) (s: String, w: double, d: ui.TextDirection) -> ui.LineMetrics => fonts.measure(s, w, d)))
   t.assert_true(v.build(loose_card), "loose aligned container with measurer")
   v.layout(120.0, 60.0)
   title.set("عربي")
@@ -233,7 +233,7 @@ test_single_child() -> void:
   v.layout(8.0, 9.0)
   t.assert_true(target.bounds.width == 0.0 and target.bounds.height == 0.0, "deflate narrow")
   t.assert_true(v.build(ui.align(box, -1.0, 1.0, directional: true)), "bottom start")
-  v.set_direction(ui.RTL)
+  v.set_direction(ui.TextDirection.rtl)
   v.layout(120.0, 80.0)
   rect = v.root.box.children[0].bounds
   t.assert_true(rect.x == 80.0 and rect.y == 60.0, "RTL alignment")
@@ -245,7 +245,7 @@ test_single_child() -> void:
   centered = ui.center(label)
   t.assert_true(not v.build(centered), "require natural metrics")
   fonts = Fonts()
-  v.set_measurer(ui.TextMeasurer(capture(fonts) (s: String, w: double, d: int) -> ui.LineMetrics => fonts.measure(s, w, d)))
+  v.set_measurer(ui.TextMeasurer(capture(fonts) (s: String, w: double, d: ui.TextDirection) -> ui.LineMetrics => fonts.measure(s, w, d)))
   t.assert_true(v.build(centered), "natural label")
   v.layout(100.0, 50.0)
   t.assert_true(v.root.box.children[0].bounds.x == 42.0, "initial center")
@@ -259,7 +259,7 @@ test_single_child() -> void:
 test_boundaries() -> void:
   v = ui.View()
   fonts = Fonts()
-  v.set_measurer(ui.TextMeasurer(capture(fonts) (s: String, w: double, d: int) -> ui.LineMetrics => fonts.measure(s, w, d)))
+  v.set_measurer(ui.TextMeasurer(capture(fonts) (s: String, w: double, d: ui.TextDirection) -> ui.LineMetrics => fonts.measure(s, w, d)))
   title = state.ValueNotifier<String>("a")
   label = ui.Widget(ui.LABEL, source: ui.bind<String>(title, (s: String) -> String => s))
   row = ui.Widget(ui.ROW, children: [label, label], align_baseline: true)
@@ -290,13 +290,13 @@ test_boundaries() -> void:
 test_dry() -> void:
   v = ui.View()
   fonts = Fonts()
-  v.set_measurer(ui.TextMeasurer(capture(fonts) (s: String, w: double, d: int) -> ui.LineMetrics => fonts.measure(s, w, d)))
+  v.set_measurer(ui.TextMeasurer(capture(fonts) (s: String, w: double, d: ui.TextDirection) -> ui.LineMetrics => fonts.measure(s, w, d)))
   latin = ui.Widget(ui.LABEL, text: "Latin")
   arabic = ui.Widget(ui.LABEL, text: "عربي")
   row = ui.Widget(ui.ROW, children: [latin, arabic], align_baseline: true)
-  fixed = ui.Widget(ui.LABEL, placement: ui.Placement(5, 4, 45, 18, ui.END))
+  fixed = ui.Widget(ui.LABEL, placement: ui.Placement(5, 4, 45, 18, ui.Anchor.end))
   t.assert_true(v.build(ui.Widget(ui.COLUMN, children: [row, fixed])), "dry tree")
-  v.set_direction(ui.RTL)
+  v.set_direction(ui.TextDirection.rtl)
   size = v.compute_dry_layout(geo.BoxConstraints(0.0, 200.0, 0.0, 100.0))
   t.assert_true(size.width == 50.0 and size.height == 44.0, "equal slots need largest footprint")
   t.assert_true(v.needs_layout and v.layouts == 0 and v.root.box.bounds.width == 0.0, "no commit")
@@ -314,7 +314,7 @@ test_dry() -> void:
 class Fonts:
   var calls: int = 0
 
-  measure(s: String, width: double, direction: int) -> ui.LineMetrics:
+  measure(s: String, width: double, direction: ui.TextDirection) -> ui.LineMetrics:
     calls += 1
     if s == "عربي":
       return ui.LineMetrics(20.0, 18.0, 14.0)
@@ -328,7 +328,7 @@ test_baseline() -> void:
   arabic = ui.Widget(ui.LABEL, "b", "عربي")
   row = ui.Widget(ui.ROW, children: [latin, arabic], align_baseline: true)
   t.assert_true(not v.build(row), "require metric provider")
-  v.set_measurer(ui.TextMeasurer(capture(fonts) (s: String, w: double, d: int) -> ui.LineMetrics => fonts.measure(s, w, d)))
+  v.set_measurer(ui.TextMeasurer(capture(fonts) (s: String, w: double, d: ui.TextDirection) -> ui.LineMetrics => fonts.measure(s, w, d)))
   t.assert_true(v.build(row), "baseline row")
   v.layout(100.0, 18.0)
   parent = v.root.box
@@ -345,7 +345,7 @@ test_baseline() -> void:
   v.layout(100.0, 22.0)
   t.assert_eq_int(fonts.calls, 4, "reuse flush measurement")
   t.assert_true(parent.children[0].bounds.y == 0.0 and parent.overflow == 0.0, "aligned again")
-  v.set_direction(ui.RTL)
+  v.set_direction(ui.TextDirection.rtl)
   v.layout(100.0, 22.0)
   v.layout(120.0, 22.0)
   v.invalidate_text_metrics()
@@ -364,7 +364,7 @@ test_direction() -> void:
   a = ui.View()
   b = ui.View()
   t.assert_true(a.build(row) and b.build(row), "shared row")
-  b.set_direction(ui.RTL)
+  b.set_direction(ui.TextDirection.rtl)
   a.layout(200.0, 100.0)
   b.layout(200.0, 100.0)
   original = b.root.children[0]
@@ -379,18 +379,18 @@ test_direction() -> void:
     t.assert_eq_int(hits.total, if x == 99: 11 else: 22, "RTL boundary")
   b.pointer_down(110.0, 5.0)
   b.pointer_move(125.0, 5.0)
-  b.set_direction(ui.LTR)
+  b.set_direction(ui.TextDirection.ltr)
   t.assert_true(b.needs_layout and b.dirty and not a.dirty and not a.needs_layout, "view isolation")
   t.assert_eq_int(trace.cancels, 1, "cancel previous geometry")
   b.layout(300.0, 100.0)
   t.assert_true(original == b.root.children[0] and original.box.bounds.width == 150.0, "resize retains identity")
   t.assert_true(original.subscription == ticket and count.listener_count() == 2, "subscriptions retained")
-  b.set_direction(ui.LTR)
+  b.set_direction(ui.TextDirection.ltr)
   t.assert_true(not b.dirty, "unchanged")
   fixed = ui.Widget(ui.LABEL, placement: ui.Placement(5, 0, 20, 10))
-  start = ui.Widget(ui.LABEL, placement: ui.Placement(5, 0, 20, 10, ui.START))
-  trailing = ui.Widget(ui.LABEL, placement: ui.Placement(5, 0, 20, 10, ui.END))
-  b.set_direction(ui.RTL)
+  start = ui.Widget(ui.LABEL, placement: ui.Placement(5, 0, 20, 10, ui.Anchor.start))
+  trailing = ui.Widget(ui.LABEL, placement: ui.Placement(5, 0, 20, 10, ui.Anchor.end))
+  b.set_direction(ui.TextDirection.rtl)
   t.assert_true(b.build(ui.Widget(ui.COLUMN, children: [row, fixed, start, trailing])), "nested")
   b.layout(200.0, 100.0)
   boxes = b.root.box.children

@@ -11,7 +11,7 @@ extern "C":
   XSync(d: Ptr<void>, discard: i32) -> i32
 
 drain(w: host.Window):
-  while w.next_event() != host.NONE:
+  while w.next_event() != host.WindowEvent.none:
     continue
   t.assert_true(w.redraw(), "flush damage")
 

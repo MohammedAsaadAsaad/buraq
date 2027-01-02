@@ -35,9 +35,9 @@ presses(w: host.Window) -> int:
     XSync(w.display, 0)
   while true:
     event = w.next_event()
-    if event == host.NONE:
+    if event == host.WindowEvent.none:
       break
-    if event == host.PRESS:
+    if event == host.WindowEvent.press:
       total += 1
   return total
 
@@ -88,7 +88,7 @@ main():
   click(d, 50)
   presses(top)
   t.assert_eq_int(counter.taps, 1, "LTR native")
-  t.assert_true(top.view.set_direction(ui.RTL) and top.redraw(), "switch")
+  t.assert_true(top.view.set_direction(ui.TextDirection.rtl) and top.redraw(), "switch")
   click(d, 50)
   presses(top)
   t.assert_eq_int(counter.taps, 1, "old location")

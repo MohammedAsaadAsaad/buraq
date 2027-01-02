@@ -54,7 +54,7 @@ main():
   while window.is_open() and not pos.dismissed:
     for i in 0..<64:
       event = window.next_event()
-      if event == host.NONE or event == host.CLOSED or pos.dismissed:
+      if event == host.WindowEvent.none or event == host.WindowEvent.closed or pos.dismissed:
         break
     if not window.is_open() or pos.dismissed:
       break
@@ -76,5 +76,5 @@ main():
         panic "redraw failed"
     wait.reset()
     if not window.prepare(wait):
-      if wait.wait_ms(entrance.wait_ms(clock.monotonic_ms())) == io.FAILED:
+      if wait.wait_ms(entrance.wait_ms(clock.monotonic_ms())) == io.WaitResult.failed:
         panic "X11 wait failed"

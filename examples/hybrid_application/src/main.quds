@@ -45,7 +45,7 @@ main():
         if counter.count.listener_count() != 0:
           panic "stale monitor"
     for i in 0..<64:
-      if window.next_event() == host.NONE:
+      if window.next_event() == host.WindowEvent.none:
         break
     if window.is_open():
       window.redraw()
@@ -54,7 +54,7 @@ main():
     waiter.reset()
     if delay >= 0 and not window.prepare(waiter):
       remaining = now + delay - clock.monotonic_ms()
-      if remaining > 0 and waiter.wait_ms(remaining) == io.FAILED:
+      if remaining > 0 and waiter.wait_ms(remaining) == io.WaitResult.failed:
         panic "native wait failed"
   if app.error != "" or counter.count.current != 6:
     panic "service did not finish"
