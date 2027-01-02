@@ -3,6 +3,40 @@ use buraq_state as state
 use buraq_view as ui
 use std/testing as t
 
+test_effects_and_visibility() -> void:
+  v = ui.View()
+  hits = Hits()
+  btn = ui.sized_box(ui.Widget(ui.LABEL, on_tap: ui.Tap(capture(hits) () -> void => hits.add(1))), 40.0, 20.0)
+  # Offstage hides bounds and blocks hits while keeping child mounted
+  t.assert_true(v.build(ui.offstage(btn, hidden: true)), "offstage hidden")
+  v.layout(100.0, 50.0)
+  t.assert_true(v.root.children[0].mounted and v.root.box.bounds.width == 0.0, "offstage mounted zero size")
+  t.assert_true(not v.pointer_down(10.0, 10.0), "offstage no hit")
+  # Visibility(visible: false, maintain_size: true) preserves layout size
+  t.assert_true(v.build(ui.visibility(btn, visible: false, maintain_size: true)), "visibility maintain_size")
+  v.layout(100.0, 50.0)
+  t.assert_true(v.root.box.children[0].bounds.width == 40.0 and v.root.box.children[0].bounds.height == 20.0, "maintain_size bounds")
+  # Opacity validation
+  t.assert_true(not v.build(ui.opacity(btn, 1.5)), "reject opacity > 1")
+  t.assert_true(not v.build(ui.opacity(btn, -0.1)), "reject opacity < 0")
+  # Clip variants and RepaintBoundary
+  t.assert_true(v.build(ui.repaint_boundary(ui.clip_rrect(ui.clip_rect(ui.clip_oval(btn)), 8.0))), "clips + repaint_boundary")
+  v.layout(100.0, 50.0)
+  t.assert_true(not v.build(ui.clip_rrect(btn, -2.0)), "reject negative clip radius")
+  # RotatedBox swaps width/height on odd quarter turns
+  t.assert_true(v.build(ui.rotated_box(ui.Widget(ui.LABEL), 1)), "rotated 90deg")
+  v.layout(100.0, 40.0)
+  t.assert_true(v.root.box.children[0].bounds.width == 40.0 and v.root.box.children[0].bounds.height == 100.0, "rotated swapped axes")
+  # Transform translate shifts hit-test target
+  t.assert_true(v.build(ui.transform_translate(btn, 30.0, 10.0)), "transform_translate")
+  v.layout(100.0, 50.0)
+  t.assert_true(not v.pointer_down(10.0, 10.0), "before translated target")
+  t.assert_true(v.pointer_down(40.0, 15.0), "inside translated target")
+  v.pointer_up(40.0, 15.0)
+  t.assert_eq_int(hits.total, 1, "translated tap hit")
+  t.assert_true(not v.build(ui.transform_scale(btn, 0.0, 1.0)), "reject zero scale")
+  v.dispose()
+
 test_intrinsic_and_builders() -> void:
   v = ui.View()
   leaf = ui.Widget(ui.LABEL)
@@ -551,6 +585,7 @@ test_placement() -> void:
   view.dispose()
 
 main():
+  test_effects_and_visibility()
   test_intrinsic_and_builders()
   test_multi_and_ratio()
   test_flex_layout()

@@ -55,3 +55,5 @@ M6.03.04 & M6.03.05 Linux Quds 2ac774c. Sanitized tests/view passed test_flex_la
 M6.03.06 Linux Quds 2ac774c. Sanitized tests/view passed test_multi_and_ratio covering AspectRatio, FractionallySizedBox, FittedBox (CONTAIN), Stack + Positioned (inset stretch, directional RTL, topmost hit-test), IndexedStack (preserved mount + hidden inactive bounds) and Wrap (multi-run LTR and RTL). tests/check.sh --headless and tests/composited.sh passed.
 
 M6.03.07 Linux Quds 2ac774c. Sanitized tests/view passed test_intrinsic_and_builders covering IntrinsicWidth, IntrinsicHeight, Baseline, SafeArea, LayoutBuilder, OrientationBuilder (Orientation enum) with zero leaks. Canvas.set_font added to buraq_graphics. tests/check.sh --headless and tests/composited.sh passed with unchanged binary sizes.
+
+M6.03.08 Linux Quds 2ac774c. Sanitized tests/view passed test_effects_and_visibility covering Offstage, Visibility (maintain_size), Opacity validation, ClipRect/ClipRRect/ClipOval (ClipBehavior/ClipShape enums), RepaintBoundary, RotatedBox axis swap and Transform hit-test inversion with zero leaks. tests/check.sh --headless and tests/composited.sh passed.
