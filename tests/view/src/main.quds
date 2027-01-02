@@ -1,6 +1,22 @@
 use buraq_state as state
 use buraq_view as ui
 use std/testing as t
+test_timing() -> void:
+  a = ui.AnimationController()
+  b = ui.AnimationController()
+  t.assert_true(a.play(100, 200) and b.play(100, 200, backwards: true, interval: 8), "independent timelines")
+  t.assert_true(not a.advance(108) and b.advance(108), "separate frame deadlines")
+  t.assert_true(a.advance(200) and a.position == 0.5, "skip missed frames")
+  t.assert_eq_int(a.wait_ms(200), 12, "phase preserved")
+  t.assert_true(not a.advance(200), "no duplicate frame")
+  t.assert_true(a.advance(300) and a.position == 1.0, "exact endpoint")
+  t.assert_eq_int(a.wait_ms(300), -1, "idle")
+  t.assert_true(b.advance(400) and b.position == 0.0, "reverse endpoint")
+  t.assert_true(b.play(500, 200, reduced: true) and b.position == 1.0 and not b.running, "reduced motion")
+  t.assert_true(not b.play(500, 200, interval: 0), "invalid interval")
+  a.dispose()
+  t.assert_true(not a.play(600, 1), "disposed")
+
 
 class Trace:
   var distance: double = 0.0
@@ -103,6 +119,7 @@ test_placement() -> void:
   view.dispose()
 
 main():
+  test_timing()
   test_placement()
   test_drag()
   test_taps()

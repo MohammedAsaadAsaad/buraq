@@ -30,6 +30,9 @@
 
 - [x] Verify transparent widget movement and native input relocation (tests/drag_x11.py)
 
+- [x] Independent animation deadlines and reduced motion (tests/view)
+- [~] Fullscreen X11 control
+
 ## Remaining milestones
 
 - [ ] 0–2 — Finish platform audit, foundation, scoped workers, IPC and native service adapters

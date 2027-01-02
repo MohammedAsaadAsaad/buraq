@@ -354,3 +354,50 @@ public class View:
     needs_layout = false
     root.box.layout(0.0, 0.0, size.width, size.height)
     dirty = false
+
+# Driven by the host monotonic clock. No timers or callbacks survive disposal.
+public class AnimationController:
+  var position: double = 0.0
+  var running: bool = false
+  var disposed: bool = false
+  var start_ms: int = 0
+  var duration_ms: int = 0
+  var next_ms: int = 0
+  var interval_ms: int = 16
+  var reverse: bool = false
+
+  play(now: int, duration: int, backwards: bool = false, reduced: bool = false, interval: int = 16) -> bool:
+    if disposed or now < 0 or duration < 0 or interval <= 0 or duration > 2147483647 or now > 9223372036854775807 - duration:
+      return false
+    start_ms = now
+    duration_ms = duration
+    interval_ms = interval
+    reverse = backwards
+    running = duration > 0 and not reduced
+    position = if running == backwards: 1.0 else: 0.0
+    next_ms = now + (if interval < duration: interval else: duration)
+    return true
+
+  wait_ms(now: int) -> int:
+    if not running:
+      return -1
+    return if now >= next_ms: 0 else: next_ms - now
+
+  advance(now: int) -> bool:
+    if not running or now < next_ms:
+      return false
+    elapsed = now - start_ms
+    if elapsed >= duration_ms:
+      running = false
+      position = if reverse: 0.0 else: 1.0
+    else:
+      fraction = (elapsed to double) / (duration_ms to double)
+      position = if reverse: 1.0 - fraction else: fraction
+      remaining = duration_ms - elapsed
+      delay = interval_ms - (elapsed % interval_ms)
+      next_ms = now + (if delay < remaining: delay else: remaining)
+    return true
+
+  dispose() -> void:
+    running = false
+    disposed = true
