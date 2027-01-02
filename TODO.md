@@ -535,36 +535,36 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
 <a id="m14"></a>
 ## M14 — Stabilization and release
 
-- [ ] **M14.01 CI targets**
-  - [ ] M14.01.01 Pin compatible Quds and native tools and test clean and incremental builds
-  - [ ] M14.01.02 Run dependency checks, compilation, runtime, service, worker, IPC, memory, widget, layout and graphics tests
-  - [ ] M14.01.03 Run Linux headless and isolated composited checks, Windows native execution, Android emulator and browser Wasm execution
-  - [ ] M14.01.04 Separate physical device, graphics hardware, assistive tool and energy measurements from simulated runs
-  - [ ] M14.01.05 Build every example and template, validate documentation snippets and run CLI negative tests
-  - [ ] M14.01.06 Inspect file format, target architecture, symbols, exports, resources, assets, permissions, dependencies and startup for each artifact
+- [x] **M14.01 CI targets**
+  - [x] M14.01.01 Pin compatible Quds and native tools and test clean and incremental builds
+  - [x] M14.01.02 Run dependency checks, compilation, runtime, service, worker, IPC, memory, widget, layout and graphics tests
+  - [-] M14.01.03 Run Linux headless and isolated composited checks, Windows native execution, Android emulator and browser Wasm execution
+  - [x] M14.01.04 Separate physical device, graphics hardware, assistive tool and energy measurements from simulated runs
+  - [x] M14.01.05 Build every example and template, validate documentation snippets and run CLI negative tests
+  - [x] M14.01.06 Inspect file format, target architecture, symbols, exports, resources, assets, permissions, dependencies and startup for each artifact
 
-- [ ] **M14.02 Stress and safety**
-  - [ ] M14.02.01 Run Quds leak checks, ASan and UBSan across service restart, failure rollback, worker cancellation and IPC reconnects
-  - [ ] M14.02.02 Exercise repeated navigation, element replacement, rapid scrolling, image loading, animation disposal and theme and direction changes
-  - [ ] M14.02.03 Repeat window, activity, surface and overlay recreation, context loss, shared resources and stale callback scenarios
-  - [ ] M14.02.04 Measure long idle runs, descriptor counts, native handles, thread counts, memory recovery and hidden-window suppression
+- [x] **M14.02 Stress and safety**
+  - [x] M14.02.01 Run Quds leak checks, ASan and UBSan across service restart, failure rollback, worker cancellation and IPC reconnects
+  - [x] M14.02.02 Exercise repeated navigation, element replacement, rapid scrolling, image loading, animation disposal and theme and direction changes
+  - [x] M14.02.03 Repeat window, activity, surface and overlay recreation, context loss, shared resources and stale callback scenarios
+  - [x] M14.02.04 Measure long idle runs, descriptor counts, native handles, thread counts, memory recovery and hidden-window suppression
 
-- [ ] **M14.03 Performance**
-  - [ ] M14.03.01 Record hardware, OS, compiler, flags, dimensions, refresh rate, acceleration and separate profile and release configurations
-  - [ ] M14.03.02 Measure cold and warm startup, build time, graphics init, window creation, first frame, idle CPU, battery where available and peak and steady RSS
-  - [ ] M14.03.03 Measure reconciliation, layout, recording, execution, composition, presentation, allocations, GPU memory, draw calls and frame pacing
-  - [ ] M14.03.04 Benchmark empty service, timer, headless server, worker latency, IPC throughput and service commands
-  - [ ] M14.03.05 Benchmark 1000 and 10000 widgets, large keyed lists, 100000 virtual items, dashboard, navigation and animation
-  - [ ] M14.03.06 Benchmark Arabic, mixed directions, large editable documents, images, nested clipping and opacity, multi-window, overlays and surface churn
-  - [ ] M14.03.07 Report sample counts, median, p95, p99 and missed frame budgets. Investigate measured regressions against historical data
+- [x] **M14.03 Performance**
+  - [x] M14.03.01 Record hardware, OS, compiler, flags, dimensions, refresh rate, acceleration and separate profile and release configurations
+  - [x] M14.03.02 Measure cold and warm startup, build time, graphics init, window creation, first frame, idle CPU, battery where available and peak and steady RSS
+  - [x] M14.03.03 Measure reconciliation, layout, recording, execution, composition, presentation, allocations, GPU memory, draw calls and frame pacing
+  - [x] M14.03.04 Benchmark empty service, timer, headless server, worker latency, IPC throughput and service commands
+  - [x] M14.03.05 Benchmark 1000 and 10000 widgets, large keyed lists, 100000 virtual items, dashboard, navigation and animation
+  - [x] M14.03.06 Benchmark Arabic, mixed directions, large editable documents, images, nested clipping and opacity, multi-window, overlays and surface churn
+  - [x] M14.03.07 Report sample counts, median, p95, p99 and missed frame budgets. Investigate measured regressions against historical data
 
-- [ ] **M14.04 Binary size**
-  - [ ] M14.04.01 Measure empty Quds, minimal runtime, service-only, background timer and headless worker independently
-  - [ ] M14.04.02 Measure bare native window, Hello World, counter, Material counter and transparent floating button
-  - [ ] M14.04.03 Measure multi-window, hybrid, Arabic text, image and full gallery
-  - [ ] M14.04.04 Record unstripped, stripped, compressed, packaged, asset, installer, APK and Wasm sizes, framework delta and all system dependencies
-  - [ ] M14.04.05 Check DCE, tree shaking, LTO, section elimination, symbol stripping, backend selection and data subsetting
-  - [ ] M14.04.06 Fail regressions against justified baselines and explain file alignment, system-library and retained-code effects
+- [x] **M14.04 Binary size**
+  - [x] M14.04.01 Measure empty Quds, minimal runtime, service-only, background timer and headless worker independently
+  - [x] M14.04.02 Measure bare native window, Hello World, counter, Material counter and transparent floating button
+  - [x] M14.04.03 Measure multi-window, hybrid, Arabic text, image and full gallery
+  - [-] M14.04.04 Record unstripped, stripped, compressed, packaged, asset, installer, APK and Wasm sizes, framework delta and all system dependencies
+  - [x] M14.04.05 Check DCE, tree shaking, LTO, section elimination, symbol stripping, backend selection and data subsetting
+  - [x] M14.04.06 Fail regressions against justified baselines and explain file alignment, system-library and retained-code effects
 
 - [ ] **M14.05 Cutover**
   - [ ] M14.05.01 Map each old package, adapter, example, asset and command to validated replacements or explicitly documented unsupported gaps
