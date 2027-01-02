@@ -77,86 +77,88 @@ build_ui(w: i32, h: i32) -> i32:
   ok_bg   = if is_dark: ui.rgba(46, 204, 113, 38) else: ui.rgba(28, 152, 82, 26)
   ok_fg   = if is_dark: ui.rgb(92, 232, 148) else: ui.rgb(22, 126, 68)
 
+  is_compact = (w to int) < 640
   ui.begin_tree(rtl: is_rtl, dark: is_dark, transparent_bg: false)
 
-  root = ui.col(-1, padding: 20.0, gap: 14.0)
+  root = ui.col(-1, padding: if is_compact: 12.0 else: 20.0, gap: if is_compact: 10.0 else: 14.0)
 
   # =========================================================================
-  # Top Header Navigation Bar
+  # Top Header Navigation Bar (2-row on compact mobile, 1-row on desktop)
   # =========================================================================
-  hdr = ui.card(root, padding: 14.0, gap: 10.0, radius: 16.0)
-  hdr_row = ui.row(hdr, gap: 10.0)
-  brand_title = if is_rtl: "⚡ براق • إطار واجهات قدس" else: "⚡ Buraq • Quds GPU UI"
-  ui.text(hdr_row, brand_title, font_size: 22.0)
-  ui.badge(hdr_row, "v0.1.0", gold_bg, gold_fg)
-  ui.badge(hdr_row, ui.backend_name(), cyan_bg, cyan_fg)
-  ui.spacer(hdr_row, size: 8.0, flex: 1.0)
+  hdr = ui.card(root, padding: if is_compact: 12.0 else: 14.0, gap: 10.0, radius: 16.0)
+  hdr_row = ui.row(hdr, gap: 8.0)
+  brand_title = if is_rtl: (if is_compact: "⚡ براق" else: "⚡ براق • إطار واجهات قدس") else: (if is_compact: "⚡ Buraq" else: "⚡ Buraq • Quds GPU UI")
+  ui.text(hdr_row, brand_title, font_size: if is_compact: 18.0 else: 22.0)
+  ui.badge(hdr_row, "v3.0.0", gold_bg, gold_fg)
+  if not is_compact:
+    ui.badge(hdr_row, ui.backend_name(), cyan_bg, cyan_fg)
+  ui.spacer(hdr_row, size: 4.0, flex: 1.0)
 
-  tab0_lbl = if is_rtl: "لوحة التحكم" else: "Dashboard"
-  tab1_lbl = if is_rtl: "اللغات والمعمارية" else: "Global Scripts"
+  tab0_lbl = if is_rtl: (if is_compact: "الرئيسية" else: "لوحة التحكم") else: (if is_compact: "Home" else: "Dashboard")
+  tab1_lbl = if is_rtl: (if is_compact: "اللغات" else: "اللغات والمعمارية") else: (if is_compact: "Scripts" else: "Global Scripts")
   theme_lbl = if is_rtl: (if is_dark: "☀ فاتح" else: "☾ داكن") else: (if is_dark: "☀ Light" else: "☾ Dark")
-  lang_lbl = if is_rtl: "English" else: "العربية"
+  lang_lbl = if is_rtl: "EN" else: "عربي"
 
-  ui.button(hdr_row, tab0_lbl, ACT_PAGE_DASH, variant: if page == 0: ui.BTN_PRIMARY else: ui.BTN_SECONDARY)
-  ui.button(hdr_row, tab1_lbl, ACT_PAGE_SCRIPTS, variant: if page == 1: ui.BTN_PRIMARY else: ui.BTN_SECONDARY)
-  ui.button(hdr_row, theme_lbl, ACT_TOGGLE_THEME, variant: ui.BTN_SECONDARY)
-  ui.button(hdr_row, lang_lbl, ACT_TOGGLE_LANG, variant: ui.BTN_ACCENT)
+  nav_row = if is_compact: ui.row(hdr, gap: 6.0) else: hdr_row
+  ui.button(nav_row, tab0_lbl, ACT_PAGE_DASH, variant: if page == 0: ui.BTN_PRIMARY else: ui.BTN_SECONDARY, flex: if is_compact: 1.0 else: 0.0)
+  ui.button(nav_row, tab1_lbl, ACT_PAGE_SCRIPTS, variant: if page == 1: ui.BTN_PRIMARY else: ui.BTN_SECONDARY, flex: if is_compact: 1.0 else: 0.0)
+  ui.button(nav_row, theme_lbl, ACT_TOGGLE_THEME, variant: ui.BTN_SECONDARY, flex: if is_compact: 1.0 else: 0.0)
+  ui.button(nav_row, lang_lbl, ACT_TOGGLE_LANG, variant: ui.BTN_ACCENT, flex: if is_compact: 0.8 else: 0.0)
 
   # =========================================================================
   # Page 0: Interactive Dashboard & Live GPU Telemetry
   # =========================================================================
   if page == 0:
-    hero_lbl = if is_rtl: "شجرة واجهات تعريفية واحدة + محرك SDF رسومي موحد • 0 ملفات C • 4 منصات بنفس الشيفرة" else: "One Declarative Widget Tree + Unified SDF GPU Pipeline • 0 C Files • 4 Platforms, 1 Codebase"
-    ui.text(root, hero_lbl, font_size: 14.0, muted: true)
+    if not is_compact:
+      hero_lbl = if is_rtl: "شجرة واجهات تعريفية واحدة + محرك SDF رسومي موحد • 0 ملفات C • 4 منصات بنفس الشيفرة" else: "One Declarative Widget Tree + Unified SDF GPU Pipeline • 0 C Files • 4 Platforms, 1 Codebase"
+      ui.text(root, hero_lbl, font_size: 14.0, muted: true)
 
-    body = ui.row(root, gap: 16.0, flex: 1.0)
+    body = if is_compact: ui.col(root, gap: 10.0, flex: 1.0) else: ui.row(root, gap: 16.0, flex: 1.0)
 
     # Start Card: Reactive Controls & Spring Physics
-    c_ctrl = ui.card(body, padding: 20.0, gap: 14.0, radius: 16.0, flex: 1.2)
-    ctrl_head = ui.row(c_ctrl, gap: 10.0)
-    ui.text(ctrl_head, if is_rtl: "★ التحكم التفاعلي وحركة النابض" else: "★ Reactive Controls & Spring Motion", font_size: 19.0)
+    c_ctrl = ui.card(body, padding: if is_compact: 14.0 else: 20.0, gap: if is_compact: 10.0 else: 14.0, radius: 16.0, flex: if is_compact: 1.1 else: 1.2)
+    ctrl_head = ui.row(c_ctrl, gap: 8.0)
+    ui.text(ctrl_head, if is_rtl: "★ التحكم التفاعلي" else: "★ Reactive Controls", font_size: if is_compact: 16.0 else: 19.0)
     ui.spacer(ctrl_head, size: 4.0, flex: 1.0)
-    ui.badge(ctrl_head, if is_rtl: "60/120 إطار" else: "60/120 FPS", ok_bg, ok_fg)
+    ui.badge(ctrl_head, "60/120 FPS", ok_bg, ok_fg)
     ui.divider(c_ctrl)
 
     ui.toggle_switch(
       c_ctrl,
-      if is_rtl: "تجميع أوامر SDF في استدعاء GPU واحد" else: "Single-Draw-Call Instanced SDF Batcher",
+      if is_rtl: "تجميع أوامر GPU" else: "GPU SDF Batching",
       ACT_SW_GPU,
       gpu_on
     )
     ui.toggle_switch(
       c_ctrl,
-      if is_rtl: "دعم تعدد النوافذ والأسطح الشفافة (Alpha)" else: "Multi-Surface & Transparent Overlay Ready",
+      if is_rtl: "دعم النوافذ الشفافة" else: "Transparent Overlays",
       ACT_SW_SURF,
       surf_on
     )
 
     ui.divider(c_ctrl)
     prog_row = ui.row(c_ctrl, gap: 8.0)
-    ui.text(prog_row, if is_rtl: "مستوى التخصيص التفاعلي (حركة نابض سلسة):" else: "Interactive Spring Target Level:", font_size: 15.0)
+    ui.text(prog_row, if is_rtl: "مستوى النابض:" else: "Spring Level:", font_size: 14.0)
     ui.spacer(prog_row, size: 4.0, flex: 1.0)
     ui.badge(prog_row, "{prog_pct}%", gold_bg, gold_fg)
     ui.progress_bar(c_ctrl, (prog_pct to double) / 100.0, slot: 1)
 
-    ui.spacer(c_ctrl, size: 4.0, flex: 1.0)
-    btn_row = ui.row(c_ctrl, gap: 10.0)
-    ui.button(btn_row, if is_rtl: "زيادة +10%" else: "Boost +10%", ACT_INC_PROG, variant: ui.BTN_PRIMARY, flex: 1.0)
-    ui.button(btn_row, if is_rtl: "خفض -10%" else: "Lower -10%", ACT_DEC_PROG, variant: ui.BTN_SECONDARY, flex: 1.0)
-    ui.button(btn_row, if is_rtl: "عرض اللغات →" else: "Global Scripts →", ACT_PAGE_SCRIPTS, variant: ui.BTN_ACCENT, flex: 1.1)
+    btn_row = ui.row(c_ctrl, gap: 8.0)
+    ui.button(btn_row, "+10%", ACT_INC_PROG, variant: ui.BTN_PRIMARY, flex: 1.0)
+    ui.button(btn_row, "-10%", ACT_DEC_PROG, variant: ui.BTN_SECONDARY, flex: 1.0)
+    ui.button(btn_row, if is_rtl: "اللغات →" else: "Scripts →", ACT_PAGE_SCRIPTS, variant: ui.BTN_ACCENT, flex: 1.0)
 
     # End Card: Live GPU Pipeline & Background Service Telemetry
-    c_stat = ui.card(body, padding: 20.0, gap: 13.0, radius: 16.0, flex: 1.0)
-    stat_head = ui.row(c_stat, gap: 10.0)
-    ui.text(stat_head, if is_rtl: "● قياسات المحرك والخدمات الخلفية" else: "● Engine & Background Service Telemetry", font_size: 19.0)
+    c_stat = ui.card(body, padding: if is_compact: 14.0 else: 20.0, gap: if is_compact: 10.0 else: 13.0, radius: 16.0, flex: 1.0)
+    stat_head = ui.row(c_stat, gap: 8.0)
+    ui.text(stat_head, if is_rtl: "● قياسات المحرك" else: "● Engine Telemetry", font_size: if is_compact: 16.0 else: 19.0)
     ui.divider(c_stat)
 
-    r_tags = ui.row(c_stat, gap: 8.0)
+    r_tags = ui.row(c_stat, gap: 6.0)
     ui.badge(r_tags, if is_rtl: "✓ 0 ملفات C" else: "✓ 0 C Files", ok_bg, ok_fg)
-    ui.badge(r_tags, if is_rtl: "✓ لغة قدس 100%" else: "✓ 100% Pure Quds", cyan_bg, cyan_fg)
-    ui.badge(r_tags, if is_rtl: "✓ خطوط عالمية" else: "✓ Global Atlas", gold_bg, gold_fg)
+    ui.badge(r_tags, if is_rtl: "✓ قدس 100%" else: "✓ Pure Quds", cyan_bg, cyan_fg)
 
-    ui.text(c_stat, if is_rtl: "كفاءة تجميع الرسم (Draw Calls: 1)" else: "GPU Batch Efficiency (1 Draw Call / Frame)", font_size: 14.0, muted: true)
+    ui.text(c_stat, if is_rtl: "كفاءة الرسم (Draw Calls: 1)" else: "GPU Batch (1 Draw Call)", font_size: 13.0, muted: true)
     ui.progress_bar(c_stat, if gpu_on: 0.96 else: 0.42, color: ui.rgb(34, 184, 207), slot: 2)
 
     ui.text(c_stat, if is_rtl: "نبض الخدمة الخلفية (Background Service Tick)" else: "Background Service Heartbeat (Active Surface-Free)", font_size: 14.0, muted: true)
