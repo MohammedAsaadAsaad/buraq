@@ -45,3 +45,112 @@ public value class BoxConstraints:
     if width >= UNBOUNDED or height >= UNBOUNDED or width - width != 0.0 or height - height != 0.0:
       panic "unbounded layout result"
     return Size(width, height)
+
+# M1.03 — Offset, Radius, RRect, RelativeRect, EdgeInsets and Matrix4.
+
+public value class Offset:
+  dx: double
+  dy: double
+
+  add(other: Offset) -> Offset:
+    return Offset(dx + other.dx, dy + other.dy)
+
+  sub(other: Offset) -> Offset:
+    return Offset(dx - other.dx, dy - other.dy)
+
+  scale(factor: double) -> Offset:
+    return Offset(dx * factor, dy * factor)
+
+  distance_squared() -> double:
+    return dx * dx + dy * dy
+
+public value class Radius:
+  x: double
+  y: double
+
+public circular_radius(r: double) -> Radius:
+  return Radius(r, r)
+
+public value class RRect:
+  rect: Rect
+  tl: Radius
+  tr: Radius
+  br: Radius
+  bl: Radius
+
+  contains(px: double, py: double) -> bool:
+    return rect.contains(px, py)
+
+public value class RelativeRect:
+  left: double
+  top: double
+  right: double
+  bottom: double
+
+public value class EdgeInsets:
+  left: double
+  top: double
+  right: double
+  bottom: double
+
+  horizontal() -> double:
+    return left + right
+
+  vertical() -> double:
+    return top + bottom
+
+public insets_all(v: double) -> EdgeInsets:
+  return EdgeInsets(v, v, v, v)
+
+public insets_symmetric(horizontal: double = 0.0, vertical: double = 0.0) -> EdgeInsets:
+  return EdgeInsets(horizontal, vertical, horizontal, vertical)
+
+public value class Matrix4:
+  m00: double
+  m01: double
+  m10: double
+  m11: double
+  tx: double
+  ty: double
+
+  determinant() -> double:
+    return m00 * m11 - m01 * m10
+
+  is_singular() -> bool:
+    d = determinant()
+    return d > -1.0e-12 and d < 1.0e-12
+
+  multiply(o: Matrix4) -> Matrix4:
+    return Matrix4(
+      m00 * o.m00 + m01 * o.m10,
+      m00 * o.m01 + m01 * o.m11,
+      m10 * o.m00 + m11 * o.m10,
+      m10 * o.m01 + m11 * o.m11,
+      m00 * o.tx + m01 * o.ty + tx,
+      m10 * o.tx + m11 * o.ty + ty
+    )
+
+  transform_point(p: Offset) -> Offset:
+    return Offset(m00 * p.dx + m01 * p.dy + tx, m10 * p.dx + m11 * p.dy + ty)
+
+  invert() -> Matrix4?:
+    if is_singular():
+      return null
+    inv_d = 1.0 / determinant()
+    nm00 = m11 * inv_d
+    nm01 = (0.0 - m01) * inv_d
+    nm10 = (0.0 - m10) * inv_d
+    nm11 = m00 * inv_d
+    ntx = (0.0 - (nm00 * tx + nm01 * ty))
+    nty = (0.0 - (nm10 * tx + nm11 * ty))
+    return Matrix4(nm00, nm01, nm10, nm11, ntx, nty)
+
+public matrix_identity() -> Matrix4:
+  return Matrix4(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+
+public matrix_translation(dx: double, dy: double) -> Matrix4:
+  return Matrix4(1.0, 0.0, 0.0, 1.0, dx, dy)
+
+public matrix_scaling(sx: double, sy: double) -> Matrix4:
+  return Matrix4(sx, 0.0, 0.0, sy, 0.0, 0.0)
+

@@ -99,12 +99,12 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [ ] M1.02.03 Support subscription tokens with idempotent disposal and stale-source detection
   - [ ] M1.02.04 Stress nested notify, listener growth, removals, capture cycles, callback failures and disposed owners across value types
 
-- [ ] **M1.03 Geometry**
-  - [ ] M1.03.01 Complete Offset, Size, Rect, RelativeRect, Radius, RRect, border radii and physical and directional insets
-  - [ ] M1.03.02 Resolve Alignment, fractional and directional alignment, axis directions, BoxFit, clipping and flex enums
-  - [ ] M1.03.03 Add Matrix4 composition, inversion, singular-transform diagnostics and coordinate round trips
-  - [ ] M1.03.04 Complete tight, loose, bounded and unbounded constraints, normalization, intersection, enforcement, deflation and aspect preservation
-  - [ ] M1.03.05 Test negative, NaN, infinite, empty, fractional, RTL and high-DPI cases with exact bounds
+- [x] **M1.03 Geometry**
+  - [x] M1.03.01 Complete Offset, Size, Rect, RelativeRect, Radius, RRect, border radii and physical and directional insets
+  - [x] M1.03.02 Resolve Alignment, fractional and directional alignment, axis directions, BoxFit, clipping and flex enums
+  - [x] M1.03.03 Add Matrix4 composition, inversion, singular-transform diagnostics and coordinate round trips
+  - [x] M1.03.04 Complete tight, loose, bounded and unbounded constraints, normalization, intersection, enforcement, deflation and aspect preservation
+  - [x] M1.03.05 Test negative, NaN, infinite, empty, fractional, RTL and high-DPI cases with exact bounds
 
 - [ ] **M1.04 General-purpose Quds work**
   - [ ] M1.04.01 Test recursive generic references, bounds, wrong arity, nested generic callbacks, same names across modules and specialization limits

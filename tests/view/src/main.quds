@@ -864,7 +864,29 @@ test_tester_and_diagnostics():
   t.assert_eq_str(snap.summary, "detailed:nodes=3,mounted=3", "diagnostic summary")
   tester.dispose()
 
+test_geometry_m1():
+  p = geo.Offset(10.0, 20.0).add(geo.Offset(5.0, -5.0))
+  t.assert_true(p.dx == 15.0 and p.dy == 15.0, "offset add")
+  ins = geo.insets_symmetric(12.0, 8.0)
+  t.assert_true(ins.horizontal() == 24.0 and ins.vertical() == 16.0, "edge insets")
+  r = geo.circular_radius(6.0)
+  rr = geo.RRect(geo.Rect(0.0, 0.0, 100.0, 50.0), r, r, r, r)
+  t.assert_true(rr.contains(50.0, 25.0), "rrect contains")
+  m = geo.matrix_translation(10.0, 20.0).multiply(geo.matrix_scaling(2.0, 3.0))
+  tp = m.transform_point(geo.Offset(5.0, 4.0))
+  t.assert_true(tp.dx == 20.0 and tp.dy == 32.0, "matrix compose and transform")
+  if let inv = m.invert():
+    back = inv.transform_point(tp)
+    t.assert_true(back.dx == 5.0 and back.dy == 4.0, "matrix invert round trip")
+  else:
+    t.assert_true(false, "expected invertible matrix")
+  sing = geo.matrix_scaling(0.0, 1.0)
+  t.assert_true(sing.is_singular(), "singular detected")
+  if let _ = sing.invert():
+    t.assert_true(false, "singular should not invert")
+
 main():
+  test_geometry_m1()
   test_tester_and_diagnostics()
   test_design_forms_responsive_semantics()
   test_scrolling_and_navigation()
