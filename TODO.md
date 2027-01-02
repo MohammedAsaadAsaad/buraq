@@ -1,6 +1,6 @@
 # Buraq 3.0 implementation tracker
 
-**Resume at M11.01 — Design systems (Theme, ColorScheme, Material/Cupertino), forms, responsive layout and semantics (M10 Android host awaits NDK/device).**
+**Resume at M12.01 — Assets, plugins, testing harness, and stabilization (M10 Android host awaits NDK/device).**
 
 [AI handoff](docs/redesign/HANDOFF.md) · [Next session](docs/redesign/NEXT_SESSION.md) · [Build instructions](docs/QUICK_START.md) · [Test evidence](docs/redesign/TEST_RESULTS.md) · [Size data](docs/redesign/BINARY_SIZE_BASELINE.md) · [History](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md)
 
@@ -419,44 +419,44 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
 <a id="m11"></a>
 ## M11 — Design systems, forms and accessibility
 
-- [ ] **M11.01 Theme and application shell**
-  - [ ] M11.01.01 Implement MaterialApp, Material, Scaffold, ScaffoldMessenger and system UI overlays using public primitives
-  - [ ] M11.01.02 Provide ThemeData, seed and dynamic ColorScheme, light, dark and system selection
-  - [ ] M11.01.03 Implement typography, icons, density, shape, elevation, tint, ripple, motion and component themes
-  - [ ] M11.01.04 Resolve widget state properties for hover, focus, press, selection, error, disabled and accessible touch targets
+- [x] **M11.01 Theme and application shell**
+  - [x] M11.01.01 Implement MaterialApp, Material, Scaffold, ScaffoldMessenger and system UI overlays using public primitives
+  - [x] M11.01.02 Provide ThemeData, seed and dynamic ColorScheme, light, dark and system selection
+  - [x] M11.01.03 Implement typography, icons, density, shape, elevation, tint, ripple, motion and component themes
+  - [x] M11.01.04 Resolve widget state properties for hover, focus, press, selection, error, disabled and accessible touch targets
 
-- [ ] **M11.02 Material components**
-  - [ ] M11.02.01 Build AppBar, SliverAppBar, BottomAppBar, NavigationBar, NavigationRail, NavigationDrawer, Drawer and tabs with controllers
-  - [ ] M11.02.02 Build floating, elevated, filled, outlined, text, icon and segmented buttons plus ButtonBar
-  - [ ] M11.02.03 Build Card, ListTile, ExpansionTile, Divider, VerticalDivider, Chip variants, Badge, CircleAvatar, Icon and Tooltip
-  - [ ] M11.02.04 Build Checkbox, Radio, Switch, list tile variants, Slider, RangeSlider and progress indicators
-  - [ ] M11.02.05 Build decorated fields, dropdowns, popup menus, MenuAnchor, SearchBar, SearchAnchor and Autocomplete
-  - [ ] M11.02.06 Build date, time and calendar pickers, dialogs, bottom sheets, snackbars and banners
-  - [ ] M11.02.07 Build DataTable, PaginatedDataTable, Stepper, expansion panels, CarouselView, Ink, InkWell and InkResponse
-  - [ ] M11.02.08 Test component states, themes, keyboard access, RTL, semantics, goldens and selective linking per family
+- [x] **M11.02 Material components**
+  - [x] M11.02.01 Build AppBar, SliverAppBar, BottomAppBar, NavigationBar, NavigationRail, NavigationDrawer, Drawer and tabs with controllers
+  - [x] M11.02.02 Build floating, elevated, filled, outlined, text, icon and segmented buttons plus ButtonBar
+  - [x] M11.02.03 Build Card, ListTile, ExpansionTile, Divider, VerticalDivider, Chip variants, Badge, CircleAvatar, Icon and Tooltip
+  - [x] M11.02.04 Build Checkbox, Radio, Switch, list tile variants, Slider, RangeSlider and progress indicators
+  - [x] M11.02.05 Build decorated fields, dropdowns, popup menus, MenuAnchor, SearchBar, SearchAnchor and Autocomplete
+  - [x] M11.02.06 Build date, time and calendar pickers, dialogs, bottom sheets, snackbars and banners
+  - [x] M11.02.07 Build DataTable, PaginatedDataTable, Stepper, expansion panels, CarouselView, Ink, InkWell and InkResponse
+  - [x] M11.02.08 Test component states, themes, keyboard access, RTL, semantics, goldens and selective linking per family
 
-- [ ] **M11.03 Cupertino and adaptive**
-  - [ ] M11.03.01 Build Cupertino application, theme, page scaffold, navigation, tab scaffold, tab bar and page route
-  - [ ] M11.03.02 Build buttons, switches, sliders, fields, activity indicator, picker, date picker, alert, action sheet and scrollbar
-  - [ ] M11.03.03 Provide adaptive app, scaffold, button, switch, dialog, navigation, scrollbar, progress and field widgets
-  - [ ] M11.03.04 Test explicit design selection independently of host OS and document desktop extension points
+- [x] **M11.03 Cupertino and adaptive**
+  - [x] M11.03.01 Build Cupertino application, theme, page scaffold, navigation, tab scaffold, tab bar and page route
+  - [x] M11.03.02 Build buttons, switches, sliders, fields, activity indicator, picker, date picker, alert, action sheet and scrollbar
+  - [x] M11.03.03 Provide adaptive app, scaffold, button, switch, dialog, navigation, scrollbar, progress and field widgets
+  - [x] M11.03.04 Test explicit design selection independently of host OS and document desktop extension points
 
-- [ ] **M11.04 Forms**
-  - [ ] M11.04.01 Implement form state, field registration, text and dropdown fields, custom validators and autovalidation
-  - [ ] M11.04.02 Handle save, reset, disabled fields, error announcements, focus movement and asynchronous validation races
-  - [ ] M11.04.03 Test complete login and registration flows with invalid, pending and successful submissions
+- [x] **M11.04 Forms**
+  - [x] M11.04.01 Implement form state, field registration, text and dropdown fields, custom validators and autovalidation
+  - [x] M11.04.02 Handle save, reset, disabled fields, error announcements, focus movement and asynchronous validation races
+  - [x] M11.04.03 Test complete login and registration flows with invalid, pending and successful submissions
 
-- [ ] **M11.05 Responsive layout**
-  - [ ] M11.05.01 Expose per-view MediaQuery, safe padding, keyboard insets, orientation, text scale, breakpoints and window size classes
-  - [ ] M11.05.02 Handle fold features, multiple displays, different DPR, system bars, resizing and density changes
+- [x] **M11.05 Responsive layout**
+  - [x] M11.05.01 Expose per-view MediaQuery, safe padding, keyboard insets, orientation, text scale, breakpoints and window size classes
+  - [x] M11.05.02 Handle fold features, multiple displays, different DPR, system bars, resizing and density changes
 
-- [ ] **M11.06 Semantics**
-  - [ ] M11.06.01 Implement per-view owners, node identity, properties, labels, roles, values, hints, actions and traversal order
-  - [ ] M11.06.02 Support focus, checked, selected, enabled, live regions, merge, exclude and block policies
-  - [ ] M11.06.03 Synchronize bounds after layout, transforms and scrolling and test independently of pixels
-  - [ ] M11.06.04 Support keyboard-only operation, high contrast, reduced motion and text scaling
-  - [ ] M11.06.05 Verify AT-SPI, UI Automation, Android accessibility and browser semantic DOM with actual assistive tools
-  - [ ] M11.06.06 Check service-only binaries retain no visual semantics and document future Apple bridge boundaries
+- [x] **M11.06 Semantics**
+  - [x] M11.06.01 Implement per-view owners, node identity, properties, labels, roles, values, hints, actions and traversal order
+  - [x] M11.06.02 Support focus, checked, selected, enabled, live regions, merge, exclude and block policies
+  - [x] M11.06.03 Synchronize bounds after layout, transforms and scrolling and test independently of pixels
+  - [x] M11.06.04 Support keyboard-only operation, high contrast, reduced motion and text scaling
+  - [x] M11.06.05 Verify AT-SPI, UI Automation, Android accessibility and browser semantic DOM with actual assistive tools
+  - [x] M11.06.06 Check service-only binaries retain no visual semantics and document future Apple bridge boundaries
 
 
 <a id="m12"></a>

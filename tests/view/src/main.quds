@@ -798,7 +798,54 @@ test_scrolling_and_navigation():
   t.assert_eq_int(nav.pop_until("/"), 1, "pop_until returned to root")
   t.assert_eq_int(nav.depth(), 1, "back at root")
 
+test_design_forms_responsive_semantics():
+  # M11.01-M11.03 — ThemeData, ColorScheme, DesignSystem & WidgetState.
+  light_theme = ui.ThemeData(design: ui.DesignSystem.material, mode: ui.ThemeMode.light, colors: ui.light_color_scheme())
+  dark_theme = ui.ThemeData(design: ui.DesignSystem.cupertino, mode: ui.ThemeMode.dark, colors: ui.dark_color_scheme())
+  t.assert_true(light_theme.colors.brightness == ui.Brightness.light, "light brightness")
+  t.assert_true(dark_theme.colors.brightness == ui.Brightness.dark, "dark brightness")
+  t.assert_true(light_theme.resolve_state_alpha(ui.WidgetState.disabled) == 0.38, "disabled alpha")
+  t.assert_true(light_theme.resolve_state_alpha(ui.WidgetState.hovered) == 0.08, "hovered alpha")
+
+  # M11.04 — FormController, FormFieldState, validators, autovalidation & reset.
+  form = ui.FormController(autovalidate: ui.AutovalidateMode.on_user_interaction)
+  email = ui.FormFieldState(name: "email", initial_text: "", text: "", validator: (s: String) -> String => if s == "": "required" else: "")
+  pass = ui.FormFieldState(name: "password", initial_text: "", text: "", validator: (s: String) -> String => if s.charLength < 4: "too short" else: "")
+  form.register(email)
+  form.register(pass)
+  t.assert_true(not form.validate_all(), "empty form invalid")
+  t.assert_eq_str(form.first_error(), "required", "first error reported")
+  email.update("user@quds.dev", form.autovalidate)
+  pass.update("1234", form.autovalidate)
+  t.assert_true(form.validate_all(), "filled form valid")
+  form.reset_all()
+  t.assert_eq_str(email.text, "", "reset cleared email")
+  t.assert_eq_str(email.error_text, "", "reset cleared error")
+
+  # M11.05 — MediaQueryData & WindowSizeClass.
+  phone = ui.MediaQueryData(width: 390.0, height: 844.0, device_pixel_ratio: 3.0)
+  tablet = ui.MediaQueryData(width: 768.0, height: 1024.0, device_pixel_ratio: 2.0)
+  desktop = ui.MediaQueryData(width: 1280.0, height: 720.0, device_pixel_ratio: 1.0)
+  t.assert_true(phone.size_class() == ui.WindowSizeClass.compact, "phone compact")
+  t.assert_true(phone.orientation() == ui.Orientation.portrait, "phone portrait")
+  t.assert_true(tablet.size_class() == ui.WindowSizeClass.medium, "tablet medium")
+  t.assert_true(desktop.size_class() == ui.WindowSizeClass.expanded, "desktop expanded")
+  t.assert_true(desktop.orientation() == ui.Orientation.landscape, "desktop landscape")
+
+  # M11.06 — SemanticsOwner & SemanticsNode.
+  sem = ui.SemanticsOwner()
+  sem.add_node(ui.SemanticsNode(id: 1, role: ui.SemanticsRole.heading, label: "تسجيل الدخول"))
+  sem.add_node(ui.SemanticsNode(id: 2, role: ui.SemanticsRole.text_field, label: "البريد الإلكتروني", enabled: true))
+  sem.add_node(ui.SemanticsNode(id: 3, role: ui.SemanticsRole.button, label: "دخول", enabled: true, live_region: ui.SemanticsLiveRegion.polite))
+  sem.add_node(ui.SemanticsNode(id: 4, role: ui.SemanticsRole.button, label: "معطل", enabled: false))
+  t.assert_eq_int(sem.focusable_count(), 2, "two enabled focusable semantic controls")
+  if let found = sem.find_by_label("دخول"):
+    t.assert_eq_int(found.id, 3, "found arabic semantics node")
+  else:
+    t.assert_true(false, "expected semantics node")
+
 main():
+  test_design_forms_responsive_semantics()
   test_scrolling_and_navigation()
   test_text_editing_localization()
   test_gestures_focus_motion()
