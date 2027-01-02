@@ -26,3 +26,5 @@ See [test results](TEST_RESULTS.md) and [next session](NEXT_SESSION.md). No rele
 - [x] Pango text measurements and bounded Cairo label painting. See tests/graphics and tests/check.sh.
 
 The [master tracker](../../TODO.md) now breaks down M0–M14, official examples and documentation. Use the [continuation prompt](HANDOFF.md) for a fresh agent. This planning checkpoint changes no runtime behavior.
+
+- [x] M6.01 per-view RTL, physical and directional placement, input and cancellation. See tests/view and tests/overlay.

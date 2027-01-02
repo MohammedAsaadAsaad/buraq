@@ -1,4 +1,5 @@
 # Only run on an isolated Xvfb display. XTest routes through native hit testing.
+use buraq_view as ui
 use windows as host
 use std/testing as t
 use std/time as clock
@@ -40,6 +41,11 @@ presses(w: host.Window) -> int:
       total += 1
   return total
 
+class Counter:
+  var taps: int = 0
+  hit() -> void:
+    taps += 1
+
 main():
   base = host.Window()
   top = host.Window()
@@ -75,4 +81,18 @@ main():
   click(d, 50)
   t.assert_eq_int(presses(base), 1, "through opaque")
   t.assert_eq_int(presses(top), 0, "empty region")
+  counter = Counter()
+  first = ui.Widget(ui.LABEL, "first", on_tap: ui.Tap(capture(counter) () -> void => counter.hit()))
+  row = ui.Widget(ui.ROW, children: [first, ui.Widget(ui.LABEL)])
+  t.assert_true(top.present(row) and top.input_region(0, 0, 300, 120), "interactive row")
+  click(d, 50)
+  presses(top)
+  t.assert_eq_int(counter.taps, 1, "LTR native")
+  t.assert_true(top.view.set_direction(ui.RTL) and top.redraw(), "switch")
+  click(d, 50)
+  presses(top)
+  t.assert_eq_int(counter.taps, 1, "old location")
+  click(d, 250)
+  presses(top)
+  t.assert_eq_int(counter.taps, 2, "RTL native")
   print "composition and native input passed"

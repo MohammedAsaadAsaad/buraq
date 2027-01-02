@@ -25,7 +25,15 @@ sync = bind("XSync", integer, ptr, integer)
 
 def find(title, visible=True):
     for _ in range(150):
-        lines = subprocess.check_output(["xwininfo", "-root", "-tree"], text=True)
+        try:
+            lines = subprocess.check_output(["xwininfo", "-root", "-tree"], text=True,
+                                            stderr=subprocess.PIPE)
+        except subprocess.CalledProcessError as error:
+            # Closing A can invalidate the tree between XQueryTree and XGetGeometry.
+            if visible or "Bad Window" not in error.stderr:
+                raise
+            time.sleep(0.01)
+            continue
         ids = [int(line.split()[0], 16) for line in lines.splitlines()
                if f'"{title}"' in line]
         if bool(ids) == visible:

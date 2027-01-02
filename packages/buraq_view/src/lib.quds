@@ -58,11 +58,18 @@ public class Drag:
     action = finish
     action(cancelled)
 
+public const LTR: int = 0
+public const RTL: int = 1
+public const LEFT: int = 0
+public const START: int = 1
+public const END: int = 2
+
 public value class Placement:
   left: int
   top: int
   width: int
   height: int
+  anchor: int = LEFT
 
 public value class Fill:
   red: double
@@ -84,7 +91,7 @@ public class Widget:
 
   valid() -> bool:
     if let area = placement:
-      if area.left < 0 or area.top < 0 or area.width < 0 or area.height < 0:
+      if area.anchor < LEFT or area.anchor > END or area.left < 0 or area.top < 0 or area.width < 0 or area.height < 0:
         return false
     if let observable = source:
       if kind != LABEL or observable.disposed():
@@ -110,7 +117,7 @@ public class RenderBox:
   var placement: Placement? = missing
   var background: Fill? = missing
 
-  layout(px: double, py: double, width: double, height: double) -> void:
+  layout(px: double, py: double, width: double, height: double, direction: int = LTR) -> void:
     var x = px
     var y = py
     var w = width
@@ -124,6 +131,8 @@ public class RenderBox:
       available_h = if height > top: height - top else: 0.0
       limit = geo.BoxConstraints(0.0, available_w, 0.0, available_h)
       size = limit.constrain(area.width to double, area.height to double)
+      if (area.anchor == START and direction == RTL) or (area.anchor == END and direction == LTR):
+        x = px + available_w - size.width
       w = size.width
       h = size.height
     bounds = geo.Rect(x, y, w, h)
@@ -133,7 +142,8 @@ public class RenderBox:
     dx = if horizontal: w / n else: 0.0
     dy = if horizontal: 0.0 else: h / n
     for i in 0..<children.length:
-      children[i].layout(x + dx * (i to double), y + dy * (i to double), if horizontal: dx else: w, if horizontal: h else: dy)
+      slot = if horizontal and direction == RTL: children.length - 1 - i else: i
+      children[i].layout(x + dx * (slot to double), y + dy * (i to double), if horizontal: dx else: w, if horizontal: h else: dy, direction)
 
 # A pending change owns only its paint target, never an element or source.
 class LabelChange:
@@ -248,6 +258,17 @@ public class View:
   var dirty: bool = false
   var needs_layout: bool = false
   var layouts: int = 0
+  var direction: int = LTR
+
+  set_direction(next: int) -> bool:
+    if not root.mounted or (next != LTR and next != RTL):
+      return false
+    if direction != next:
+      direction = next
+      needs_layout = true
+      dirty = true
+      cancel_pointer()
+    return true
 
   var changes: Changes = Changes()
 
@@ -352,7 +373,7 @@ public class View:
     size = constraints.constrain(width, height)
     layouts += 1
     needs_layout = false
-    root.box.layout(0.0, 0.0, size.width, size.height)
+    root.box.layout(0.0, 0.0, size.width, size.height, direction)
     dirty = false
 
 # Driven by the host monotonic clock. No timers or callbacks survive disposal.

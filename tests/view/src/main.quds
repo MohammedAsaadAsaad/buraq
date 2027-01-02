@@ -1,6 +1,52 @@
 use buraq_state as state
 use buraq_view as ui
 use std/testing as t
+test_direction() -> void:
+  hits = Hits()
+  trace = Trace()
+  drag = ui.Drag(capture(trace) (x: double, y: double) -> void => trace.record(x, y), capture(trace) (c: bool) -> void => trace.finish(c))
+  count = state.ValueNotifier<int>(1)
+  first = ui.Widget(ui.LABEL, "first", source: ui.bind<int>(count, (n: int) -> String => "{n}"), on_tap: ui.Tap(capture(hits) () -> void => hits.add(1)), on_drag: drag)
+  second = ui.Widget(ui.LABEL, "second", on_tap: ui.Tap(capture(hits) () -> void => hits.add(10)))
+  row = ui.Widget(ui.ROW, children: [first, second])
+  a = ui.View()
+  b = ui.View()
+  t.assert_true(a.build(row) and b.build(row), "shared row")
+  b.set_direction(ui.RTL)
+  a.layout(200.0, 100.0)
+  b.layout(200.0, 100.0)
+  original = b.root.children[0]
+  ticket = original.subscription
+  t.assert_true(a.root.children[0].box.bounds.x == 0.0 and original.box.bounds.x == 100.0, "mirror first")
+  for x in 99..<101:
+    a.pointer_down(x to double, 5.0)
+    a.pointer_up(x to double, 5.0)
+    t.assert_eq_int(hits.total, if x == 99: 1 else: 21, "LTR boundary")
+    b.pointer_down(x to double, 5.0)
+    b.pointer_up(x to double, 5.0)
+    t.assert_eq_int(hits.total, if x == 99: 11 else: 22, "RTL boundary")
+  b.pointer_down(110.0, 5.0)
+  b.pointer_move(125.0, 5.0)
+  b.set_direction(ui.LTR)
+  t.assert_true(b.needs_layout and b.dirty and not a.dirty and not a.needs_layout, "view isolation")
+  t.assert_eq_int(trace.cancels, 1, "cancel previous geometry")
+  b.layout(300.0, 100.0)
+  t.assert_true(original == b.root.children[0] and original.box.bounds.width == 150.0, "resize retains identity")
+  t.assert_true(original.subscription == ticket and count.listener_count() == 2, "subscriptions retained")
+  b.set_direction(ui.LTR)
+  t.assert_true(not b.dirty, "unchanged")
+  fixed = ui.Widget(ui.LABEL, placement: ui.Placement(5, 0, 20, 10))
+  start = ui.Widget(ui.LABEL, placement: ui.Placement(5, 0, 20, 10, ui.START))
+  trailing = ui.Widget(ui.LABEL, placement: ui.Placement(5, 0, 20, 10, ui.END))
+  b.set_direction(ui.RTL)
+  t.assert_true(b.build(ui.Widget(ui.COLUMN, children: [row, fixed, start, trailing])), "nested")
+  b.layout(200.0, 100.0)
+  boxes = b.root.box.children
+  t.assert_true(boxes[0].children[0].bounds.x == 100.0 and boxes[1].bounds.y == 25.0, "nested row and column")
+  t.assert_true(boxes[1].bounds.x == 5.0 and boxes[2].bounds.x == 175.0 and boxes[3].bounds.x == 5.0, "physical and logical")
+  a.dispose()
+  b.dispose()
+
 test_timing() -> void:
   a = ui.AnimationController()
   b = ui.AnimationController()
@@ -119,6 +165,7 @@ test_placement() -> void:
   view.dispose()
 
 main():
+  test_direction()
   test_timing()
   test_placement()
   test_drag()

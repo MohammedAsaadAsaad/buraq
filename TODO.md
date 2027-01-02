@@ -1,6 +1,6 @@
 # Buraq 3.0 implementation tracker
 
-**Resume at M6.01.01 — per-view text direction.** Then finish M6.01 and M6.02, including test evidence. Revisit open prerequisites before expanding dependent features.
+**Resume at M6.02.01 — injectable text measurement and baseline alignment.**
 
 [AI handoff](docs/redesign/HANDOFF.md) · [Next session](docs/redesign/NEXT_SESSION.md) · [Build instructions](docs/QUICK_START.md) · [Test evidence](docs/redesign/TEST_RESULTS.md) · [Size data](docs/redesign/BINARY_SIZE_BASELINE.md) · [History](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md)
 
@@ -260,12 +260,12 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
 <a id="m6"></a>
 ## M6 — Layout and painting
 
-- [ ] **M6.01 Per-view direction**
-  - [ ] M6.01.01 Add explicit LTR and RTL direction to View with LTR default. Invalidate only the changed view and cancel stale pointer interactions
-  - [ ] M6.01.02 Pass direction through RenderBox.layout and mirror horizontal slot positions without reversing child arrays, keys, state or paint order
-  - [ ] M6.01.03 Keep vertical order and physical Placement offsets stable. Add explicitly directional start and end positioning
-  - [ ] M6.01.04 Mount one shared keyed configuration in two views. Assert exact mirrored bounds, boundary taps, nested rows, unchanged siblings and no listener churn
-  - [ ] M6.01.05 Switch direction at runtime, resize, test drag cancellation and verify X11 pointer routing in both directions
+- [x] **M6.01 Per-view direction**
+  - [x] M6.01.01 Add explicit LTR and RTL direction to View with LTR default. Invalidate only the changed view and cancel stale pointer interactions
+  - [x] M6.01.02 Pass direction through RenderBox.layout and mirror horizontal slot positions without reversing child arrays, keys, state or paint order
+  - [x] M6.01.03 Keep vertical order and physical Placement offsets stable. Add explicitly directional start and end positioning
+  - [x] M6.01.04 Mount one shared keyed configuration in two views. Assert exact mirrored bounds, boundary taps, nested rows, unchanged siblings and no listener churn
+  - [x] M6.01.05 Switch direction at runtime, resize, test drag cancellation and verify X11 pointer routing in both directions
 
 - [ ] **M6.02 Text baselines**
   - [ ] M6.02.01 Define injectable text measurement in the view layer with a deterministic fake and no native imports
