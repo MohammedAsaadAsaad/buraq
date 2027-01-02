@@ -77,6 +77,51 @@ public value class Fill:
   blue: double
   alpha: double = 1.0
 
+const SIZED: int = 3
+const PADDED: int = 4
+const ALIGNED: int = 5
+
+public value class Insets:
+  left: double
+  top: double
+  right: double
+  bottom: double
+
+  valid() -> bool:
+    total = left + top + right + bottom
+    return left >= 0.0 and top >= 0.0 and right >= 0.0 and bottom >= 0.0 and total - total == 0.0
+
+  deflate(width: double, height: double) -> geo.Size:
+    w = width - left - right
+    h = height - top - bottom
+    return geo.Size(if w > 0.0: w else: 0.0, if h > 0.0: h else: 0.0)
+
+class SingleLayout:
+  kind: int
+  x: double = 0.0
+  y: double = 0.0
+  directional: bool = false
+  insets: Insets = Insets(0.0, 0.0, 0.0, 0.0)
+
+  valid() -> bool:
+    if kind == SIZED:
+      return x >= 0.0 and y >= 0.0 and x - x == 0.0 and y - y == 0.0
+    if kind == PADDED:
+      return insets.valid()
+    return kind == ALIGNED and x >= -1.0 and x <= 1.0 and y >= -1.0 and y <= 1.0
+
+public sized_box(child: Widget, width: double, height: double, key: String = "") -> Widget:
+  return Widget(SIZED, key, children: [child], single: SingleLayout(SIZED, width, height))
+
+public padding(child: Widget, insets: Insets, key: String = "") -> Widget:
+  return Widget(PADDED, key, children: [child], single: SingleLayout(PADDED, insets: insets))
+
+public align(child: Widget, x: double, y: double, directional: bool = false, key: String = "") -> Widget:
+  return Widget(ALIGNED, key, children: [child], single: SingleLayout(ALIGNED, x, y, directional))
+
+public center(child: Widget, key: String = "") -> Widget:
+  return align(child, 0.0, 0.0, key: key)
+
 public class Widget:
   kind: int
   key: String = ""
@@ -89,8 +134,14 @@ public class Widget:
   placement: Placement? = missing
   background: Fill? = missing
   align_baseline: bool = false
+  single: SingleLayout? = missing
 
-  valid(can_measure: bool = false) -> bool:
+  measures_children(intrinsic_parent: bool) -> bool:
+    return kind == ALIGNED or (intrinsic_parent and kind != SIZED and placement == missing)
+
+  valid(can_measure: bool = false, intrinsic_parent: bool = false) -> bool:
+    if kind == LABEL and intrinsic_parent and placement == missing and not can_measure and (text != "" or source != missing):
+      return false
     if align_baseline and (kind != ROW or not can_measure):
       return false
     if let area = placement:
@@ -99,8 +150,12 @@ public class Widget:
     if let observable = source:
       if kind != LABEL or observable.disposed():
         return false
-    if kind < LABEL or kind > ROW or (kind == LABEL and children.length > 0):
-      return false
+    if let spec = single:
+      if spec.kind != kind or children.length != 1 or not spec.valid() or placement != missing:
+        return false
+    else:
+      if kind < LABEL or kind > ROW or (kind == LABEL and children.length > 0):
+        return false
     var seen = Map<String, int>()
     for child in children:
       if child.key != "":
@@ -109,7 +164,7 @@ public class Widget:
         seen.set(child.key, 1)
       if align_baseline and (child.kind != LABEL or child.placement != missing):
         return false
-      if not child.valid(can_measure):
+      if not child.valid(can_measure, measures_children(intrinsic_parent)):
         return false
     return true
 
@@ -196,11 +251,19 @@ public class RenderBox:
 
   var parent_uses_size: bool = false
   var is_label: bool = false
+  var single: SingleLayout? = missing
 
   # Natural slot demand. Never populate the live layout cache during a query.
   intrinsic(width: double, direction: int, measurer: TextMeasurer?) -> LineMetrics:
     if let area = placement:
       return LineMetrics((area.left to double) + (area.width to double), (area.top to double) + (area.height to double), 0.0)
+    if let spec = single:
+      if spec.kind == SIZED:
+        return LineMetrics(spec.x, spec.y, 0.0)
+      pad = spec.insets
+      inner = pad.deflate(width, 0.0)
+      demand = children[0].intrinsic(inner.width, direction, measurer)
+      return LineMetrics(demand.width + pad.left + pad.right, demand.height + pad.top + pad.bottom, demand.baseline + pad.top)
     if is_label:
       if let provider = measurer:
         return provider.read(text, width, direction)
@@ -237,6 +300,11 @@ public class RenderBox:
     return limit.constrain(natural.width, natural.height)
 
   perform_resize(px: double, py: double, width: double, height: double, direction: int) -> geo.Rect:
+    if let spec = single:
+      if spec.kind == SIZED:
+        limit = geo.BoxConstraints(0.0, width, 0.0, height)
+        actual = limit.constrain(spec.x, spec.y)
+        return geo.Rect(px, py, actual.width, actual.height)
     var x = px
     var y = py
     var w = width
@@ -270,6 +338,24 @@ public class RenderBox:
     descent = 0.0
     overflow = 0.0
     if children.length == 0:
+      return
+    if let spec = single:
+      child = children[0]
+      child.parent_uses_size = spec.kind == ALIGNED
+      child.measured = missing
+      if spec.kind == ALIGNED:
+        limit = geo.BoxConstraints(0.0, w, 0.0, h)
+        size = child.compute_dry_layout(limit, direction, measurer)
+        ax = if spec.directional and direction == RTL: -spec.x else: spec.x
+        left = (w - size.width) * (ax + 1.0) * 0.5
+        top = (h - size.height) * (spec.y + 1.0) * 0.5
+        child.layout(x + left, y + top, size.width, size.height, direction, measurer, epoch)
+      else:
+        pad = spec.insets
+        inner = pad.deflate(w, h)
+        left = if pad.left > w: w else: pad.left
+        top = if pad.top > h: h else: pad.top
+        child.layout(x + left, y + top, inner.width, inner.height, direction, measurer, epoch)
       return
     n = children.length to double
     dx = if horizontal: w / n else: 0.0
@@ -305,6 +391,7 @@ class LabelChange:
   prefix: String
   var latest: String = ""
   var boundary: RenderBox? = missing
+  var affects_size: bool = false
   var queued: bool = false
   var active: bool = true
 
@@ -318,11 +405,13 @@ class Changes:
       pending.add(change)
 
   var boundaries: List<RenderBox> = []
+  var resize: bool = false
 
   clear_layout() -> void:
     for box in boundaries:
       box.queued_layout = false
     boundaries = []
+    resize = false
 
   flush(measurer: TextMeasurer? = missing, epoch: int = 0) -> int:
     var count = 0
@@ -331,6 +420,8 @@ class Changes:
         change.queued = false
         if change.active:
           change.target.text = "{change.prefix}{change.latest}"
+          if change.affects_size:
+            resize = true
           if let cache = change.target.measured:
             if let provider = measurer:
               if cache.refresh(provider, change.target.text, cache.width, cache.direction, epoch):
@@ -383,8 +474,9 @@ public class Element:
     children = []
     box.children = []
 
-  update(next: Widget, changes: Changes) -> void:
+  update(next: Widget, changes: Changes, affects_size: bool = false) -> void:
     detach()
+    child_sizes = next.measures_children(affects_size)
     var keyed = Map<String, int>()
     for i in 0..<children.length:
       key = children[i].widget.key
@@ -398,12 +490,12 @@ public class Element:
       pos = if config.key == "": i else: keyed.getOr(config.key, -1)
       if pos >= 0 and pos < children.length and children[pos].widget.kind == config.kind and children[pos].widget.key == config.key:
         kept.set(pos, 1)
-        children[pos].update(config, changes)
+        children[pos].update(config, changes, child_sizes)
         elements.add(children[pos])
         boxes.add(children[pos].box)
       else:
         fresh = Element(config, RenderBox())
-        fresh.update(config, changes)
+        fresh.update(config, changes, child_sizes)
         elements.add(fresh)
         boxes.add(fresh.box)
     for i in 0..<children.length:
@@ -418,11 +510,13 @@ public class Element:
     box.text = next.text
     if let observable = next.source:
       change = LabelChange(box, next.text)
+      change.affects_size = affects_size
       binding = change
       subscription = observable.subscribe(changes, change)
       box.text = "{next.text}{observable.current()}"
     box.placement = next.placement
     box.background = next.background
+    box.single = next.single
     box.is_label = next.kind == LABEL
     box.horizontal = next.kind == ROW
     box.align_baseline = next.align_baseline
@@ -528,6 +622,9 @@ public class View:
 
   flush_changes() -> int:
     count = changes.flush(measurer, text_epoch)
+    if changes.resize:
+      full_layout = true
+      needs_layout = true
     if changes.boundaries.length > 0:
       needs_layout = true
     if count > 0:
@@ -584,7 +681,7 @@ public class View:
         row.perform_layout(direction, measurer, text_epoch)
     else:
       root.box.layout(0.0, 0.0, size.width, size.height, direction, measurer, text_epoch)
-    if changes.boundaries.length > 0:
+    if changes.resize or changes.boundaries.length > 0:
       changes.clear_layout()
     last_width = size.width
     last_height = size.height

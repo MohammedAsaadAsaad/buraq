@@ -2,6 +2,47 @@ use buraq_geometry as geo
 use buraq_state as state
 use buraq_view as ui
 use std/testing as t
+test_single_child() -> void:
+  v = ui.View()
+  hits = Hits()
+  button = ui.Widget(ui.LABEL, on_tap: ui.Tap(capture(hits) () -> void => hits.add(1)))
+  box = ui.sized_box(button, 40.0, 20.0)
+  padded = ui.padding(box, ui.Insets(10.0, 4.0, 5.0, 6.0))
+  t.assert_true(v.build(ui.center(padded)), "center padded button")
+  desired = v.compute_dry_layout(geo.BoxConstraints(0.0, 200.0, 0.0, 100.0))
+  t.assert_true(desired.width == 55.0 and desired.height == 30.0, "padding footprint")
+  v.layout(200.0, 100.0)
+  target = v.root.children[0].children[0].children[0].box
+  t.assert_true(target.bounds.x == 82.5 and target.bounds.y == 39.0, "center geometry")
+  t.assert_true(not v.pointer_down(82.0, 40.0) and v.pointer_down(83.0, 40.0), "exclude padding")
+  v.pointer_up(83.0, 40.0)
+  t.assert_eq_int(hits.total, 1, "tap")
+  v.layout(8.0, 9.0)
+  t.assert_true(target.bounds.width == 0.0 and target.bounds.height == 0.0, "deflate narrow")
+  t.assert_true(v.build(ui.align(box, -1.0, 1.0, directional: true)), "bottom start")
+  v.set_direction(ui.RTL)
+  v.layout(120.0, 80.0)
+  rect = v.root.box.children[0].bounds
+  t.assert_true(rect.x == 80.0 and rect.y == 60.0, "RTL alignment")
+  t.assert_true(not v.build(ui.sized_box(button, -1.0, 2.0)), "negative size")
+  t.assert_true(not v.build(ui.align(box, 1.1, 0.0)), "invalid alignment")
+  t.assert_true(not v.build(ui.padding(box, ui.Insets(1.0, -1.0, 0.0, 0.0))), "invalid padding")
+  title = state.ValueNotifier<String>("Latin")
+  label = ui.Widget(ui.LABEL, source: ui.bind<String>(title, (s: String) -> String => s))
+  centered = ui.center(label)
+  t.assert_true(not v.build(centered), "require natural metrics")
+  fonts = Fonts()
+  v.set_measurer(ui.TextMeasurer(capture(fonts) (s: String, w: double, d: int) -> ui.LineMetrics => fonts.measure(s, w, d)))
+  t.assert_true(v.build(centered), "natural label")
+  v.layout(100.0, 50.0)
+  t.assert_true(v.root.box.children[0].bounds.x == 42.0, "initial center")
+  title.set("عربي")
+  v.flush_changes()
+  t.assert_true(v.needs_layout, "intrinsic subscription")
+  v.layout(100.0, 50.0)
+  t.assert_true(v.root.box.children[0].bounds.x == 40.0, "recenter after write")
+  v.dispose()
+
 test_boundaries() -> void:
   v = ui.View()
   fonts = Fonts()
@@ -263,6 +304,7 @@ test_placement() -> void:
   view.dispose()
 
 main():
+  test_single_child()
   test_boundaries()
   test_dry()
   test_baseline()

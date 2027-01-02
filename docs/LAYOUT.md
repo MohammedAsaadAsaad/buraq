@@ -44,3 +44,27 @@ logical child order, or -1 if none is measured. `box.max_overflow()` reports
 the largest vertical baseline shortfall in the subtree. These queries walk
 the current boxes on demand. Fixed labels have no measured baseline.
 This optimization limits layout work. X11 still paints the entire window.
+
+## Single-child composition
+
+Use the buraq_view helpers on any widget. For example, the following
+builds a centered control with a 40 by 20 child and asymmetric padding.
+
+```quds
+  box = ui.sized_box(button, 40.0, 20.0)
+  padded = ui.padding(box, ui.Insets(10.0, 4.0, 5.0, 6.0))
+  panel = ui.center(padded)
+```
+
+Insets are physical left, top, right and bottom distances. Padding reduces
+the available slot without producing negative sizes. The sized box takes
+at most its available space. Alignment measures the child's natural size
+and places it in the remaining space. A horizontal or vertical factor of
+-1 places the child at the near edge, 0 centers it and 1 selects the far edge.
+For bottom start, use `ui.align(box, -1.0, 1.0, directional: true)`.
+Only directional horizontal alignment flips in RTL.
+
+A headless view needs a measurer when alignment depends on the natural
+size of a nonempty or reactive label. A fixed-size wrapper stops that
+dependency. Invalid dimensions, negative insets and factors outside
+the supported range are rejected during build.

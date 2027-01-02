@@ -43,3 +43,5 @@ M6.02 Quds 2ac774c Linux. New tests initially failed E200 for missing LineMetric
 M6.03.01 Linux Quds 2ac774c. Initial tests failed E209 and E208 for missing sizing API and size dependency field. Sanitized tests/view and tests/composited.sh passed with tight and loose dry sizing, cache isolation, committed RTL geometry and Pango natural row sizes. quds emit-c for counter omitted RenderBox.intrinsic.
 
 M6.03.02 Linux Quds 2ac774c. New tests first reported E209 and E208 for missing diagnostics. Sanitized tests/view passed with one row pass for two changed labels, unchanged sibling and root counters, resize fallback, stale queue removal and nested baseline and overflow queries. tests/composited.sh passed.
+
+M6.03.03.01 Linux Quds 2ac774c. Initial E209 for missing sizing factories. Sanitized tests/view passed exact padded center geometry, narrow constraints, invalid configuration rejection, RTL bottom-start, exclusion of padded hit regions and reactive recentering. tests/composited.sh passed.
