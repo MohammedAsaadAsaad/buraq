@@ -21,6 +21,9 @@ extern "C":
   pango_layout_get_pixel_size(layout: Ptr<void>, width: Ptr<i32>, height: Ptr<i32>) -> void
   pango_layout_get_baseline(layout: Ptr<void>) -> i32
   pango_cairo_show_layout(cr: Ptr<void>, layout: Ptr<void>) -> void
+  pango_font_description_from_string(str: Ptr<u8>) -> Ptr<void>
+  pango_layout_set_font_description(layout: Ptr<void>, desc: Ptr<void>) -> void
+  pango_font_description_free(desc: Ptr<void>) -> void
   g_object_unref(obj: Ptr<void>) -> void
 
 public value class TextMetrics:
@@ -31,6 +34,10 @@ public value class TextMetrics:
 public class Canvas:
   var surface: Ptr<void> = null
   var cr: Ptr<void> = null
+  var font_desc: String = ""
+
+  set_font(desc: String) -> void:
+    font_desc = desc
 
   dispose() -> void:
     unsafe:
@@ -87,6 +94,10 @@ public class Canvas:
     var height: i32 = 0
     unsafe:
       layout = pango_cairo_create_layout(cr)
+      if font_desc != "":
+        fd = pango_font_description_from_string(font_desc.asCStr())
+        pango_layout_set_font_description(layout, fd)
+        pango_font_description_free(fd)
       pango_layout_set_text(layout, s.asCStr(), s.byteLength to i32)
       pango_layout_get_pixel_size(layout, addr_of(width), addr_of(height))
       baseline = pango_layout_get_baseline(layout)
@@ -110,6 +121,10 @@ public class Canvas:
     check()
     unsafe:
       layout = pango_cairo_create_layout(cr)
+      if font_desc != "":
+        fd = pango_font_description_from_string(font_desc.asCStr())
+        pango_layout_set_font_description(layout, fd)
+        pango_font_description_free(fd)
       pango_layout_set_text(layout, s.asCStr(), s.byteLength to i32)
       cairo_move_to(cr, x, y)
       pango_cairo_show_layout(cr, layout)

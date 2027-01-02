@@ -3,6 +3,40 @@ use buraq_state as state
 use buraq_view as ui
 use std/testing as t
 
+test_intrinsic_and_builders() -> void:
+  v = ui.View()
+  leaf = ui.Widget(ui.LABEL)
+  # IntrinsicWidth and IntrinsicHeight shrink to child natural dimension
+  t.assert_true(v.build(ui.intrinsic_width(ui.sized_box(leaf, 45.0, 20.0))), "intrinsic_width")
+  v.layout(200.0, 100.0)
+  t.assert_true(v.root.box.bounds.width == 45.0 and v.root.box.bounds.height == 100.0, "intrinsic width bounds")
+  t.assert_true(v.build(ui.intrinsic_height(ui.sized_box(leaf, 45.0, 28.0))), "intrinsic_height")
+  v.layout(200.0, 100.0)
+  t.assert_true(v.root.box.bounds.width == 200.0 and v.root.box.bounds.height == 28.0, "intrinsic height bounds")
+  # Baseline box positions child so its baseline sits at target offset (30 - 14 = 16)
+  fonts = Fonts()
+  v.set_measurer(ui.TextMeasurer(capture(fonts) (s: String, w: double, d: ui.TextDirection) -> ui.LineMetrics => fonts.measure(s, w, d)))
+  t.assert_true(v.build(ui.baseline_box(ui.Widget(ui.LABEL, text: "عربي"), 30.0)), "baseline_box")
+  v.layout(200.0, 80.0)
+  t.assert_true(v.root.box.children[0].bounds.y == 16.0, "baseline offset")
+  # SafeArea applies only enabled edges
+  sa = ui.safe_area(leaf, ui.Insets(8.0, 24.0, 8.0, 16.0), left: false, bottom: false)
+  t.assert_true(v.build(sa), "safe_area")
+  v.layout(100.0, 100.0)
+  sb = v.root.box.children[0].bounds
+  t.assert_true(sb.x == 0.0 and sb.y == 24.0 and sb.width == 92.0 and sb.height == 76.0, "safe_area selective edges")
+  # LayoutBuilder and OrientationBuilder
+  built = ui.layout_builder(geo.BoxConstraints(0.0, 320.0, 0.0, 640.0), capture(leaf) (c: geo.BoxConstraints) -> ui.Widget => ui.sized_box(leaf, c.max_width * 0.5, 40.0))
+  t.assert_true(v.build(built), "layout_builder")
+  v.layout(320.0, 640.0)
+  t.assert_true(v.root.box.bounds.width == 160.0 and v.root.box.bounds.height == 40.0, "layout_builder size")
+  ob = ui.orientation_builder(320.0, 640.0, capture(leaf) (o: ui.Orientation) -> ui.Widget => ui.sized_box(leaf, if o == ui.Orientation.portrait: 60.0 else: 120.0, 30.0))
+  t.assert_true(v.build(ob), "orientation_builder portrait")
+  v.layout(320.0, 640.0)
+  t.assert_true(v.root.box.bounds.width == 60.0, "portrait width")
+  t.assert_true(ui.orientation_for(640.0, 320.0) == ui.Orientation.landscape, "landscape enum")
+  v.dispose()
+
 test_multi_and_ratio() -> void:
   v = ui.View()
   leaf = ui.Widget(ui.LABEL)
@@ -517,6 +551,7 @@ test_placement() -> void:
   view.dispose()
 
 main():
+  test_intrinsic_and_builders()
   test_multi_and_ratio()
   test_flex_layout()
   test_unbounded_wrappers()

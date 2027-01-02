@@ -39,4 +39,5 @@ The [master tracker](../../TODO.md) now breaks down M0–M14, official examples 
 - [x] M6.03.03.02 BoxConstraints.enforce, constrained_box and container composition. See docs/LAYOUT.md and tests/view test_constrained_container.
 - [x] M6.03.03.03 geo.UNBOUNDED, unconstrained_box, limited_box and overflow_box. See docs/LAYOUT.md and tests/view test_unbounded_wrappers.
 - [x] M6.03.04 & M6.03.05 two-pass flex layout (flex_row, flex_column, flexible, expanded, spacer, main/cross alignment, RTL, vertical reverse, overflow). See docs/LAYOUT.md and tests/view test_flex_layout.
-- [x] M6.03.06 aspect_ratio, fractionally_sized_box, fitted_box, stack, positioned, indexed_stack and wrap. See docs/LAYOUT.md and tests/view test_multi_and_ratio. M6.03.07 is next.
+- [x] M6.03.06 aspect_ratio, fractionally_sized_box, fitted_box, stack, positioned, indexed_stack and wrap. See docs/LAYOUT.md and tests/view test_multi_and_ratio.
+- [x] M6.03.07 intrinsic_width, intrinsic_height, baseline_box, safe_area, layout_builder, orientation_builder (with Orientation enum) + Canvas.set_font in buraq_graphics. See tests/view test_intrinsic_and_builders. M6.03.08 is next.

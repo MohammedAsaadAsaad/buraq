@@ -89,6 +89,9 @@ const POSITIONED_ITEM: int = 14
 public const STACK: int = 15
 public const INDEXED_STACK: int = 16
 public const WRAP: int = 17
+const INTRINSIC_W: int = 18
+const INTRINSIC_H: int = 19
+const BASELINE_BOX: int = 20
 
 public enum Axis: none, horizontal, vertical
 public enum FlexFit: loose, tight
@@ -96,6 +99,7 @@ public enum BoxFit: contain, cover, fill, fit_width, fit_height, none, scale_dow
 public enum MainAxisAlignment: start, end, center, space_between, space_around, space_evenly
 public enum CrossAxisAlignment: start, end, center, stretch, baseline
 public enum MainAxisSize: max, min
+public enum Orientation: portrait, landscape
 
 public value class Insets:
   left: double
@@ -150,6 +154,10 @@ class SingleLayout:
       return x >= -1.0 and x <= 1.0 and y >= -1.0 and y <= 1.0
     if kind == POSITIONED_ITEM:
       return (x < 0.0 or x >= 0.0) and (y < 0.0 or y >= 0.0)
+    if kind == INTRINSIC_W or kind == INTRINSIC_H:
+      return true
+    if kind == BASELINE_BOX:
+      return x >= 0.0 and x - x == 0.0
     return kind == ALIGNED and x >= -1.0 and x <= 1.0 and y >= -1.0 and y <= 1.0
 
 public sized_box(child: Widget, width: double, height: double, key: String = "") -> Widget:
@@ -196,6 +204,28 @@ public fitted_box(child: Widget, fit: BoxFit = BoxFit.contain, align_x: double =
 
 public positioned(child: Widget, left: double = -1.0, top: double = -1.0, right: double = -1.0, bottom: double = -1.0, width: double = -1.0, height: double = -1.0, directional: bool = false, key: String = "") -> Widget:
   return Widget(POSITIONED_ITEM, key, children: [child], single: SingleLayout(POSITIONED_ITEM, width, height, directional, insets: Insets(left, top, right, bottom)))
+
+public intrinsic_width(child: Widget, key: String = "") -> Widget:
+  return Widget(INTRINSIC_W, key, children: [child], single: SingleLayout(INTRINSIC_W))
+
+public intrinsic_height(child: Widget, key: String = "") -> Widget:
+  return Widget(INTRINSIC_H, key, children: [child], single: SingleLayout(INTRINSIC_H))
+
+public baseline_box(child: Widget, baseline: double, key: String = "") -> Widget:
+  return Widget(BASELINE_BOX, key, children: [child], single: SingleLayout(BASELINE_BOX, x: baseline))
+
+public safe_area(child: Widget, insets: Insets, left: bool = true, top: bool = true, right: bool = true, bottom: bool = true, key: String = "") -> Widget:
+  eff = Insets(if left: insets.left else: 0.0, if top: insets.top else: 0.0, if right: insets.right else: 0.0, if bottom: insets.bottom else: 0.0)
+  return padding(child, eff, key: key)
+
+public orientation_for(width: double, height: double) -> Orientation:
+  return if width >= height: Orientation.landscape else: Orientation.portrait
+
+public layout_builder(constraints: geo.BoxConstraints, builder: (geo.BoxConstraints) -> Widget) -> Widget:
+  return builder(constraints)
+
+public orientation_builder(width: double, height: double, builder: (Orientation) -> Widget) -> Widget:
+  return builder(orientation_for(width, height))
 
 public stack(children: List<Widget>, align_x: double = -1.0, align_y: double = -1.0, directional: bool = true, key: String = "") -> Widget:
   return Widget(STACK, key, children: children, stack_ax: align_x, stack_ay: align_y, stack_dir: directional)
@@ -298,7 +328,7 @@ public class Widget:
     return false
 
   measures_children(intrinsic_parent: bool) -> bool:
-    if kind == ALIGNED or kind == UNCONSTRAINED or kind == FITTED or kind == FRACTIONAL or kind == STACK or kind == INDEXED_STACK or kind == WRAP:
+    if kind == ALIGNED or kind == UNCONSTRAINED or kind == FITTED or kind == FRACTIONAL or kind == STACK or kind == INDEXED_STACK or kind == WRAP or kind == INTRINSIC_W or kind == INTRINSIC_H or kind == BASELINE_BOX:
       return true
     if uses_flex():
       return true
@@ -553,8 +583,25 @@ public class RenderBox:
       return
     if let spec = single:
       child = children[0]
-      child.parent_uses_size = spec.kind == ALIGNED or spec.kind == UNCONSTRAINED or spec.kind == OVERFLOW or spec.kind == FRACTIONAL or spec.kind == FITTED
+      child.parent_uses_size = spec.kind == ALIGNED or spec.kind == UNCONSTRAINED or spec.kind == OVERFLOW or spec.kind == FRACTIONAL or spec.kind == FITTED or spec.kind == INTRINSIC_W or spec.kind == INTRINSIC_H or spec.kind == BASELINE_BOX
       child.measured = missing
+      if spec.kind == INTRINSIC_W:
+        natural = child.compute_dry_layout(geo.BoxConstraints(0.0, w, 0.0, h), direction, measurer)
+        bounds = geo.Rect(x, y, natural.width, h)
+        child.layout(x, y, natural.width, h, direction, measurer, epoch)
+        return
+      if spec.kind == INTRINSIC_H:
+        natural = child.compute_dry_layout(geo.BoxConstraints(0.0, w, 0.0, h), direction, measurer)
+        bounds = geo.Rect(x, y, w, natural.height)
+        child.layout(x, y, w, natural.height, direction, measurer, epoch)
+        return
+      if spec.kind == BASELINE_BOX:
+        natural = child.intrinsic(w, direction, measurer)
+        cw = if natural.width < w: natural.width else: w
+        ch = if natural.height < h: natural.height else: h
+        top = spec.x - natural.baseline
+        child.layout(x, y + top, cw, ch, direction, measurer, epoch)
+        return
       if spec.kind == FRACTIONAL:
         wf = spec.limits.min_width
         hf = spec.limits.min_height
