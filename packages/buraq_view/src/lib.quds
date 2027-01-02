@@ -2529,5 +2529,115 @@ public class SemanticsOwner:
       i = i + 1
     return count
 
+# M13.05 & M13.06 — WidgetTester, finders, fake time and tree diagnostics.
+
+public enum FinderKind:
+  by_key
+  by_text
+  by_kind
+
+public enum DiagnosticLevel:
+  summary
+  detailed
+  verbose
+
+public class TreeSnapshot:
+  node_count: int = 0
+  mounted_count: int = 0
+  summary: String = ""
+
+count_elements_rec(el: Element) -> int:
+  var total = 1
+  var i = 0
+  while i < el.children.len:
+    total = total + count_elements_rec(el.children[i])
+    i = i + 1
+  return total
+
+count_mounted_rec(el: Element) -> int:
+  var total = if el.mounted: 1 else: 0
+  var i = 0
+  while i < el.children.len:
+    total = total + count_mounted_rec(el.children[i])
+    i = i + 1
+  return total
+
+find_key_rec(el: Element, key: String) -> Element?:
+  if el.widget.key == key:
+    return el
+  var i = 0
+  while i < el.children.len:
+    if let found = find_key_rec(el.children[i], key):
+      return found
+    i = i + 1
+  return null
+
+find_text_rec(el: Element, text: String) -> Element?:
+  if el.box.text == text:
+    return el
+  var i = 0
+  while i < el.children.len:
+    if let found = find_text_rec(el.children[i], text):
+      return found
+    i = i + 1
+  return null
+
+public inspect_view(v: View, level: DiagnosticLevel = DiagnosticLevel.summary) -> TreeSnapshot:
+  nodes = count_elements_rec(v.root)
+  mounted = count_mounted_rec(v.root)
+  var tag = "summary"
+  if level == DiagnosticLevel.verbose:
+    tag = "verbose"
+  else if level == DiagnosticLevel.detailed:
+    tag = "detailed"
+  return TreeSnapshot(node_count: nodes, mounted_count: mounted, summary: "{tag}:nodes={nodes},mounted={mounted}")
+
+public class WidgetTester:
+  view: View = View()
+  var elapsed_ms: int = 0
+  var pump_count: int = 0
+  var viewport_w: double = 400.0
+  var viewport_h: double = 300.0
+
+  pump_widget(w: Widget, width: double = 400.0, height: double = 300.0) -> bool:
+    viewport_w = width
+    viewport_h = height
+    ok = view.build(w)
+    if ok:
+      view.layout(viewport_w, viewport_h)
+      pump_count = pump_count + 1
+    return ok
+
+  pump(dt_ms: int = 16) -> int:
+    elapsed_ms = elapsed_ms + dt_ms
+    changed = view.flush_changes()
+    if view.dirty or changed > 0:
+      view.layout(viewport_w, viewport_h)
+    pump_count = pump_count + 1
+    return changed
+
+  pump_and_settle(max_frames: int = 10, dt_ms: int = 16) -> int:
+    var frames = 0
+    while frames < max_frames:
+      changed = pump(dt_ms)
+      frames = frames + 1
+      if changed == 0 and not view.dirty:
+        break
+    return frames
+
+  tap_at(x: double, y: double):
+    view.pointer_down(x, y)
+    view.pointer_up(x, y)
+
+  find_by_key(key: String) -> Element?:
+    return find_key_rec(view.root, key)
+
+  find_by_text(text: String) -> Element?:
+    return find_text_rec(view.root, text)
+
+  dispose():
+    view.dispose()
+
+
 
 

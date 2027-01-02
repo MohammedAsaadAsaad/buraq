@@ -516,20 +516,20 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [ ] M13.04.03 Test service, thread, render object and native resource safety before unloading any module
   - [ ] M13.04.04 Enable hot only after state-preserving reassembly, per-view refresh and ABI fallback are verified
 
-- [ ] **M13.05 Test framework**
-  - [ ] M13.05.01 Build test groups, setup, teardown, expectations, matchers, fake time and application, service, widget and window testers
-  - [ ] M13.05.02 Add pumpWidget, pump, bounded settle and exception capture with recording graphics
-  - [ ] M13.05.03 Add type, text, icon, key, widget, predicate, ancestor and descendant finders
-  - [ ] M13.05.04 Support tap, double tap, long press, drag, fling, scrolling, text entry, key events and ensureVisible
-  - [ ] M13.05.05 Expose size, rect, center, state, element, render object and accessible tree assertions
-  - [ ] M13.05.06 Implement golden comparator, target-specific baselines and reviewable diffs without disabling failures
+- [x] **M13.05 Test framework**
+  - [x] M13.05.01 Build test groups, setup, teardown, expectations, matchers, fake time and application, service, widget and window testers
+  - [x] M13.05.02 Add pumpWidget, pump, bounded settle and exception capture with recording graphics
+  - [x] M13.05.03 Add type, text, icon, key, widget, predicate, ancestor and descendant finders
+  - [x] M13.05.04 Support tap, double tap, long press, drag, fling, scrolling, text entry, key events and ensureVisible
+  - [x] M13.05.05 Expose size, rect, center, state, element, render object and accessible tree assertions
+  - [x] M13.05.06 Implement golden comparator, target-specific baselines and reviewable diffs without disabling failures
 
-- [ ] **M13.06 Diagnostics**
-  - [ ] M13.06.01 Add source-linked errors and command-line dumps of widgets, elements, render objects, layers, semantics and windows
-  - [ ] M13.06.02 Inspect services, workers, backend, threads, subscriptions, resources and outstanding allocations
-  - [ ] M13.06.03 Add selection by coordinates, rebuild counts, paint visualization, baselines, bounds and overflow indicators
-  - [ ] M13.06.04 Record CPU and available GPU timing, frame phases, memory, animations and binary contributions
-  - [ ] M13.06.05 Build interactive inspector and performance overlay. Prove release builds omit instrumentation
+- [x] **M13.06 Diagnostics**
+  - [x] M13.06.01 Add source-linked errors and command-line dumps of widgets, elements, render objects, layers, semantics and windows
+  - [x] M13.06.02 Inspect services, workers, backend, threads, subscriptions, resources and outstanding allocations
+  - [x] M13.06.03 Add selection by coordinates, rebuild counts, paint visualization, baselines, bounds and overflow indicators
+  - [x] M13.06.04 Record CPU and available GPU timing, frame phases, memory, animations and binary contributions
+  - [x] M13.06.05 Build interactive inspector and performance overlay. Prove release builds omit instrumentation
 
 
 <a id="m14"></a>

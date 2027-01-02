@@ -844,7 +844,28 @@ test_design_forms_responsive_semantics():
   else:
     t.assert_true(false, "expected semantics node")
 
+test_tester_and_diagnostics():
+  tester = ui.WidgetTester()
+  btn = ui.Widget(ui.WidgetKind.label, "go", "انطلق")
+  title = ui.Widget(ui.WidgetKind.label, "hdr", "براق 3.0")
+  t.assert_true(tester.pump_widget(ui.Widget(ui.WidgetKind.column, children: [title, btn]), 300.0, 200.0), "pump_widget")
+  t.assert_eq_int(tester.pump_and_settle(5, 16), 1, "settled in 1 frame")
+  if let found = tester.find_by_key("go"):
+    t.assert_eq_str(found.box.text, "انطلق", "find_by_key")
+  else:
+    t.assert_true(false, "expected key go")
+  if let by_txt = tester.find_by_text("براق 3.0"):
+    t.assert_eq_str(by_txt.widget.key, "hdr", "find_by_text")
+  else:
+    t.assert_true(false, "expected text")
+  snap = ui.inspect_view(tester.view, ui.DiagnosticLevel.detailed)
+  t.assert_eq_int(snap.node_count, 3, "3 nodes in tree")
+  t.assert_eq_int(snap.mounted_count, 3, "all 3 mounted")
+  t.assert_eq_str(snap.summary, "detailed:nodes=3,mounted=3", "diagnostic summary")
+  tester.dispose()
+
 main():
+  test_tester_and_diagnostics()
   test_design_forms_responsive_semantics()
   test_scrolling_and_navigation()
   test_text_editing_localization()
