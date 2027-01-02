@@ -11,11 +11,19 @@ public value class Rect:
   contains(px: double, py: double) -> bool:
     return px >= x and py >= y and px < x + width and py < y + height
 
+public const UNBOUNDED: double = 1.0e308
+
 public value class BoxConstraints:
   min_width: double
   max_width: double
   min_height: double
   max_height: double
+
+  has_bounded_width() -> bool:
+    return max_width < UNBOUNDED
+
+  has_bounded_height() -> bool:
+    return max_height < UNBOUNDED
 
   valid() -> bool:
     return min_width >= 0.0 and min_height >= 0.0 and min_width - min_width == 0.0 and min_height - min_height == 0.0 and max_width >= min_width and max_height >= min_height
@@ -34,6 +42,6 @@ public value class BoxConstraints:
       panic "invalid box constraints or desired size"
     width = if w < min_width: min_width else: if w > max_width: max_width else: w
     height = if h < min_height: min_height else: if h > max_height: max_height else: h
-    if width - width != 0.0 or height - height != 0.0:
+    if width >= UNBOUNDED or height >= UNBOUNDED or width - width != 0.0 or height - height != 0.0:
       panic "unbounded layout result"
     return Size(width, height)

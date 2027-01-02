@@ -64,3 +64,5 @@ M6.03.02 Linux release. All seven measured executable sizes matched the 8610ac1 
 M6.03.03.01 Linux release versus af910cc. Counter 72344, multi-window 64104, hybrid 80544 and transparent 68312 bytes, each up 4096. GNU size text increased 3896, 4152, 3760 and 3736 bytes respectively with unchanged data and BSS. readelf showed a one-page shift in following LOAD segments. Alignment now invokes dry sizing from common layout, retaining intrinsic sizing in all four. Evaluate optional dispatch before adding more mandatory paths. Service 26944, worker 18712 and custom rendering 18848 unchanged.
 
 M6.03.03.02 Linux release with Quds 2ac774c (tests/composited.sh). Service 26832, worker 18560, custom rendering 18640, counter 71888, multi-window 63696, hybrid 80080 and transparent 71888 bytes.
+
+M6.03.03.03 Linux release with Quds 2ac774c (tests/composited.sh). Service 26832, worker 18560, custom rendering 18640, counter 75984, multi-window 67792, hybrid 84176 and transparent 75984 bytes (+4096 page alignment on UI examples; headless binaries unchanged).

@@ -81,6 +81,13 @@ const SIZED: int = 3
 const PADDED: int = 4
 const ALIGNED: int = 5
 const CONSTRAINED: int = 6
+const UNCONSTRAINED: int = 7
+const LIMITED: int = 8
+const OVERFLOW: int = 9
+
+public const AXIS_NONE: int = 0
+public const AXIS_HORIZONTAL: int = 1
+public const AXIS_VERTICAL: int = 2
 
 public value class Insets:
   left: double
@@ -104,9 +111,10 @@ class SingleLayout:
   directional: bool = false
   insets: Insets = Insets(0.0, 0.0, 0.0, 0.0)
   limits: geo.BoxConstraints = geo.BoxConstraints(0.0, 0.0, 0.0, 0.0)
+  axis: int = AXIS_NONE
 
   tight() -> bool:
-    return kind == SIZED or (kind == CONSTRAINED and limits.min_width == limits.max_width and limits.min_height == limits.max_height)
+    return kind == SIZED or ((kind == CONSTRAINED or kind == OVERFLOW) and limits.min_width == limits.max_width and limits.min_height == limits.max_height)
 
   valid() -> bool:
     if kind == SIZED:
@@ -115,6 +123,12 @@ class SingleLayout:
       return insets.valid()
     if kind == CONSTRAINED:
       return limits.valid()
+    if kind == UNCONSTRAINED:
+      return axis >= AXIS_NONE and axis <= AXIS_VERTICAL and x >= -1.0 and x <= 1.0 and y >= -1.0 and y <= 1.0
+    if kind == LIMITED:
+      return x >= 0.0 and y >= 0.0 and x - x == 0.0 and y - y == 0.0
+    if kind == OVERFLOW:
+      return limits.valid() and x >= -1.0 and x <= 1.0 and y >= -1.0 and y <= 1.0
     return kind == ALIGNED and x >= -1.0 and x <= 1.0 and y >= -1.0 and y <= 1.0
 
 public sized_box(child: Widget, width: double, height: double, key: String = "") -> Widget:
@@ -131,6 +145,15 @@ public center(child: Widget, key: String = "") -> Widget:
 
 public constrained_box(child: Widget, constraints: geo.BoxConstraints, key: String = "") -> Widget:
   return Widget(CONSTRAINED, key, children: [child], single: SingleLayout(CONSTRAINED, limits: constraints))
+
+public unconstrained_box(child: Widget, align_x: double = 0.0, align_y: double = 0.0, directional: bool = false, constrain_axis: int = AXIS_NONE, key: String = "") -> Widget:
+  return Widget(UNCONSTRAINED, key, children: [child], single: SingleLayout(UNCONSTRAINED, align_x, align_y, directional, axis: constrain_axis))
+
+public limited_box(child: Widget, max_width: double = geo.UNBOUNDED, max_height: double = geo.UNBOUNDED, key: String = "") -> Widget:
+  return Widget(LIMITED, key, children: [child], single: SingleLayout(LIMITED, max_width, max_height))
+
+public overflow_box(child: Widget, constraints: geo.BoxConstraints, align_x: double = 0.0, align_y: double = 0.0, directional: bool = false, key: String = "") -> Widget:
+  return Widget(OVERFLOW, key, children: [child], single: SingleLayout(OVERFLOW, align_x, align_y, directional, limits: constraints))
 
 public container(
   child: Widget? = missing,
@@ -156,9 +179,9 @@ public container(
   var effective: geo.BoxConstraints? = constraints
   if width != missing or height != missing:
     var min_w = 0.0
-    var max_w = 1.0e308
+    var max_w = geo.UNBOUNDED
     var min_h = 0.0
-    var max_h = 1.0e308
+    var max_h = geo.UNBOUNDED
     if let base = constraints:
       min_w = base.min_width
       max_w = base.max_width
@@ -199,11 +222,13 @@ public class Widget:
   single: SingleLayout? = missing
 
   measures_children(intrinsic_parent: bool) -> bool:
-    if kind == ALIGNED:
+    if kind == ALIGNED or kind == UNCONSTRAINED:
       return true
     if let spec = single:
       if spec.tight():
         return false
+      if kind == OVERFLOW:
+        return true
     return intrinsic_parent and placement == missing
 
   valid(can_measure: bool = false, intrinsic_parent: bool = false) -> bool:
@@ -335,6 +360,20 @@ public class RenderBox:
         demand = children[0].intrinsic(avail_w, direction, measurer)
         sized = spec.limits.constrain(demand.width, demand.height)
         return LineMetrics(sized.width, sized.height, demand.baseline)
+      if spec.kind == UNCONSTRAINED:
+        avail_w = if spec.axis == AXIS_HORIZONTAL: width else: geo.UNBOUNDED
+        return children[0].intrinsic(avail_w, direction, measurer)
+      if spec.kind == LIMITED:
+        avail_w = if width < geo.UNBOUNDED: width else: spec.x
+        demand = children[0].intrinsic(avail_w, direction, measurer)
+        rw = if width >= geo.UNBOUNDED and demand.width > spec.x: spec.x else: demand.width
+        return LineMetrics(rw, demand.height, demand.baseline)
+      if spec.kind == OVERFLOW:
+        if spec.tight():
+          return LineMetrics(spec.limits.min_width, spec.limits.min_height, 0.0)
+        demand = children[0].intrinsic(spec.limits.max_width, direction, measurer)
+        sized = spec.limits.constrain(demand.width, demand.height)
+        return LineMetrics(sized.width, sized.height, demand.baseline)
       pad = spec.insets
       inner = pad.deflate(width, 0.0)
       demand = children[0].intrinsic(inner.width, direction, measurer)
@@ -371,6 +410,13 @@ public class RenderBox:
   compute_dry_layout(limit: geo.BoxConstraints, direction: int, measurer: TextMeasurer?) -> geo.Size:
     if limit.min_width == limit.max_width and limit.min_height == limit.max_height:
       return limit.constrain(limit.min_width, limit.min_height)
+    if let spec = single:
+      if spec.kind == LIMITED:
+        eff_w = if limit.has_bounded_width(): limit.max_width else: spec.x
+        eff_h = if limit.has_bounded_height(): limit.max_height else: spec.y
+        child_limit = geo.BoxConstraints(limit.min_width, eff_w, limit.min_height, eff_h)
+        sized = children[0].compute_dry_layout(child_limit, direction, measurer)
+        return limit.constrain(sized.width, sized.height)
     natural = intrinsic(limit.max_width, direction, measurer)
     return limit.constrain(natural.width, natural.height)
 
@@ -419,11 +465,22 @@ public class RenderBox:
       return
     if let spec = single:
       child = children[0]
-      child.parent_uses_size = spec.kind == ALIGNED
+      child.parent_uses_size = spec.kind == ALIGNED or spec.kind == UNCONSTRAINED or spec.kind == OVERFLOW
       child.measured = missing
-      if spec.kind == ALIGNED:
-        limit = geo.BoxConstraints(0.0, w, 0.0, h)
+      if spec.kind == ALIGNED or spec.kind == UNCONSTRAINED or spec.kind == OVERFLOW:
+        var limit = geo.BoxConstraints(0.0, w, 0.0, h)
+        if spec.kind == UNCONSTRAINED:
+          mw = if spec.axis == AXIS_HORIZONTAL: w else: geo.UNBOUNDED
+          mh = if spec.axis == AXIS_VERTICAL: h else: geo.UNBOUNDED
+          limit = geo.BoxConstraints(0.0, mw, 0.0, mh)
+        else:
+          if spec.kind == OVERFLOW:
+            limit = spec.limits
         size = child.compute_dry_layout(limit, direction, measurer)
+        if size.width > w and size.width - w > overflow:
+          overflow = size.width - w
+        if size.height > h and size.height - h > overflow:
+          overflow = size.height - h
         ax = if spec.directional and direction == RTL: -spec.x else: spec.x
         left = (w - size.width) * (ax + 1.0) * 0.5
         top = (h - size.height) * (spec.y + 1.0) * 0.5

@@ -75,3 +75,10 @@ against the parent's available space. Nested constraints intersect cleanly via
 `ui.container(...)` composes optional padding, alignment, background fill,
 constraints/width/height, and outer margin without mutating its child widget.
 
+Use `ui.unconstrained_box(child, constrain_axis: ...)` to give a child unbounded
+constraints on one or both axes (`geo.UNBOUNDED`), reporting any excess via
+`box.max_overflow()`. `ui.limited_box(child, max_width, max_height)` applies its
+limits only along incoming unbounded axes and passes bounded axes through.
+`ui.overflow_box(child, limits)` passes its own constraints to its child without
+clamping to the parent bounds.
+

@@ -3,6 +3,50 @@ use buraq_state as state
 use buraq_view as ui
 use std/testing as t
 
+test_unbounded_wrappers() -> void:
+  v = ui.View()
+  leaf = ui.Widget(ui.LABEL)
+  big = ui.sized_box(leaf, 160.0, 80.0)
+  # UnconstrainedBox: child keeps natural 160x80 inside 100x50 and reports 60px overflow
+  t.assert_true(v.build(ui.unconstrained_box(big)), "build unconstrained")
+  v.layout(100.0, 50.0)
+  child_box = v.root.box.children[0]
+  t.assert_true(child_box.bounds.width == 160.0 and child_box.bounds.height == 80.0, "unconstrained full size")
+  t.assert_true(child_box.bounds.x == -30.0 and child_box.bounds.y == -15.0, "unconstrained centered")
+  t.assert_true(v.root.box.max_overflow() == 60.0, "unconstrained overflow")
+  # Constrain horizontal axis only: width clamped to 100, height stays 80, overflow 30
+  t.assert_true(v.build(ui.unconstrained_box(big, constrain_axis: ui.AXIS_HORIZONTAL)), "constrain horizontal")
+  v.layout(100.0, 50.0)
+  t.assert_true(v.root.box.children[0].bounds.width == 100.0 and v.root.box.children[0].bounds.height == 80.0, "horizontal constrained")
+  t.assert_true(v.root.box.max_overflow() == 30.0, "vertical overflow only")
+  # LimitedBox inside bounded parent ignores its limits
+  lim = ui.limited_box(ui.sized_box(leaf, 180.0, 90.0), max_width: 50.0, max_height: 40.0)
+  t.assert_true(v.build(ui.center(lim)), "limited in bounded")
+  v.layout(200.0, 100.0)
+  t.assert_true(v.root.box.children[0].bounds.width == 180.0 and v.root.box.children[0].bounds.height == 90.0, "limited ignored when bounded")
+  # LimitedBox inside UnconstrainedBox caps both unbounded axes
+  t.assert_true(v.build(ui.unconstrained_box(lim)), "limited in unconstrained")
+  v.layout(200.0, 100.0)
+  t.assert_true(v.root.box.children[0].bounds.width == 50.0 and v.root.box.children[0].bounds.height == 40.0, "limited caps unbounded axes")
+  t.assert_true(v.root.box.max_overflow() == 0.0, "limited prevents overflow")
+  # LimitedBox with only vertical axis unbounded: width ignored, height capped
+  t.assert_true(v.build(ui.unconstrained_box(lim, constrain_axis: ui.AXIS_HORIZONTAL)), "limited mixed axes")
+  v.layout(200.0, 100.0)
+  t.assert_true(v.root.box.children[0].bounds.width == 180.0 and v.root.box.children[0].bounds.height == 40.0, "limited caps only unbounded axis")
+  # OverflowBox applies its own limits without clamping to parent
+  ov = ui.overflow_box(ui.sized_box(leaf, 200.0, 100.0), geo.BoxConstraints(140.0, 140.0, 80.0, 80.0))
+  t.assert_true(v.build(ov), "build overflow_box")
+  v.layout(100.0, 50.0)
+  ov_child = v.root.box.children[0]
+  t.assert_true(ov_child.bounds.width == 140.0 and ov_child.bounds.height == 80.0, "overflow child size")
+  t.assert_true(ov_child.bounds.x == -20.0 and ov_child.bounds.y == -15.0, "overflow centered")
+  t.assert_true(v.root.box.max_overflow() == 40.0, "overflow diagnostic")
+  # Reject invalid configurations
+  t.assert_true(not v.build(ui.limited_box(leaf, max_width: -1.0)), "reject negative limited")
+  t.assert_true(not v.build(ui.overflow_box(leaf, geo.BoxConstraints(50.0, 20.0, 0.0, 10.0))), "reject invalid overflow limits")
+  t.assert_true(not v.build(ui.unconstrained_box(leaf, align_x: 2.0)), "reject invalid unconstrained align")
+  v.dispose()
+
 test_constrained_container() -> void:
   v = ui.View()
   hits = Hits()
@@ -368,6 +412,7 @@ test_placement() -> void:
   view.dispose()
 
 main():
+  test_unbounded_wrappers()
   test_constrained_container()
   test_single_child()
   test_boundaries()
