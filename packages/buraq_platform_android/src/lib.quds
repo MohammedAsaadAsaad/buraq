@@ -811,7 +811,8 @@ jni_set_soft_keyboard(act_ptr: Ptr<ANativeActivity>, show: bool) -> void:
     if act_cls != null:
       mid = get_mid(env, act_cls, "buraqSetKeyboard".asCStr(), "(Z)V".asCStr())
       if mid != null:
-        var args: [u64; 1] = [if show: (1 to u64) else: (0 to u64)]
+        var args: [u64; 1] = [0 to u64; 1]
+        args[0] = if show: (1 to u64) else: (0 to u64)
         call_void_a(env, act.clazz, mid, args.asPtr())
       del_ref(env, act_cls)
     if exc_chk(env) != (0 to u8):
