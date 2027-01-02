@@ -898,7 +898,23 @@ test_window_manager_m4():
   t.assert_eq_int(w2.generation, 2, "close increments generation")
   t.assert_true(not wm.focus(w2.id), "cannot focus closed window")
 
+test_frame_pipeline_m5():
+  v = ui.View()
+  t.assert_true(v.build(ui.Widget(ui.WidgetKind.label, "k", "hello")), "build for pipeline")
+  pipe = ui.FramePipeline()
+  pipe.schedule_frame()
+  pipe.schedule_frame()
+  t.assert_true(pipe.run_frame(v, 200.0, 100.0), "coalesced frame ran")
+  t.assert_eq_int(pipe.frame_count, 1, "coalesced into 1 frame")
+  t.assert_eq_int(pipe.layout_count, 1, "layout ran once")
+  t.assert_true(pipe.phase == ui.FramePhase.idle, "returned to idle")
+  pipe.surface_visible = false
+  pipe.schedule_frame()
+  t.assert_true(not pipe.run_frame(v, 200.0, 100.0), "suppressed hidden surface")
+  v.dispose()
+
 main():
+  test_frame_pipeline_m5()
   test_window_manager_m4()
   test_geometry_m1()
   test_tester_and_diagnostics()

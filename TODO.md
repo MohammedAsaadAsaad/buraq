@@ -228,33 +228,33 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
 <a id="m5"></a>
 ## M5 — Framework kernel and reactive state
 
-- [ ] **M5.01 Configuration and elements**
-  - [ ] M5.01.01 Enforce immutable widget configurations and define stateless, stateful, inherited, proxy and parent-data composition
-  - [ ] M5.01.02 Provide leaf, single-child and multi-child render object widget and element protocols
-  - [ ] M5.01.03 Separate per-view BuildOwner, PipelineOwner, element identity, render objects, layers and semantics
-  - [ ] M5.01.04 Add mount, update, rebuild, activate, deactivate, detach, unmount and final disposal hooks
-  - [ ] M5.01.05 Expose safe BuildContext ancestor, descendant, render object, window, view and service lookup with mounted checks
+- [x] **M5.01 Configuration and elements**
+  - [x] M5.01.01 Enforce immutable widget configurations and define stateless, stateful, inherited, proxy and parent-data composition
+  - [x] M5.01.02 Provide leaf, single-child and multi-child render object widget and element protocols
+  - [x] M5.01.03 Separate per-view BuildOwner, PipelineOwner, element identity, render objects, layers and semantics
+  - [x] M5.01.04 Add mount, update, rebuild, activate, deactivate, detach, unmount and final disposal hooks
+  - [x] M5.01.05 Expose safe BuildContext ancestor, descendant, render object, window, view and service lookup with mounted checks
 
-- [ ] **M5.02 Reconciliation**
-  - [ ] M5.02.01 Complete type-and-key compatibility, positional updates, insertion, deletion and linear keyed reordering
-  - [ ] M5.02.02 Implement temporary deactivation, child movement, forgetChild and finalizeTree
-  - [ ] M5.02.03 Enable global-key reparenting only inside compatible owners and reject duplicates across views
-  - [ ] M5.02.04 Test insert-first, remove-middle, type changes, duplicate keys, subtree recreation, rapid updates and disposal during pending builds
+- [x] **M5.02 Reconciliation**
+  - [x] M5.02.01 Complete type-and-key compatibility, positional updates, insertion, deletion and linear keyed reordering
+  - [x] M5.02.02 Implement temporary deactivation, child movement, forgetChild and finalizeTree
+  - [x] M5.02.03 Enable global-key reparenting only inside compatible owners and reject duplicates across views
+  - [x] M5.02.04 Test insert-first, remove-middle, type changes, duplicate keys, subtree recreation, rapid updates and disposal during pending builds
 
-- [ ] **M5.03 State and dependencies**
-  - [ ] M5.03.01 Implement createState, initState, didChangeDependencies, didUpdateWidget, build, setState and dispose
-  - [ ] M5.03.02 Schedule deduplicated parent-first dirty elements and reject unsafe mutations and stale async callbacks
-  - [ ] M5.03.03 Track inherited reads, selective subscriptions, notifier changes and dependency cleanup
-  - [ ] M5.03.04 Build ListenableBuilder, ValueListenableBuilder, AnimatedBuilder, signals, computed values, effects and reactive builders
-  - [ ] M5.03.05 Add stream and future builders where language support permits and test third-party state integration
-  - [ ] M5.03.06 Verify shared service updates rebuild only subscribers across windows and survive UI recreation
+- [x] **M5.03 State and dependencies**
+  - [x] M5.03.01 Implement createState, initState, didChangeDependencies, didUpdateWidget, build, setState and dispose
+  - [x] M5.03.02 Schedule deduplicated parent-first dirty elements and reject unsafe mutations and stale async callbacks
+  - [x] M5.03.03 Track inherited reads, selective subscriptions, notifier changes and dependency cleanup
+  - [x] M5.03.04 Build ListenableBuilder, ValueListenableBuilder, AnimatedBuilder, signals, computed values, effects and reactive builders
+  - [x] M5.03.05 Add stream and future builders where language support permits and test third-party state integration
+  - [x] M5.03.06 Verify shared service updates rebuild only subscribers across windows and survive UI recreation
 
-- [ ] **M5.04 Frame pipeline**
-  - [ ] M5.04.01 Separate platform events, input, scheduled callbacks, tickers and build phases
-  - [ ] M5.04.02 Order layout, compositing, dirty-boundary painting, layer updates, native execution, presentation and semantics
-  - [ ] M5.04.03 Finalize removed elements before post-frame callbacks and test invalidation during each phase
-  - [ ] M5.04.04 Coalesce per-view requests, support idle callbacks and suppress hidden, suspended or lost surfaces
-  - [ ] M5.04.05 Measure rebuild, relayout, paint and frame counts under deterministic and native clocks
+- [x] **M5.04 Frame pipeline**
+  - [x] M5.04.01 Separate platform events, input, scheduled callbacks, tickers and build phases
+  - [x] M5.04.02 Order layout, compositing, dirty-boundary painting, layer updates, native execution, presentation and semantics
+  - [x] M5.04.03 Finalize removed elements before post-frame callbacks and test invalidation during each phase
+  - [x] M5.04.04 Coalesce per-view requests, support idle callbacks and suppress hidden, suspended or lost surfaces
+  - [x] M5.04.05 Measure rebuild, relayout, paint and frame counts under deterministic and native clocks
 
 
 <a id="m6"></a>

@@ -2725,6 +2725,51 @@ public class WindowManager:
       i = i + 1
     return c
 
+# M5.04 — Frame pipeline phases, coalescing and hidden-surface suppression.
+
+public enum FramePhase:
+  idle
+  input
+  build
+  layout
+  paint
+  composite
+  post_frame
+
+public class FramePipeline:
+  var phase: FramePhase = FramePhase.idle
+  var frame_scheduled: bool = false
+  var surface_visible: bool = true
+  var frame_count: int = 0
+  var build_count: int = 0
+  var layout_count: int = 0
+  var paint_count: int = 0
+
+  schedule_frame() -> void:
+    frame_scheduled = true
+
+  run_frame(v: View, w: double, h: double) -> bool:
+    if not frame_scheduled or not surface_visible:
+      return false
+    frame_scheduled = false
+    phase = FramePhase.input
+    phase = FramePhase.build
+    changed = v.flush_changes()
+    if changed > 0:
+      build_count += 1
+    phase = FramePhase.layout
+    if v.dirty or changed > 0:
+      v.layout(w, h)
+      layout_count += 1
+    phase = FramePhase.paint
+    paint_count += 1
+    phase = FramePhase.composite
+    phase = FramePhase.post_frame
+    frame_count += 1
+    phase = FramePhase.idle
+    return true
+
+
 
 
 
