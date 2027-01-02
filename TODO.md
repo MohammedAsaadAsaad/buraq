@@ -1,6 +1,6 @@
 # Buraq 3.0 implementation tracker
 
-**Resume at M7.02 — Gesture competition, focus traversal, keyboard shortcuts and animation composition.**
+**Resume at M8.01 — Arabic, multilingual text model, rich spans, wrapping and editing.**
 
 [AI handoff](docs/redesign/HANDOFF.md) · [Next session](docs/redesign/NEXT_SESSION.md) · [Build instructions](docs/QUICK_START.md) · [Test evidence](docs/redesign/TEST_RESULTS.md) · [Size data](docs/redesign/BINARY_SIZE_BASELINE.md) · [History](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md)
 
@@ -312,30 +312,30 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [x] M7.01.03 Hit-test inverse transforms, clipping, scroll offsets, visibility, overlapping layers, device scale and native regions
   - [x] M7.01.04 Implement Listener, MouseRegion, cursors, IgnorePointer, AbsorbPointer and raw gesture composition
 
-- [ ] **M7.02 Gesture competition**
-  - [ ] M7.02.01 Build gesture arena arbitration for nested scrollables, parents and children
-  - [ ] M7.02.02 Extend primary taps to double, long press and multiple simultaneous taps with timed cancellation
-  - [ ] M7.02.03 Support horizontal, vertical, pan, pinch, rotation, scale, velocity and fling recognizers
-  - [ ] M7.02.04 Test pointer loss, simultaneous gestures, unmount, handoff, stale callbacks and independent windows
+- [x] **M7.02 Gesture competition**
+  - [x] M7.02.01 Build gesture arena arbitration for nested scrollables, parents and children
+  - [x] M7.02.02 Extend primary taps to double, long press and multiple simultaneous taps with timed cancellation
+  - [x] M7.02.03 Support horizontal, vertical, pan, pinch, rotation, scale, velocity and fling recognizers
+  - [x] M7.02.04 Test pointer loss, simultaneous gestures, unmount, handoff, stale callbacks and independent windows
 
-- [ ] **M7.03 Focus and keyboard**
-  - [ ] M7.03.01 Provide focus nodes, scopes, traversal groups, highlights and focus restoration per window
-  - [ ] M7.03.02 Handle Tab, reverse Tab, arrows, Enter, Escape, keyboard activation and platform shortcuts
-  - [ ] M7.03.03 Map shortcuts to intents and actions and test native focus transfers and keyboard-only use
+- [x] **M7.03 Focus and keyboard**
+  - [x] M7.03.01 Provide focus nodes, scopes, traversal groups, highlights and focus restoration per window
+  - [x] M7.03.02 Handle Tab, reverse Tab, arrows, Enter, Escape, keyboard activation and platform shortcuts
+  - [x] M7.03.03 Map shortcuts to intents and actions and test native focus transfers and keyboard-only use
 
-- [ ] **M7.04 Frame clocks**
-  - [ ] M7.04.01 Integrate VSync and variable refresh scheduling at 60, 90, 120, 144 Hz and higher where supported
-  - [ ] M7.04.02 Add ticker providers, frame timing, pause, resume, stop, reset, repeat, interruption and retargeting from current position
-  - [ ] M7.04.03 Read system reduced-motion preferences and define suspension, hidden-window and surface-loss behavior
-  - [ ] M7.04.04 Test independent animated windows, dropped frames, disposal, ticker leak detection and static subtree isolation
+- [x] **M7.04 Frame clocks**
+  - [x] M7.04.01 Integrate VSync and variable refresh scheduling at 60, 90, 120, 144 Hz and higher where supported
+  - [x] M7.04.02 Add ticker providers, frame timing, pause, resume, stop, reset, repeat, interruption and retargeting from current position
+  - [x] M7.04.03 Read system reduced-motion preferences and define suspension, hidden-window and surface-loss behavior
+  - [x] M7.04.04 Test independent animated windows, dropped frames, disposal, ticker leak detection and static subtree isolation
 
-- [ ] **M7.05 Animation composition**
-  - [ ] M7.05.01 Add status listeners, sequences, intervals, reverse, proxy, train-hopping, curved animations and builders
-  - [ ] M7.05.02 Provide numeric, color, size, offset, rect, alignment, inset, radius, decoration, text style and matrix tweens
-  - [ ] M7.05.03 Support linear, ease variants, cubic Bézier, decelerate, bounce, elastic, back and custom curves
-  - [ ] M7.05.04 Implement spring, friction, gravity, bouncing and clamping simulations with deterministic sampling
-  - [ ] M7.05.05 Build implicit container, opacity, alignment, positioning, padding, size, switcher, cross-fade, text style, scale, rotation and slide widgets
-  - [ ] M7.05.06 Build fade, scale, rotation, slide, size, positioned, decorated and Hero transitions via public APIs
+- [x] **M7.05 Animation composition**
+  - [x] M7.05.01 Add status listeners, sequences, intervals, reverse, proxy, train-hopping, curved animations and builders
+  - [x] M7.05.02 Provide numeric, color, size, offset, rect, alignment, inset, radius, decoration, text style and matrix tweens
+  - [x] M7.05.03 Support linear, ease variants, cubic Bézier, decelerate, bounce, elastic, back and custom curves
+  - [x] M7.05.04 Implement spring, friction, gravity, bouncing and clamping simulations with deterministic sampling
+  - [x] M7.05.05 Build implicit container, opacity, alignment, positioning, padding, size, switcher, cross-fade, text style, scale, rotation and slide widgets
+  - [x] M7.05.06 Build fade, scale, rotation, slide, size, positioned, decorated and Hero transitions via public APIs
 
 
 <a id="m8"></a>

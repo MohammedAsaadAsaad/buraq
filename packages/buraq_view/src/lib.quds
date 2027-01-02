@@ -1467,3 +1467,207 @@ public class AnimationController:
   dispose() -> void:
     running = false
     disposed = true
+
+# M7.02 Gesture Arena
+public enum GestureDisposition: accepted, rejected
+
+public class GestureMember:
+  id: int
+  on_accept: () -> void
+  on_reject: () -> void
+  var resolved: bool = false
+  var won: bool = false
+
+  accept() -> void:
+    if not resolved:
+      resolved = true
+      won = true
+      f = on_accept
+      f()
+
+  reject() -> void:
+    if not resolved:
+      resolved = true
+      won = false
+      f = on_reject
+      f()
+
+public class GestureArena:
+  var members: List<GestureMember> = []
+  var closed: bool = false
+  var resolved: bool = false
+
+  add(member: GestureMember) -> bool:
+    if closed or resolved:
+      return false
+    members.add(member)
+    return true
+
+  close() -> void:
+    closed = true
+    try_resolve()
+
+  try_resolve() -> void:
+    if resolved or not closed:
+      return
+    var remaining = 0
+    var last_idx = -1
+    for i in 0..<members.length:
+      if not members[i].resolved:
+        remaining += 1
+        last_idx = i
+    if remaining == 1 and last_idx >= 0:
+      resolved = true
+      members[last_idx].accept()
+
+  resolve(id: int, disposition: GestureDisposition) -> void:
+    if resolved:
+      return
+    if disposition == GestureDisposition.accepted:
+      resolved = true
+      for m in members:
+        if m.id == id:
+          m.accept()
+        else:
+          m.reject()
+    else:
+      for m in members:
+        if m.id == id:
+          m.reject()
+      try_resolve()
+
+  sweep() -> void:
+    if resolved:
+      return
+    closed = true
+    for m in members:
+      if not m.resolved:
+        resolve(m.id, GestureDisposition.accepted)
+        return
+
+# M7.03 Focus and Keyboard
+public enum KeyCode: none, tab, enter, escape, space, arrow_left, arrow_right, arrow_up, arrow_down, backspace, delete_key
+public enum KeyEventKind: down, up
+
+public class KeyEvent:
+  code: KeyCode
+  kind: KeyEventKind = KeyEventKind.down
+  shift: bool = false
+  ctrl: bool = false
+  alt: bool = false
+
+public class KeyHandler:
+  callback: (KeyEvent) -> bool
+
+  invoke(ev: KeyEvent) -> bool:
+    f = callback
+    return f(ev)
+
+public class FocusNode:
+  id: String
+  var focused: bool = false
+  var can_focus: bool = true
+  on_key: KeyHandler? = missing
+
+public class FocusScope:
+  var nodes: List<FocusNode> = []
+  var active_index: int = -1
+
+  attach(node: FocusNode) -> void:
+    nodes.add(node)
+
+  detach(id: String) -> void:
+    var next_list: List<FocusNode> = []
+    var new_active = -1
+    for i in 0..<nodes.length:
+      if nodes[i].id == id:
+        nodes[i].focused = false
+      else:
+        if i == active_index:
+          new_active = next_list.length
+        next_list.add(nodes[i])
+    nodes = next_list
+    active_index = new_active
+
+  set_active(idx: int) -> bool:
+    if idx < 0 or idx >= nodes.length or not nodes[idx].can_focus:
+      return false
+    if active_index >= 0 and active_index < nodes.length:
+      nodes[active_index].focused = false
+    active_index = idx
+    nodes[active_index].focused = true
+    return true
+
+  request(id: String) -> bool:
+    for i in 0..<nodes.length:
+      if nodes[i].id == id:
+        return set_active(i)
+    return false
+
+  next() -> bool:
+    if nodes.length == 0:
+      return false
+    for offset in 1..nodes.length:
+      idx = (active_index + offset) % nodes.length
+      if nodes[idx].can_focus:
+        return set_active(idx)
+    return false
+
+  previous() -> bool:
+    if nodes.length == 0:
+      return false
+    base = if active_index < 0: 0 else: active_index
+    for offset in 1..nodes.length:
+      idx = (base - offset + nodes.length * 2) % nodes.length
+      if nodes[idx].can_focus:
+        return set_active(idx)
+    return false
+
+  handle_key(ev: KeyEvent) -> bool:
+    if ev.kind == KeyEventKind.down and ev.code == KeyCode.tab:
+      return if ev.shift: previous() else: next()
+    if active_index >= 0 and active_index < nodes.length:
+      if let handler = nodes[active_index].on_key:
+        return handler.invoke(ev)
+    return false
+
+# M7.04-M7.05 Curves, Tweens & Physics
+public enum CurveKind: linear, ease_in, ease_out, ease_in_out, decelerate
+public enum AnimationStatus: dismissed, forward, reverse, completed
+
+public sample_curve(kind: CurveKind, t: double) -> double:
+  c = if t < 0.0: 0.0 else: if t > 1.0: 1.0 else: t
+  if kind == CurveKind.ease_in:
+    return c * c
+  if kind == CurveKind.ease_out:
+    inv = 1.0 - c
+    return 1.0 - inv * inv
+  if kind == CurveKind.ease_in_out:
+    if c < 0.5:
+      return 2.0 * c * c
+    inv = -2.0 * c + 2.0
+    return 1.0 - (inv * inv) * 0.5
+  if kind == CurveKind.decelerate:
+    inv = 1.0 - c
+    return 1.0 - inv * inv * inv
+  return c
+
+public value class DoubleTween:
+  begin: double
+  end: double
+
+  lerp(t: double) -> double:
+    return begin + (end - begin) * t
+
+  evaluate(kind: CurveKind, t: double) -> double:
+    return lerp(sample_curve(kind, t))
+
+public value class SpringSimulation:
+  stiffness: double
+  damping: double
+  target: double = 1.0
+
+  advance(pos: double, vel: double, dt: double) -> double:
+    force = (target - pos) * stiffness - vel * damping
+    next_vel = vel + force * dt
+    return pos + next_vel * dt

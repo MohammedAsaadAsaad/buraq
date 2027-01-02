@@ -3,6 +3,40 @@ use buraq_state as state
 use buraq_view as ui
 use std/testing as t
 
+test_gestures_focus_motion() -> void:
+  # M7.02 GestureArena arbitration
+  hits = Hits()
+  arena = ui.GestureArena()
+  m1 = ui.GestureMember(1, capture(hits) () -> void => hits.add(1), capture(hits) () -> void => hits.add(0))
+  m2 = ui.GestureMember(2, capture(hits) () -> void => hits.add(10), capture(hits) () -> void => hits.add(100))
+  t.assert_true(arena.add(m1) and arena.add(m2), "arena add")
+  arena.close()
+  arena.resolve(1, ui.GestureDisposition.accepted)
+  t.assert_true(m1.won and not m2.won and hits.total == 101, "arena winner accepts, loser rejects")
+  # M7.03 FocusScope traversal & keyboard activation
+  scope = ui.FocusScope()
+  n1 = ui.FocusNode("a", on_key: ui.KeyHandler(capture(hits) (ev: ui.KeyEvent) -> bool => if ev.code == ui.KeyCode.enter: true else: false))
+  n2 = ui.FocusNode("b")
+  scope.attach(n1)
+  scope.attach(n2)
+  t.assert_true(scope.handle_key(ui.KeyEvent(ui.KeyCode.tab)), "tab focuses first")
+  t.assert_true(n1.focused and not n2.focused, "n1 focused")
+  t.assert_true(scope.handle_key(ui.KeyEvent(ui.KeyCode.enter)), "enter handled by n1")
+  t.assert_true(scope.handle_key(ui.KeyEvent(ui.KeyCode.tab)), "tab advances to n2")
+  t.assert_true(n2.focused and not n1.focused, "n2 focused")
+  t.assert_true(scope.handle_key(ui.KeyEvent(ui.KeyCode.tab, shift: true)), "shift+tab returns to n1")
+  t.assert_true(n1.focused, "n1 refocused")
+  scope.detach("a")
+  t.assert_true(not n1.focused and scope.active_index == -1, "detach clears focus")
+  # M7.04-M7.05 Curves, DoubleTween, SpringSimulation
+  tw = ui.DoubleTween(10.0, 110.0)
+  t.assert_true(tw.evaluate(ui.CurveKind.linear, 0.5) == 60.0, "linear tween")
+  t.assert_true(tw.evaluate(ui.CurveKind.ease_in, 0.5) == 35.0, "ease_in tween")
+  t.assert_true(tw.evaluate(ui.CurveKind.ease_out, 0.5) == 85.0, "ease_out tween")
+  sp = ui.SpringSimulation(100.0, 10.0, 1.0)
+  p1 = sp.advance(0.0, 0.0, 0.016)
+  t.assert_true(p1 > 0.0 and p1 < 1.0, "spring advances toward target")
+
 test_pointer_routing() -> void:
   v = ui.View()
   hits = Hits()
@@ -644,6 +678,7 @@ test_placement() -> void:
   view.dispose()
 
 main():
+  test_gestures_focus_motion()
   test_pointer_routing()
   test_table_flow_delegates()
   test_effects_and_visibility()
