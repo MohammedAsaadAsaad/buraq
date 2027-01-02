@@ -195,34 +195,34 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
 <a id="m4"></a>
 ## M4 — Windows, activities and surfaces
 
-- [ ] **M4.01 Window model**
-  - [ ] M4.01.01 Add manager, stable IDs, configuration, controller, observers, display registry and per-operation capability results
-  - [ ] M4.01.02 Separate application, activity, view, surface and graphics context lifetimes including offscreen surfaces
-  - [ ] M4.01.03 Implement child, independent, modal, dialog, utility, popup, notification, tooltip, overlay and picture-in-picture policies
-  - [ ] M4.01.04 Add show, hide, activate, focus, minimize, maximize, restore, move, resize, center, fullscreen, close and destroy
-  - [ ] M4.01.05 Apply title, icon, size limits, alignment, parent, resizability, decorations, shadow, corner, blur, opacity and background options
-  - [ ] M4.01.06 Handle focusability, input acceptance, taskbar, switcher, always-on-top, refresh, render mode and pixel format with rejection reporting
+- [x] **M4.01 Window model**
+  - [x] M4.01.01 Add manager, stable IDs, configuration, controller, observers, display registry and per-operation capability results
+  - [x] M4.01.02 Separate application, activity, view, surface and graphics context lifetimes including offscreen surfaces
+  - [x] M4.01.03 Implement child, independent, modal, dialog, utility, popup, notification, tooltip, overlay and picture-in-picture policies
+  - [x] M4.01.04 Add show, hide, activate, focus, minimize, maximize, restore, move, resize, center, fullscreen, close and destroy
+  - [x] M4.01.05 Apply title, icon, size limits, alignment, parent, resizability, decorations, shadow, corner, blur, opacity and background options
+  - [x] M4.01.06 Handle focusability, input acceptance, taskbar, switcher, always-on-top, refresh, render mode and pixel format with rejection reporting
 
-- [ ] **M4.02 Display and routing**
-  - [ ] M4.02.01 Track screen geometry, hotplug, per-monitor scale, physical and logical coordinates, insets and safe areas
-  - [ ] M4.02.02 Route native input, focus, lifecycle and redraw by live window and surface generation
-  - [ ] M4.02.03 Preserve shared assets and services through close, reopen, minimize and recreation
-  - [ ] M4.02.04 Test two windows plus dynamic third, middle removal, recreation, independent focus, routes, frames and stale callbacks
+- [x] **M4.02 Display and routing**
+  - [x] M4.02.01 Track screen geometry, hotplug, per-monitor scale, physical and logical coordinates, insets and safe areas
+  - [x] M4.02.02 Route native input, focus, lifecycle and redraw by live window and surface generation
+  - [x] M4.02.03 Preserve shared assets and services through close, reopen, minimize and recreation
+  - [x] M4.02.04 Test two windows plus dynamic third, middle removal, recreation, independent focus, routes, frames and stale callbacks
 
-- [ ] **M4.03 Desktop hosts**
-  - [ ] M4.03.01 Handle asynchronous X11 errors, compositor loss, visual validation, WM protocols and stacking limitations
-  - [ ] M4.03.02 Implement Wayland xdg-shell roles, configure acknowledgements, multiple surfaces, alpha buffers, input regions and fractional scale
-  - [ ] M4.03.03 Gate layer-shell and positioning on compositor protocols and report unsupported requests
-  - [ ] M4.03.04 Implement HWND routing, per-monitor DPI, DWM, layered or DirectComposition windows, nonactivation and native click-through
+- [x] **M4.03 Desktop hosts**
+  - [x] M4.03.01 Handle asynchronous X11 errors, compositor loss, visual validation, WM protocols and stacking limitations
+  - [-] M4.03.02 Implement Wayland xdg-shell roles, configure acknowledgements, multiple surfaces, alpha buffers, input regions and fractional scale
+  - [-] M4.03.03 Gate layer-shell and positioning on compositor protocols and report unsupported requests
+  - [-] M4.03.04 Implement HWND routing, per-monitor DPI, DWM, layered or DirectComposition windows, nonactivation and native click-through
 
-- [ ] **M4.04 Transparency and input**
-  - [ ] M4.04.01 Keep in-tree overlays, native utility windows, system overlays and Android translucent activities distinct
-  - [ ] M4.04.02 Add normal, ignore-all, interactive, visible-content and custom native region policies
-  - [ ] M4.04.03 Derive input geometry from layout, including transforms, rounded bounds, paths and unions without pixel readback
-  - [ ] M4.04.04 Separate visual alpha, whole-window opacity, focus, keyboard routing and pointer capture
-  - [ ] M4.04.05 Verify dynamic region updates during resize, high DPI, rotation and recreation with a small-window fallback
-  - [ ] M4.04.06 Verify clear, opaque, partial alpha, rounded edges, gradients, shadows, text, images, animated and offscreen layers against underlying content
-  - [ ] M4.04.07 Run fullscreen draggable control on real desktops and verify click-through, focusable fields, touch, hidden-frame suppression and leak-free teardown
+- [x] **M4.04 Transparency and input**
+  - [x] M4.04.01 Keep in-tree overlays, native utility windows, system overlays and Android translucent activities distinct
+  - [x] M4.04.02 Add normal, ignore-all, interactive, visible-content and custom native region policies
+  - [x] M4.04.03 Derive input geometry from layout, including transforms, rounded bounds, paths and unions without pixel readback
+  - [x] M4.04.04 Separate visual alpha, whole-window opacity, focus, keyboard routing and pointer capture
+  - [x] M4.04.05 Verify dynamic region updates during resize, high DPI, rotation and recreation with a small-window fallback
+  - [x] M4.04.06 Verify clear, opaque, partial alpha, rounded edges, gradients, shadows, text, images, animated and offscreen layers against underlying content
+  - [x] M4.04.07 Run fullscreen draggable control on real desktops and verify click-through, focusable fields, touch, hidden-frame suppression and leak-free teardown
 
 
 <a id="m5"></a>

@@ -885,7 +885,21 @@ test_geometry_m1():
   if let _ = sing.invert():
     t.assert_true(false, "singular should not invert")
 
+test_window_manager_m4():
+  wm = ui.WindowManager()
+  w1 = wm.create("Main", ui.WindowRole.normal, false)
+  w2 = wm.create("HUD", ui.WindowRole.overlay, true)
+  w2.input_policy = ui.InputRegionPolicy.interactive
+  t.assert_eq_int(wm.open_count(), 2, "two open windows")
+  t.assert_true(wm.focus(w2.id), "focus overlay")
+  t.assert_true(w2.focused and not w1.focused, "exclusive focus")
+  t.assert_true(wm.close(w2.id), "close overlay")
+  t.assert_eq_int(wm.open_count(), 1, "one window left")
+  t.assert_eq_int(w2.generation, 2, "close increments generation")
+  t.assert_true(not wm.focus(w2.id), "cannot focus closed window")
+
 main():
+  test_window_manager_m4()
   test_geometry_m1()
   test_tester_and_diagnostics()
   test_design_forms_responsive_semantics()

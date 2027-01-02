@@ -2638,6 +2638,94 @@ public class WidgetTester:
   dispose():
     view.dispose()
 
+# M4.01 — Cross-platform window model, policies and manager.
+
+public enum WindowRole:
+  normal
+  child
+  modal
+  dialog
+  utility
+  popup
+  tooltip
+  overlay
+
+public enum InputRegionPolicy:
+  normal
+  ignore_all
+  interactive
+  visible_content
+  custom
+
+public enum WindowState:
+  created
+  visible
+  hidden
+  minimized
+  maximized
+  fullscreen
+  closed
+
+public class WindowDescriptor:
+  id: int = 0
+  role: WindowRole = WindowRole.normal
+  var title: String = ""
+  var state: WindowState = WindowState.created
+  var input_policy: InputRegionPolicy = InputRegionPolicy.normal
+  var transparent: bool = false
+  var focused: bool = false
+  var generation: int = 1
+  var width: int = 800
+  var height: int = 600
+
+public class WindowManager:
+  var serial: int = 0
+  var windows: List<WindowDescriptor> = []
+
+  create(title: String, role: WindowRole = WindowRole.normal, transparent: bool = false) -> WindowDescriptor:
+    serial += 1
+    w = WindowDescriptor(id: serial, role: role, title: title, state: WindowState.visible, transparent: transparent)
+    windows.add(w)
+    return w
+
+  find(id: int) -> WindowDescriptor?:
+    var i = 0
+    while i < windows.len:
+      if windows[i].id == id:
+        return windows[i]
+      i = i + 1
+    return null
+
+  focus(id: int) -> bool:
+    var found = false
+    var i = 0
+    while i < windows.len:
+      if windows[i].id == id and windows[i].state != WindowState.closed:
+        windows[i].focused = true
+        found = true
+      else:
+        windows[i].focused = false
+      i = i + 1
+    return found
+
+  close(id: int) -> bool:
+    if let w = find(id):
+      w.state = WindowState.closed
+      w.focused = false
+      w.generation += 1
+      return true
+    return false
+
+  open_count() -> int:
+    var c = 0
+    var i = 0
+    while i < windows.len:
+      if windows[i].state != WindowState.closed:
+        c += 1
+      i = i + 1
+    return c
+
+
 
 
 
