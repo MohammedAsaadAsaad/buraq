@@ -38,4 +38,5 @@ The [master tracker](../../TODO.md) now breaks down M0–M14, official examples 
 - [x] M6.03.03.01 sized_box, padding, align and center. See docs/LAYOUT.md and tests/view test_single_child.
 - [x] M6.03.03.02 BoxConstraints.enforce, constrained_box and container composition. See docs/LAYOUT.md and tests/view test_constrained_container.
 - [x] M6.03.03.03 geo.UNBOUNDED, unconstrained_box, limited_box and overflow_box. See docs/LAYOUT.md and tests/view test_unbounded_wrappers.
-- [x] M6.03.04 & M6.03.05 two-pass flex layout (flex_row, flex_column, flexible, expanded, spacer, main/cross alignment, RTL, vertical reverse, overflow). See docs/LAYOUT.md and tests/view test_flex_layout. M6.03.06 (Wrap, Stack, Positioned, IndexedStack, AspectRatio, FittedBox, FractionallySizedBox) is next.
+- [x] M6.03.04 & M6.03.05 two-pass flex layout (flex_row, flex_column, flexible, expanded, spacer, main/cross alignment, RTL, vertical reverse, overflow). See docs/LAYOUT.md and tests/view test_flex_layout.
+- [x] M6.03.06 aspect_ratio, fractionally_sized_box, fitted_box, stack, positioned, indexed_stack and wrap. See docs/LAYOUT.md and tests/view test_multi_and_ratio. M6.03.07 is next.

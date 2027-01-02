@@ -3,6 +3,60 @@ use buraq_state as state
 use buraq_view as ui
 use std/testing as t
 
+test_multi_and_ratio() -> void:
+  v = ui.View()
+  leaf = ui.Widget(ui.LABEL)
+  # AspectRatio 2:1
+  t.assert_true(v.build(ui.aspect_ratio(leaf, 2.0)), "aspect_ratio")
+  v.layout(200.0, 200.0)
+  t.assert_true(v.root.box.bounds.width == 200.0 and v.root.box.bounds.height == 100.0, "aspect width-limited")
+  v.layout(100.0, 40.0)
+  t.assert_true(v.root.box.bounds.width == 80.0 and v.root.box.bounds.height == 40.0, "aspect height-limited")
+  t.assert_true(not v.build(ui.aspect_ratio(leaf, 0.0)), "reject zero ratio")
+  # FractionallySizedBox 50% x 25% centered in 200x100 -> 100x25 at (50, 37.5)
+  t.assert_true(v.build(ui.fractionally_sized_box(leaf, width_factor: 0.5, height_factor: 0.25)), "fractional")
+  v.layout(200.0, 100.0)
+  fb = v.root.box.children[0].bounds
+  t.assert_true(fb.width == 100.0 and fb.height == 25.0 and fb.x == 50.0 and fb.y == 37.5, "fractional bounds")
+  # FittedBox CONTAIN scales 400x200 into 100x100 -> 100x50 centered at (0, 25)
+  t.assert_true(v.build(ui.fitted_box(ui.sized_box(leaf, 400.0, 200.0), fit: ui.BOX_FIT_CONTAIN)), "fitted contain")
+  v.layout(100.0, 100.0)
+  fitb = v.root.box.children[0].bounds
+  t.assert_true(fitb.width == 100.0 and fitb.height == 50.0 and fitb.y == 25.0, "fitted contain bounds")
+  # Stack + Positioned (inset stretch + directional RTL) + topmost hit-test
+  hits = Hits()
+  back = ui.sized_box(ui.Widget(ui.LABEL, on_tap: ui.Tap(capture(hits) () -> void => hits.add(1))), 200.0, 100.0)
+  front_pos = ui.positioned(ui.Widget(ui.LABEL, on_tap: ui.Tap(capture(hits) () -> void => hits.add(10))), left: 10.0, top: 20.0, right: 30.0, bottom: 10.0)
+  dir_pos = ui.positioned(leaf, left: 10.0, top: 5.0, width: 20.0, height: 15.0, directional: true)
+  t.assert_true(v.build(ui.stack([back, front_pos, dir_pos])), "stack")
+  v.set_direction(ui.RTL)
+  v.layout(200.0, 100.0)
+  pb = v.root.box.children[1].bounds
+  db = v.root.box.children[2].bounds
+  t.assert_true(pb.x == 10.0 and pb.y == 20.0 and pb.width == 160.0 and pb.height == 70.0, "positioned stretch")
+  t.assert_true(db.x == 170.0 and db.y == 5.0 and db.width == 20.0 and db.height == 15.0, "directional positioned RTL")
+  v.pointer_down(50.0, 50.0)
+  v.pointer_up(50.0, 50.0)
+  t.assert_eq_int(hits.total, 10, "topmost stack child wins hit")
+  # IndexedStack keeps all children mounted while only active index is laid out
+  t.assert_true(v.build(ui.indexed_stack([back, ui.sized_box(leaf, 50.0, 30.0)], index: 1)), "indexed_stack")
+  v.layout(200.0, 100.0)
+  t.assert_true(v.root.children[0].mounted and v.root.box.children[0].bounds.width == 0.0, "inactive child mounted but hidden")
+  t.assert_true(v.root.box.children[1].bounds.width == 50.0 and v.root.box.children[1].bounds.height == 30.0, "active child visible")
+  # Wrap 3x (60x20) in 150x100 with spacing=10, run_spacing=5 -> 2 runs
+  v.set_direction(ui.LTR)
+  item = ui.sized_box(leaf, 60.0, 20.0)
+  t.assert_true(v.build(ui.wrap([item, item, item], spacing: 10.0, run_spacing: 5.0)), "wrap")
+  v.layout(150.0, 100.0)
+  w0 = v.root.box.children[0].bounds
+  w1 = v.root.box.children[1].bounds
+  w2 = v.root.box.children[2].bounds
+  t.assert_true(w0.x == 0.0 and w0.y == 0.0 and w1.x == 70.0 and w1.y == 0.0 and w2.x == 0.0 and w2.y == 25.0, "wrap runs LTR")
+  v.set_direction(ui.RTL)
+  v.layout(150.0, 100.0)
+  t.assert_true(v.root.box.children[0].bounds.x == 90.0 and v.root.box.children[1].bounds.x == 20.0 and v.root.box.children[2].bounds.x == 90.0, "wrap runs RTL")
+  v.dispose()
+
 test_flex_layout() -> void:
   v = ui.View()
   leaf = ui.Widget(ui.LABEL)
@@ -463,6 +517,7 @@ test_placement() -> void:
   view.dispose()
 
 main():
+  test_multi_and_ratio()
   test_flex_layout()
   test_unbounded_wrappers()
   test_constrained_container()

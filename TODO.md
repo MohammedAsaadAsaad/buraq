@@ -1,6 +1,6 @@
 # Buraq 3.0 implementation tracker
 
-**Resume at M6.03.06 — Wrap, Stack, Positioned, IndexedStack, AspectRatio, FittedBox and FractionallySizedBox.**
+**Resume at M6.03.07 — IntrinsicWidth, IntrinsicHeight, Baseline, LayoutBuilder, OrientationBuilder and SafeArea.**
 
 [AI handoff](docs/redesign/HANDOFF.md) · [Next session](docs/redesign/NEXT_SESSION.md) · [Build instructions](docs/QUICK_START.md) · [Test evidence](docs/redesign/TEST_RESULTS.md) · [Size data](docs/redesign/BINARY_SIZE_BASELINE.md) · [History](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md)
 
@@ -282,7 +282,7 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
     - [x] M6.03.03.03 UnconstrainedBox, LimitedBox and OverflowBox including unbounded-axis tests
   - [x] M6.03.04 Replace equal splits with non-flex and flex passes, Expanded, Flexible, Spacer, tight and loose fits
   - [x] M6.03.05 Implement main size, distribution, cross alignment, baseline, RTL, vertical direction and unbounded flex errors
-  - [ ] M6.03.06 Add Wrap, Stack, Positioned, IndexedStack, AspectRatio, FittedBox and FractionallySizedBox
+  - [x] M6.03.06 Add Wrap, Stack, Positioned, IndexedStack, AspectRatio, FittedBox and FractionallySizedBox
   - [ ] M6.03.07 Implement IntrinsicWidth, IntrinsicHeight, Baseline, LayoutBuilder, OrientationBuilder and SafeArea
   - [ ] M6.03.08 Implement Transform, RotatedBox, Offstage, Visibility, Opacity, clip variants and RepaintBoundary
   - [ ] M6.03.09 Provide custom single and multi-child delegates, Table and Flow

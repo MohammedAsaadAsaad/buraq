@@ -68,3 +68,5 @@ M6.03.03.02 Linux release with Quds 2ac774c (tests/composited.sh). Service 26832
 M6.03.03.03 Linux release with Quds 2ac774c (tests/composited.sh). Service 26832, worker 18560, custom rendering 18640, counter 75984, multi-window 67792, hybrid 84176 and transparent 75984 bytes (+4096 page alignment on UI examples; headless binaries unchanged).
 
 M6.03.04 & M6.03.05 Linux release with Quds 2ac774c (tests/composited.sh). Service 26832, worker 18560, custom rendering 18640, counter 80080, multi-window 71888, hybrid 88272 and transparent 80080 bytes (+4096 page alignment on UI examples; headless binaries unchanged).
+
+M6.03.06 Linux release with Quds 2ac774c (tests/composited.sh). Service 26832, worker 18560, custom rendering 18640, counter 88272, multi-window 80080, hybrid 96464 and transparent 88272 bytes (headless binaries unchanged).

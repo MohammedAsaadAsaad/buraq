@@ -95,3 +95,12 @@ alignment supports `CROSS_START`, `CROSS_END`, `CROSS_CENTER`, and
 `CROSS_STRETCH`. Horizontal flex rows mirror in RTL; vertical flex columns
 support `reverse: true`. Flex children in an unbounded main axis panic.
 
+## Multi-child and ratio wrappers
+
+- `ui.aspect_ratio(child, ratio)` sizes to the largest rectangle matching `width / height = ratio` inside the available bounds.
+- `ui.fractionally_sized_box(child, width_factor:, height_factor:, align_x:, align_y:, directional:)` sizes to a fraction of the parent's bounds.
+- `ui.fitted_box(child, fit:, align_x:, align_y:, directional:)` scales a child to fit its slot using `BOX_FIT_CONTAIN`, `BOX_FIT_COVER`, `BOX_FIT_FILL`, `BOX_FIT_WIDTH`, `BOX_FIT_HEIGHT`, `BOX_FIT_NONE`, or `BOX_FIT_SCALE_DOWN`.
+- `ui.stack(children, align_x:, align_y:, directional:)` layers non-positioned and `ui.positioned(...)` children (supporting RTL start/end when `directional: true`), with topmost children winning hit tests.
+- `ui.indexed_stack(children, index:)` keeps all children mounted while laying out only the active index.
+- `ui.wrap(children, spacing:, run_spacing:)` flows children into wrapped runs, mirroring horizontally in RTL and reporting vertical overflow.
+
