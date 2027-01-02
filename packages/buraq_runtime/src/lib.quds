@@ -145,3 +145,167 @@ public class Application:
       if remaining > 0:
         clock.wait_ms(remaining)
     return error == ""
+
+# M12.01 — Plugin model, scopes, capabilities and lifecycle.
+
+public enum PluginScope:
+  application
+  service
+  window
+
+public enum PluginStatus:
+  unregistered
+  registered
+  initialized
+  unsupported
+  disposed
+
+public enum PermissionStatus:
+  granted
+  denied
+  restricted
+  unsupported
+
+public class PluginDescriptor:
+  name: String = ""
+  scope: PluginScope = PluginScope.application
+  version: int = 1
+  requires_display: bool = false
+  var status: PluginStatus = PluginStatus.unregistered
+
+public class PluginRegistry:
+  var plugins: List<PluginDescriptor> = []
+
+  find(name: String) -> PluginDescriptor?:
+    var i = 0
+    while i < plugins.len:
+      if plugins[i].name == name:
+        return plugins[i]
+      i = i + 1
+    return null
+
+  register(p: PluginDescriptor) -> bool:
+    if let _ = find(p.name):
+      return false
+    p.status = PluginStatus.registered
+    plugins.add(p)
+    return true
+
+  initialize(name: String, has_display: bool) -> PluginStatus:
+    if let p = find(name):
+      if p.requires_display and not has_display:
+        p.status = PluginStatus.unsupported
+        return PluginStatus.unsupported
+      p.status = PluginStatus.initialized
+      return PluginStatus.initialized
+    return PluginStatus.unregistered
+
+  dispose(name: String) -> bool:
+    if let p = find(name):
+      p.status = PluginStatus.disposed
+      return true
+    return false
+
+# M12.02 — Platform services (method results & clipboard).
+
+public enum MethodStatus:
+  ok
+  not_found
+  invalid_arg
+  unsupported
+  failed
+
+public class MethodResult:
+  status: MethodStatus = MethodStatus.ok
+  payload: String = ""
+
+public class ClipboardService:
+  var content: String = ""
+
+  set_text(s: String):
+    content = s
+
+  get_text() -> String:
+    return content
+
+  clear():
+    content = ""
+
+# M12.03 — Asset bundle with collision detection and resolution variants.
+
+public enum AssetKind:
+  binary
+  text
+  font
+  image
+
+public class AssetEntry:
+  key: String = ""
+  kind: AssetKind = AssetKind.binary
+  size_bytes: int = 0
+  payload: String = ""
+  scale: double = 1.0
+
+public class AssetBundle:
+  var entries: List<AssetEntry> = []
+
+  load(key: String) -> AssetEntry?:
+    var i = 0
+    while i < entries.len:
+      if entries[i].key == key:
+        return entries[i]
+      i = i + 1
+    return null
+
+  add_asset(e: AssetEntry) -> bool:
+    if let _ = load(e.key):
+      return false
+    entries.add(e)
+    return true
+
+# M12.04 — Bounded resource cache with eviction under pressure.
+
+public class BoundedCache:
+  max_bytes: int = 1048576
+  var used_bytes: int = 0
+  var keys: List<String> = []
+  var sizes: List<int> = []
+  var vals: List<String> = []
+
+  lookup(k: String) -> String?:
+    var i = 0
+    while i < keys.len:
+      if keys[i] == k:
+        return vals[i]
+      i = i + 1
+    return null
+
+  put(k: String, v: String, sz: int) -> bool:
+    if sz < 0 or sz > max_bytes:
+      return false
+    while used_bytes + sz > max_bytes and keys.len > 0:
+      used_bytes = used_bytes - sizes[0]
+      var nk: List<String> = []
+      var ns: List<int> = []
+      var nv: List<String> = []
+      var i = 1
+      while i < keys.len:
+        nk.add(keys[i])
+        ns.add(sizes[i])
+        nv.add(vals[i])
+        i = i + 1
+      keys = nk
+      sizes = ns
+      vals = nv
+    keys.add(k)
+    sizes.add(sz)
+    vals.add(v)
+    used_bytes = used_bytes + sz
+    return true
+
+  evict_all():
+    keys = []
+    sizes = []
+    vals = []
+    used_bytes = 0
+

@@ -50,4 +50,47 @@ main():
   sender = spawn capture(queue) () -> int => if queue.send(2): 1 else: 0
   queue.close()
   t.assert_eq_int(sender.join(), 0, "cancel blocked sender")
+
+  # M12.01 — Plugin registry (headless storage plugin vs display-only window plugin).
+  reg = rt.PluginRegistry()
+  storage = rt.PluginDescriptor(name: "storage", scope: rt.PluginScope.service, requires_display: false)
+  overlay = rt.PluginDescriptor(name: "overlay", scope: rt.PluginScope.window, requires_display: true)
+  t.assert_true(reg.register(storage), "register storage plugin")
+  t.assert_true(not reg.register(storage), "reject duplicate plugin")
+  t.assert_true(reg.register(overlay), "register overlay plugin")
+  t.assert_true(reg.initialize("storage", false) == rt.PluginStatus.initialized, "storage runs headless")
+  t.assert_true(reg.initialize("overlay", false) == rt.PluginStatus.unsupported, "overlay rejected without display")
+  t.assert_true(reg.initialize("overlay", true) == rt.PluginStatus.initialized, "overlay runs with display")
+  t.assert_true(reg.dispose("overlay"), "dispose plugin")
+
+  # M12.02 — ClipboardService.
+  clip = rt.ClipboardService()
+  clip.set_text("القدس")
+  t.assert_eq_str(clip.get_text(), "القدس", "clipboard roundtrip")
+  clip.clear()
+  t.assert_eq_str(clip.get_text(), "", "clipboard cleared")
+
+  # M12.03 — AssetBundle collision detection & headless loading.
+  bundle = rt.AssetBundle()
+  t.assert_true(bundle.add_asset(rt.AssetEntry(key: "config.txt", kind: rt.AssetKind.text, size_bytes: 16, payload: "mode=service")), "add asset")
+  t.assert_true(not bundle.add_asset(rt.AssetEntry(key: "config.txt", kind: rt.AssetKind.text, size_bytes: 16, payload: "mode=service")), "reject collision")
+  if let loaded = bundle.load("config.txt"):
+    t.assert_eq_str(loaded.payload, "mode=service", "loaded headless asset")
+  else:
+    t.assert_true(false, "expected asset")
+
+  # M12.04 — BoundedCache eviction under memory pressure.
+  cache = rt.BoundedCache(max_bytes: 100)
+  t.assert_true(cache.put("a", "1", 60), "cache put a")
+  t.assert_true(cache.put("b", "2", 60), "cache put b evicts a")
+  t.assert_eq_int(cache.used_bytes, 60, "bounded memory respected")
+  if let _ = cache.lookup("a"):
+    t.assert_true(false, "a should be evicted")
+  if let vb = cache.lookup("b"):
+    t.assert_eq_str(vb, "2", "b retained")
+  else:
+    t.assert_true(false, "expected b")
+  cache.evict_all()
+  t.assert_eq_int(cache.used_bytes, 0, "cache cleared")
+
   print "runtime passed"

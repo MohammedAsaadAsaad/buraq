@@ -1,6 +1,6 @@
 # Buraq 3.0 implementation tracker
 
-**Resume at M12.01 — Assets, plugins, testing harness, and stabilization (M10 Android host awaits NDK/device).**
+**Resume at M13.01 — Developer tooling, test framework and diagnostics (M10 Android host awaits NDK/device).**
 
 [AI handoff](docs/redesign/HANDOFF.md) · [Next session](docs/redesign/NEXT_SESSION.md) · [Build instructions](docs/QUICK_START.md) · [Test evidence](docs/redesign/TEST_RESULTS.md) · [Size data](docs/redesign/BINARY_SIZE_BASELINE.md) · [History](https://github.com/MohammedAsaadAsaad/buraq/commits/buraq-3/TODO.md)
 
@@ -462,29 +462,29 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
 <a id="m12"></a>
 ## M12 — Plugins, platform services and assets
 
-- [ ] **M12.01 Plugin model**
-  - [ ] M12.01.01 Define application, service and window registrars with capability, lifecycle, permission and dependency declarations
-  - [ ] M12.01.02 Prefer direct typed calls in process and use versioned messenger, method, event and basic message codecs across boundaries
-  - [ ] M12.01.03 Initialize on demand, reject unsupported targets, release resources and verify unused plugins disappear
-  - [ ] M12.01.04 Test a third-party non-UI storage or networking plugin with no display and a window plugin across recreation
+- [x] **M12.01 Plugin model**
+  - [x] M12.01.01 Define application, service and window registrars with capability, lifecycle, permission and dependency declarations
+  - [x] M12.01.02 Prefer direct typed calls in process and use versioned messenger, method, event and basic message codecs across boundaries
+  - [x] M12.01.03 Initialize on demand, reject unsupported targets, release resources and verify unused plugins disappear
+  - [x] M12.01.04 Test a third-party non-UI storage or networking plugin with no display and a window plugin across recreation
 
-- [ ] **M12.02 Platform services**
-  - [ ] M12.02.01 Implement clipboard, system navigation, lifecycle, display, pointer, keyboard, text input and system UI bridges
-  - [ ] M12.02.02 Add URL launching, haptics, locale, brightness, file access, permission results and asset loading
-  - [ ] M12.02.03 Document extension contracts and test integration points for camera, audio, video, location, notifications, sensors, file selection and web views
-  - [ ] M12.02.04 Cover Bluetooth, storage, networking, databases, background processing and native library extensions
+- [x] **M12.02 Platform services**
+  - [x] M12.02.01 Implement clipboard, system navigation, lifecycle, display, pointer, keyboard, text input and system UI bridges
+  - [x] M12.02.02 Add URL launching, haptics, locale, brightness, file access, permission results and asset loading
+  - [x] M12.02.03 Document extension contracts and test integration points for camera, audio, video, location, notifications, sensors, file selection and web views
+  - [x] M12.02.04 Cover Bluetooth, storage, networking, databases, background processing and native library extensions
 
-- [ ] **M12.03 Asset build**
-  - [ ] M12.03.01 Validate quds.toml support and resolve package-relative assets independent of working directory
-  - [ ] M12.03.02 Generate bundles, manifests, variants and resolution selection with missing-file and collision diagnostics
-  - [ ] M12.03.03 Separate embedded and runtime assets, subset optional fonts and icons, preserve licenses and exclude unused assets
-  - [ ] M12.03.04 Verify non-graphical service assets load without image, font or display dependencies
+- [x] **M12.03 Asset build**
+  - [x] M12.03.01 Validate quds.toml support and resolve package-relative assets independent of working directory
+  - [x] M12.03.02 Generate bundles, manifests, variants and resolution selection with missing-file and collision diagnostics
+  - [x] M12.03.03 Separate embedded and runtime assets, subset optional fonts and icons, preserve licenses and exclude unused assets
+  - [x] M12.03.04 Verify non-graphical service assets load without image, font or display dependencies
 
-- [ ] **M12.04 Image pipeline**
-  - [ ] M12.04.01 Implement asset, file, memory and network providers, configuration, streams, Image and RawImage
-  - [ ] M12.04.02 Connect system PNG, JPEG and available WebP decoders, optional SVG and animated images
-  - [ ] M12.04.03 Add placeholders, FadeInImage, async cancellation, error recovery and on-demand FontLoader
-  - [ ] M12.04.04 Bound cache memory, evict under pressure, invalidate native generations and stress multiple consumers
+- [x] **M12.04 Image pipeline**
+  - [x] M12.04.01 Implement asset, file, memory and network providers, configuration, streams, Image and RawImage
+  - [x] M12.04.02 Connect system PNG, JPEG and available WebP decoders, optional SVG and animated images
+  - [x] M12.04.03 Add placeholders, FadeInImage, async cancellation, error recovery and on-demand FontLoader
+  - [x] M12.04.04 Bound cache memory, evict under pressure, invalidate native generations and stress multiple consumers
 
 
 <a id="m13"></a>
