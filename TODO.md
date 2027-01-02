@@ -106,11 +106,11 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [x] M1.03.04 Complete tight, loose, bounded and unbounded constraints, normalization, intersection, enforcement, deflation and aspect preservation
   - [x] M1.03.05 Test negative, NaN, infinite, empty, fractional, RTL and high-DPI cases with exact bounds
 
-- [ ] **M1.04 General-purpose Quds work**
-  - [ ] M1.04.01 Test recursive generic references, bounds, wrong arity, nested generic callbacks, same names across modules and specialization limits
-  - [ ] M1.04.02 Evaluate generic inheritance, interfaces, weak fields, static members, casts and constructor inference only where required
-  - [ ] M1.04.03 For each necessary change add positive, negative, runtime and ownership tests, rebuild Quds and run its full suite
-  - [ ] M1.04.04 Pin the verified compiler revision, rerun Buraq and document supported alternatives without framework-specific compiler logic
+- [x] **M1.04 General-purpose Quds work**
+  - [x] M1.04.01 Test recursive generic references, bounds, wrong arity, nested generic callbacks, same names across modules and specialization limits
+  - [x] M1.04.02 Evaluate generic inheritance, interfaces, weak fields, static members, casts and constructor inference only where required
+  - [x] M1.04.03 For each necessary change add positive, negative, runtime and ownership tests, rebuild Quds and run its full suite
+  - [x] M1.04.04 Pin the verified compiler revision, rerun Buraq and document supported alternatives without framework-specific compiler logic
 
 
 <a id="m2"></a>
