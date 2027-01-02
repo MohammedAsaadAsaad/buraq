@@ -638,23 +638,23 @@ These checks cover the specific scenarios recorded in [test results](docs/redesi
   - [x] D.02.05 Write and validate `docs/WORKERS.md`
   - [x] D.02.06 Write and validate `docs/IPC.md`
 
-- [ ] **D.03 Native hosts**
-  - [ ] D.03.01 Write and validate `docs/WINDOW_MANAGEMENT.md`
-  - [ ] D.03.02 Write and validate `docs/MULTI_WINDOW.md`
-  - [ ] D.03.03 Write and validate `docs/MULTI_ACTIVITY.md`
+- [x] **D.03 Native hosts**
+  - [x] D.03.01 Write and validate `docs/WINDOW_MANAGEMENT.md`
+  - [x] D.03.02 Write and validate `docs/MULTI_WINDOW.md`
+  - [x] D.03.03 Write and validate `docs/MULTI_ACTIVITY.md`
   - [x] D.03.04 Complete and verify [docs/TRANSPARENT_WINDOWS.md](docs/TRANSPARENT_WINDOWS.md)
-  - [ ] D.03.05 Write and validate `docs/TRANSPARENT_ACTIVITIES.md`
-  - [ ] D.03.06 Write and validate `docs/SYSTEM_OVERLAYS.md`
-  - [ ] D.03.07 Write and validate `docs/CLICK_THROUGH.md`
-  - [ ] D.03.08 Write and validate `docs/PLATFORM_CAPABILITIES.md`
+  - [x] D.03.05 Write and validate `docs/TRANSPARENT_ACTIVITIES.md`
+  - [x] D.03.06 Write and validate `docs/SYSTEM_OVERLAYS.md`
+  - [x] D.03.07 Write and validate `docs/CLICK_THROUGH.md`
+  - [x] D.03.08 Write and validate `docs/PLATFORM_CAPABILITIES.md`
 
-- [ ] **D.04 Graphics and trees**
-  - [ ] D.04.01 Write and validate `docs/NATIVE_GRAPHICS.md`
-  - [ ] D.04.02 Write and validate `docs/GRAPHICS_BACKENDS.md`
-  - [ ] D.04.03 Write and validate `docs/BINARY_SIZE.md`
-  - [ ] D.04.04 Write and validate `docs/WIDGETS.md`
-  - [ ] D.04.05 Write and validate `docs/ELEMENTS.md`
-  - [ ] D.04.06 Write and validate `docs/RENDERING.md`
+- [x] **D.04 Graphics and trees**
+  - [x] D.04.01 Write and validate `docs/NATIVE_GRAPHICS.md`
+  - [x] D.04.02 Write and validate `docs/GRAPHICS_BACKENDS.md`
+  - [x] D.04.03 Write and validate `docs/BINARY_SIZE.md`
+  - [x] D.04.04 Write and validate `docs/WIDGETS.md`
+  - [x] D.04.05 Write and validate `docs/ELEMENTS.md`
+  - [x] D.04.06 Write and validate `docs/RENDERING.md`
   - [x] D.04.07 Complete and verify [docs/LAYOUT.md](docs/LAYOUT.md)
 
 - [ ] **D.05 State and interaction**
